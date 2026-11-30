@@ -39,3 +39,34 @@ jobs:
       - run: pnpm build
 
       - run: VITE_API_URL=/api VITE_DEMO_MODE=true pnpm exec vite build --outDir ../.local/demo-dist
+  registration-database:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: database/db_main
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci_only
+      SOURCE_CSV: data/gened_master_import.csv
+    steps:
+      - uses: actions/checkout@v4
+      - run: for migration in sql/*.sql; do psql -X -v ON_ERROR_STOP=1 -f "$migration" || exit 1; done
+      - run: python -m unittest discover -s scripts
+      - run: |
+          mkdir -p data
+          echo 'csubject_id,subject_code,subject_name_th,subject_name_en,start_year,teacher_code,competency_ids,comp_weights,gelo_ids' > "$SOURCE_CSV"
+          echo '1,00000001-67,ทดสอบ,Example,2567,fixture,1,100,1' >> "$SOURCE_CSV"
+      - run: python scripts/import_gened.py
+      - run: python scripts/import_gened.py
+      - run: test "$(psql -Atc 'select count(*) from gened.course_versions')" = "$(($(awk 'END {print NR}' "$SOURCE_CSV") - 1))"
+      - run: test "$(psql -Atc 'select count(*) from gened.approved_course_master')" = 0
+      - run: python scripts/export_course_names.py && test "$(wc -l < ../../backend/data/ge_master_names.csv)" = 2

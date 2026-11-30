@@ -18,6 +18,7 @@ from chat_guidance import (
     course_reference,
     normalized_title,
 )
+from ge_master import course_names, exact_master_codes
 from schemas import Filters, StrictModel, TimeSlot, TimetableRef
 from search_diagnosis import section_blocker, summarize_blockers
 from timetable_alternatives import section_available, suggest_switches
@@ -980,9 +981,9 @@ def code_lookup_message(codes, results, language):
     ]
     thai = language == "th"
     summary = [
-        f"ผมเข้าใจว่าคุณต้องการค้นหาวิชาตามรหัสที่ส่งมา พบ {len(found)} จาก {len(codes)} รหัสในแค็ตตาล็อกบางเขนครับ"
+        f"ผลการค้นหา พบ {len(found)} จาก {len(codes)} รหัสในแค็ตตาล็อกบางเขนครับ"
         if thai else
-        f"I looked up the course codes you sent and found {len(found)} of {len(codes)} in the Bangkhen catalog."
+        f"I found {len(found)} of {len(codes)} in the Bangkhen catalog."
     ]
     if unscheduled:
         joined = ", ".join(unscheduled)
@@ -990,6 +991,15 @@ def code_lookup_message(codes, results, language):
             f"พบรายวิชา แต่ชุดข้อมูลนี้ไม่มีหมู่เรียนพร้อมวันและเวลา: {joined}"
             if thai else f"Found in the catalog, with no complete section schedule in this snapshot: {joined}"
         )
+    master = course_names()
+    master_only = [code for code in absent if code in master]
+    if master_only:
+        summary.append(
+            ("พบในทะเบียนรายวิชา GE แต่ยังไม่มีข้อมูลหมู่เรียนบางเขนสำหรับวางตาราง"
+             if thai else "Listed in the GE register. No Bangkhen section data is available for planning.")
+            + "\n" + "\n".join(f"• {master[code][0 if thai else 1]} ({code})" for code in master_only)
+        )
+    absent = [code for code in absent if code not in master]
     if absent:
         joined = ", ".join(absent)
         summary.append(
@@ -1003,6 +1013,10 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
     # Resolve saved refs against the authoritative catalog, never client-supplied slots.
     saved = catalog.timetable(body.items, 0, 10000)["items"]
     codes = requested_course_codes(body.message)
+    if not codes:
+        matches = exact_master_codes(body.message)
+        if matches and any(code not in catalog.by_code for code in matches):
+            codes = matches
     explicit = explicit_time_range(body.message) if not codes else None
     no_days = not codes and requested_days(
         body.message.casefold(), [] if RESET.search(body.message) else body.state.days

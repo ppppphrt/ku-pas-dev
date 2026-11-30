@@ -1,0 +1,17 @@
+CREATE SCHEMA IF NOT EXISTS ingestion; CREATE SCHEMA IF NOT EXISTS catalog; CREATE SCHEMA IF NOT EXISTS restricted;
+CREATE TABLE ingestion.batches(sha256 text PRIMARY KEY, source_name text NOT NULL, completed_at timestamptz NOT NULL DEFAULT now(), academic_term text);
+CREATE TABLE catalog.subjects_raw(sha256 text REFERENCES ingestion.batches(sha256),source_row integer,subject_code text,subject_name_th text,subject_name_en text,campus_name_th text,faculty_name_th text,edulevel_name_th text,credit text,subject_type text,subject_desc_th text,subject_desc_en text,PRIMARY KEY(sha256,source_row));
+CREATE TABLE catalog.sections_raw(sha256 text REFERENCES ingestion.batches(sha256),source_row integer,section_id text,subject_code text,section_code text,campus_name_th text,faculty_name_th text,edulevel_name_th text,total_seat text,total_registered text,PRIMARY KEY(sha256,source_row));
+CREATE TABLE catalog.schedules_raw(sha256 text REFERENCES ingestion.batches(sha256),source_row integer,section_id text,time_from text,time_to text,mon text,tue text,wed text,thu text,fri text,sat text,sun text,PRIMARY KEY(sha256,source_row));
+CREATE TABLE restricted.enrollments_raw(sha256 text REFERENCES ingestion.batches(sha256),source_row integer,student_code text,section_id text,PRIMARY KEY(sha256,source_row));
+CREATE INDEX ON catalog.subjects_raw(sha256,subject_code);
+CREATE INDEX ON catalog.sections_raw(sha256,section_id);
+CREATE INDEX ON catalog.sections_raw(sha256,subject_code);
+CREATE INDEX ON catalog.schedules_raw(sha256,section_id);
+CREATE INDEX ON restricted.enrollments_raw(sha256,student_code);
+CREATE OR REPLACE VIEW catalog.subjects AS SELECT * FROM catalog.subjects_raw;
+CREATE OR REPLACE VIEW catalog.sections AS SELECT * FROM catalog.sections_raw;
+CREATE OR REPLACE VIEW catalog.schedules AS SELECT * FROM catalog.schedules_raw;
+REVOKE ALL ON SCHEMA restricted,ingestion FROM PUBLIC;
+REVOKE ALL ON ALL TABLES IN SCHEMA restricted,ingestion,catalog FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;

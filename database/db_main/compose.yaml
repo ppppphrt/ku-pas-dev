@@ -1,0 +1,44 @@
+name: ku-registration-db
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ku_registration}
+      POSTGRES_USER: ${POSTGRES_USER:-ku_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5433}:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+  importer:
+    build: ./scripts
+    profiles: ["import"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-ku_admin}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-ku_registration}
+      SOURCE_ZIP: /input/source.zip
+    volumes: ["./data/source.zip:/input/source.zip:ro"]
+  gened_importer:
+    build: ./scripts
+    profiles: ["import"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-ku_admin}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-ku_registration}
+      SOURCE_CSV: /input/gened_master_import.csv
+    entrypoint: ["python","import_gened.py"]
+    volumes: ["./data/gened_master_import.csv:/input/gened_master_import.csv:ro"]
+volumes: {pg_data: {}}

@@ -1,0 +1,10 @@
+.env
+data/*
+!data/.gitkeep
+*.xlsx
+*.zip
+*.dump
+__pycache__/
+
+/data/gened.xlsx
+
