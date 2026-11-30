@@ -77,3 +77,16 @@ jobs:
       - run: cd ../../backend && pytest -q tests/test_db_main.py
         env:
           TEST_DB_MAIN_DSN: postgresql://postgres:ci_only@localhost:5432/postgres
+  self-host:
+    runs-on: ubuntu-latest
+    env:
+      KU_DB_ADMIN_PASSWORD: ci_admin
+      KU_DB_READER_PASSWORD: ci_reader
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d --wait --wait-timeout 120
+      - run: |
+          curl -fsS http://127.0.0.1:8000/ -o /tmp/ku-pas-index.html
+          curl -fsS http://127.0.0.1:8000/api/metadata | python -c 'import json,sys; assert json.load(sys.stdin)["catalog_backend"] == "db_main"'
+      - if: failure()
+        run: docker compose logs

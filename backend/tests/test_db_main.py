@@ -1,12 +1,12 @@
 """Exercise the production catalog loader with a disposable PostgreSQL database."""
 
 import os
-from pathlib import Path
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from bootstrap_db_main import READER, bootstrap
 from main import create_app
 
 ADMIN_DSN = os.getenv("TEST_DB_MAIN_DSN")
@@ -14,9 +14,25 @@ ADMIN_DSN = os.getenv("TEST_DB_MAIN_DSN")
 
 @pytest.mark.skipif(not ADMIN_DSN, reason="Requires disposable db_main PostgreSQL")
 def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
+    bootstrap(ADMIN_DSN, "test_reader")
+    dsn = psycopg.conninfo.make_conninfo(ADMIN_DSN, user=READER, password="test_reader")
+    monkeypatch.setenv("KU_DB_MAIN_DSN", dsn)
+    with TestClient(create_app(semantic=False, demo=True)) as client:
+        metadata = client.get("/metadata").json()
+        assert metadata["catalog_backend"] == "db_main"
+        assert metadata["dataset_version"].startswith("db-main-seed-v1:")
+        assert metadata["counts"]["subject_rows"] > 0
+        response = client.post("/chat?quick=true", json={
+            "message": "01001317-67",
+            "dataset_version": metadata["dataset_version"],
+        })
+        response.raise_for_status()
+        row, = response.json()["results"]
+        assert row["classification"]["status"] == "verified"
+        assert row["course"]["campus"] == "บางเขน"
+
     with psycopg.connect(ADMIN_DSN) as connection:
         connection.execute("""
-            CREATE ROLE ku_pas_catalog_reader LOGIN PASSWORD 'test_reader';
             INSERT INTO ingestion.batches (sha256, source_name) VALUES ('test-batch', 'test.xlsx');
             INSERT INTO catalog.subjects_raw (
                 sha256, source_row, subject_code, subject_name_th, subject_name_en, campus_name_th, credit
@@ -43,11 +59,6 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
                 ('approved', 3, 2, '00000003-67', 'ฝึกปลูกต้นไม้', 'Test trees', 2567, 'private', '2', '100', '1', 'valid'),
                 ('pending', 2, 3, '00000004-67', 'ข้อมูลรอตรวจ', 'Pending', 2567, 'private', '1', '100', '1', 'valid');
         """)
-        grants = Path(__file__).resolve().parents[2] / "database/db_main/ops/grant_catalog_reader.sql"
-        connection.execute(grants.read_text().replace(':"reader"', "ku_pas_catalog_reader"))
-
-    dsn = psycopg.conninfo.make_conninfo(ADMIN_DSN, user="ku_pas_catalog_reader", password="test_reader")
-    monkeypatch.setenv("KU_DB_MAIN_DSN", dsn)
     with psycopg.connect(dsn, autocommit=True) as connection:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("SELECT * FROM restricted.enrollments_raw")

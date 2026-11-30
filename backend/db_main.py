@@ -29,6 +29,14 @@ def load_db_main(dsn, batch_sha=None):
             {"sha": batch_sha, "campus": BANGKHEN},
         ).fetchone()
         if batch is None:
+            if batch_sha is None:
+                seed = connection.execute(
+                    "SELECT catalog, ge, master_names FROM catalog.kupas_snapshot WHERE singleton"
+                ).fetchone()
+                if seed:
+                    catalog = Catalog.from_payload(seed["catalog"])
+                    ge = GEExport.model_validate(seed["ge"])
+                    return catalog, GEData.from_export(catalog, ge, seed["master_names"])
             raise ValueError("No matching Bangkhen catalog batch in db_main")
 
         params = {"sha": batch["sha256"], "campus": BANGKHEN}

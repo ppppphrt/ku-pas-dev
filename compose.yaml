@@ -1,0 +1,51 @@
+name: ku-pas
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ku_registration
+      POSTGRES_USER: ku_admin
+      POSTGRES_PASSWORD: ${KU_DB_ADMIN_PASSWORD:?Set KU_DB_ADMIN_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/db_main/sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ku_admin -d ku_registration"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  bootstrap:
+    image: ku-pas-self-hosted
+    build: .
+    command: ["python", "backend/bootstrap_db_main.py"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KU_DB_BOOTSTRAP_DSN: host=postgres dbname=ku_registration user=ku_admin
+      PGPASSWORD: ${KU_DB_ADMIN_PASSWORD:?Set KU_DB_ADMIN_PASSWORD in .env}
+      KU_DB_READER_PASSWORD: ${KU_DB_READER_PASSWORD:?Set KU_DB_READER_PASSWORD in .env}
+      KU_GE_MASTER_NAMES_GZIP_B64: ${KU_GE_MASTER_NAMES_GZIP_B64:-}
+
+  app:
+    image: ku-pas-self-hosted
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    environment:
+      KU_DB_MAIN_DSN: host=postgres dbname=ku_registration user=ku_pas_catalog_reader
+      PGPASSWORD: ${KU_DB_READER_PASSWORD:?Set KU_DB_READER_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${KU_PAS_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/metadata', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+volumes:
+  postgres_data:
