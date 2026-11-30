@@ -915,9 +915,10 @@ export default function ChatPage() {
               {response.results.length === 0 &&
                 !response.alternatives?.length && (
                   <p className="empty">
-                    {t(
-                      "No courses found. Try changing your interests or filters.",
-                    )}
+                    {response.search_diagnosis?.message ||
+                      t(
+                        "No courses found. Try changing your interests or filters.",
+                      )}
                   </p>
                 )}
               <p className="warning">{t(response.notice)}</p>
