@@ -12,11 +12,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from psycopg import Error as PostgresError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from accounts import Accounts
 from catalog import Catalog
 from chat import ChatRequest, GEData, respond
+from db_main import load_db_main
 from enrollments import EnrollmentService
 from enrollments import install_routes as install_enrollment_routes
 from feedback import FeedbackService, install_routes
@@ -38,6 +40,7 @@ log = logging.getLogger(__name__)
 
 
 def create_app(catalog_path=None, database_path=None, semantic=None, demo=False):
+    db_main_dsn = None if catalog_path else os.getenv("KU_DB_MAIN_DSN")
     catalog_path = catalog_path or os.getenv("CATALOG_PATH", str(ROOT / "data/catalog.json.gz"))
     database_path = database_path or os.getenv(
         "DATABASE_PATH", str(ROOT / ".local/accounts.sqlite")
@@ -55,12 +58,22 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
         app.state.enrollments = EnrollmentService()
         app.state.catalog = None
         app.state.data_error = None
+        app.state.ge = None
         app.state.accounts = None if demo else Accounts(database_path, os.getenv("JWT_SECRET"))
-        try:
-            app.state.catalog = Catalog(catalog_path)
-        except (OSError, ValueError, KeyError):
-            app.state.data_error = "Catalog could not be loaded. Check the prepared data."
-            log.exception("Catalog loading failed")
+        if db_main_dsn:
+            try:
+                app.state.catalog, app.state.ge = load_db_main(
+                    db_main_dsn, os.getenv("KU_DB_MAIN_BATCH_SHA256")
+                )
+            except (PostgresError, ValueError) as error:
+                app.state.data_error = "The PostgreSQL db_main catalog could not be loaded."
+                log.error("db_main load failed (%s)", type(error).__name__)
+        else:
+            try:
+                app.state.catalog = Catalog(catalog_path)
+            except (OSError, ValueError, KeyError):
+                app.state.data_error = "Catalog could not be loaded. Check the prepared data."
+                log.exception("Catalog loading failed")
         if semantic and app.state.catalog:
             try:
                 app.state.catalog.prepare_semantic(MODEL_NAME, ROOT / ".local/embeddings")
@@ -69,8 +82,7 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
                     "Semantic model could not be loaded; keyword search is available."
                 )
                 log.exception("Semantic loading failed")
-        app.state.ge = None
-        if app.state.catalog:
+        if app.state.catalog and not db_main_dsn:
             try:
                 app.state.ge = GEData(
                     app.state.catalog, os.getenv("GE_DATA_PATH", str(ROOT / "data/gened.json")),

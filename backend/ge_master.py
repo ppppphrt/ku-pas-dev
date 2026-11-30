@@ -30,8 +30,8 @@ def _read_names(stream):
             for row in csv.DictReader(stream)}
 
 
-def exact_master_codes(message):
+def exact_master_codes(message, master):
     query = re.sub(r"^(?:ค้นหา(?:วิชา)?|ขอดูวิชา|search for|find)\s*", "", message.strip(), flags=re.I)
     key = normalized_title(query.strip("“”\"' "))
-    return [code for code, names in course_names().items()
+    return [code for code, names in master.items()
             if any(key == normalized_title(name) for name in names)]

@@ -30,22 +30,19 @@ def read_rows(path):
 
 def clock_time(value):
     # The export uses minutes since midnight, not HHMM.
-    if not isinstance(value, (int, float)) or int(value) != value or not 0 <= value < 1440:
+    if isinstance(value, str):
+        value = float(value)
+    if not isinstance(value, (int, float)) or not 0 <= value < 1440 or int(value) != value:
         raise ValueError("Invalid minute of day")
     return f"{int(value) // 60:02d}:{int(value) % 60:02d}"
 
 
-def import_data(source: Path, destination: Path):
-    destination.mkdir(parents=True, exist_ok=True)
-    hashes = {
-        name: hashlib.sha256((source / f"{name}.xlsx").read_bytes()).hexdigest()
-        for name in ["subjects", "sections", "schedules"]
-    }
+def normalize_catalog(subject_rows, section_rows, schedule_rows):
     slots = defaultdict(list)
     invalid_sections = set()
     errors = []
     counts = Counter()
-    for number, row in enumerate(read_rows(source / "schedules.xlsx"), 2):
+    for number, row in enumerate(schedule_rows, 2):
         counts["schedule_rows"] += 1
         key = str(row["section_id"])
         try:
@@ -62,7 +59,7 @@ def import_data(source: Path, destination: Path):
             errors.append({"record": number, "section_id": key, "reason": str(exc)})
     sections = defaultdict(list)
     section_ids = set()
-    for row in read_rows(source / "sections.xlsx"):
+    for row in section_rows:
         counts["section_rows"] += 1
         key = str(row["section_id"])
         if key in section_ids:
@@ -81,13 +78,13 @@ def import_data(source: Path, destination: Path):
             time_slots=times,
             schedule_complete=complete,
             schedule_note=note,
-            total_seat=int(row["total_seat"]),
-            total_registered=int(row["total_registered"]),
+            total_seat=int(row["total_seat"]) if row["total_seat"] not in ("", None) else None,
+            total_registered=int(row["total_registered"]) if row["total_registered"] not in ("", None) else None,
         )
         sections[normalize(row["subject_code"])].append(section.model_dump())
     courses = []
     codes = set()
-    for row in read_rows(source / "subjects.xlsx"):
+    for row in subject_rows:
         counts["subject_rows"] += 1
         code = normalize(row["subject_code"])
         if code in codes:
@@ -104,7 +101,7 @@ def import_data(source: Path, destination: Path):
                     "subject_desc_en",
                 ]
             },
-            credits=row["credit"],
+            credits=row["credit"] if row["credit"] != "" else None,
             faculty=normalize(row["faculty_name_th"]),
             campus=normalize(row["campus_name_th"]),
             sections=sections.get(code, []),
@@ -120,6 +117,18 @@ def import_data(source: Path, destination: Path):
     counts["invalid_schedule_rows"] = len(errors)
     counts["sections_without_schedule"] = len(section_ids - set(slots))
     counts["missing_credits"] = sum(c["credits"] is None for c in courses)
+    return courses, counts, errors, orphan_codes, orphan_schedule_ids
+
+
+def import_data(source: Path, destination: Path):
+    destination.mkdir(parents=True, exist_ok=True)
+    hashes = {
+        name: hashlib.sha256((source / f"{name}.xlsx").read_bytes()).hexdigest()
+        for name in ["subjects", "sections", "schedules"]
+    }
+    courses, counts, errors, orphan_codes, orphan_schedule_ids = normalize_catalog(
+        *(read_rows(source / f"{name}.xlsx") for name in ("subjects", "sections", "schedules"))
+    )
     content = json.dumps(courses, ensure_ascii=False, separators=(",", ":"))
     version = "ku-workbooks-v1:" + hashlib.sha256(content.encode()).hexdigest()
     metadata = {

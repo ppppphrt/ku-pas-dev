@@ -925,7 +925,9 @@ export default function ChatPage() {
               <p className="hint">
                 {t("แหล่งข้อมูล:")}{" "}
                 <SourceLink url={response.sources.catalog.source_url}>
-                  {t("KU Drive snapshot")}
+                  {response.sources.catalog.catalog_backend === "db_main"
+                    ? "PostgreSQL db_main"
+                    : t("KU Drive snapshot")}
                 </SourceLink>{" "}
                 {t("· อัปเดต ")}
                 {response.sources.catalog.updated_at || t("ไม่ทราบ")}
