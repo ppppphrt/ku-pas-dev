@@ -1002,6 +1002,7 @@ def master_names(tmp_path, monkeypatch):
 
     source = tmp_path / "names.csv"
     source.write_text("subject_code,subject_name_th,subject_name_en\n02000001-67,วิชาทดสอบ,Example\n")
+    monkeypatch.delenv("KU_GE_MASTER_NAMES_GZIP_B64", raising=False)
     monkeypatch.setenv("KU_GE_MASTER_NAMES", str(source))
     course_names.cache_clear()
     yield
@@ -1020,3 +1021,23 @@ def test_master_and_unknown_code_in_one_lookup(chat_client, master_names):
     message = ask(chat_client, "02000001-67, 99999999-99").json()["message"]
     assert "วิชาทดสอบ (02000001-67)" in message
     assert "ไม่พบรหัสนี้ในแค็ตตาล็อกบางเขน: 99999999-99" in message
+
+
+def test_master_title_also_present_on_another_campus(chat_client, master_names):
+    catalog = chat_client.app.state.catalog
+    catalog.by_code["02000001-67"] = {**catalog.courses[0], "campus": "other"}
+    reply = ask(chat_client, "วิชาทดสอบ").json()
+    assert "วิชาทดสอบ (02000001-67)" in reply["message"]
+    assert not reply["results"]
+
+
+def test_private_master_environment(monkeypatch, master_names):
+    import base64
+    import gzip
+
+    from ge_master import course_names
+
+    csv_data = "subject_code,subject_name_th,subject_name_en\n00000001-67,ตัวอย่าง,Example\n"
+    packed = base64.b64encode(gzip.compress(csv_data.encode())).decode()
+    monkeypatch.setenv("KU_GE_MASTER_NAMES_GZIP_B64", packed)
+    assert course_names() == {"00000001-67": ("ตัวอย่าง", "Example")}

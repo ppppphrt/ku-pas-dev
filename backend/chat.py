@@ -1015,7 +1015,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
     codes = requested_course_codes(body.message)
     if not codes:
         matches = exact_master_codes(body.message)
-        if matches and any(code not in catalog.by_code for code in matches):
+        if matches and any(catalog.by_code.get(code, {}).get("campus") != "บางเขน" for code in matches):
             codes = matches
     explicit = explicit_time_range(body.message) if not codes else None
     no_days = not codes and requested_days(
