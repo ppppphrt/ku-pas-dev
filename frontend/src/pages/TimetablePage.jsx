@@ -3,7 +3,9 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTimetable } from "../hooks/useTimetable";
 import { useAuth } from "../hooks/useAuth";
-import { courseColor, creditState, DAYS, minutes } from "../utils/timetable";
+import { courseColor, creditState } from "../utils/timetable";
+import WeeklyTimetable from "../components/WeeklyTimetable";
+import GeProgress from "../components/GeProgress";
 import Modal from "../components/Modal";
 export default function TimetablePage() {
   const [params] = useSearchParams();
@@ -28,21 +30,6 @@ export default function TimetablePage() {
     items,
     metadata.min_credits,
     metadata.max_credits,
-  );
-  const slots = items.flatMap((item) => item.section.time_slots);
-  const startHour = Math.min(
-    7,
-    ...slots.map((slot) => Math.floor(minutes(slot.start) / 60)),
-  );
-  const endHour = Math.max(
-    20,
-    ...slots.map((slot) => Math.ceil(minutes(slot.end) / 60)),
-  );
-  const hours = Array.from(
-    {
-      length: endHour - startHour,
-    },
-    (_, index) => index + startHour,
   );
   return (
     <main id="main" className="container">
@@ -218,65 +205,9 @@ export default function TimetablePage() {
             {t("Clear timetable")}
           </button>
         </aside>
-        <section className="week-wrap" aria-label={t("Weekly timetable")}>
-          <div className="week">
-            <div className="time-axis">
-              <div className="day-header">{t("Time")}</div>
-              {hours.map((h) => (
-                <div
-                  className="hour"
-                  key={h}
-                >{`${String(h).padStart(2, "0")}:00`}</div>
-              ))}
-            </div>
-            {DAYS.map((day) => (
-              <div key={day}>
-                <div className="day-header">{t(day)}</div>
-                <div
-                  className="day-column"
-                  style={{
-                    height: (endHour - startHour) * 48,
-                  }}
-                >
-                  {items.flatMap(({ course, section, source }) =>
-                    section.time_slots
-                      .filter((s) => s.day === day)
-                      .map((slot, i) => (
-                        <div
-                          key={`${section.section_id}-${i}`}
-                          className={`course-block ${conflictCodes.includes(course.subject_code) ? "conflicting" : ""}`}
-                          style={{
-                            top: (minutes(slot.start) - startHour * 60) * 0.8,
-                            height:
-                              (minutes(slot.end) - minutes(slot.start)) * 0.8,
-                            background: courseColor(course.subject_code),
-                          }}
-                          title={`${courseText(course, "name")}: ${slot.start}–${slot.end}`}
-                        >
-                          <strong>{course.subject_code}</strong>
-                          <span>
-                            {slot.start}–{slot.end}
-                          </span>
-                          <span>{courseText(course, "name")}</span>
-                          <span>
-                            {source === "KU-EDU" ? (
-                              "KU-EDU"
-                            ) : (
-                              <>
-                                {t("Section ")}
-                                {section.section_code}
-                              </>
-                            )}
-                          </span>
-                        </div>
-                      )),
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <WeeklyTimetable items={items} conflictCodes={conflictCodes} />
       </div>
+      <GeProgress items={items} />
       {confirm && (
         <Modal title={t("Clear timetable?")} onClose={() => setConfirm(false)}>
           <p>

@@ -1,3 +1,5 @@
+import { competencies } from "../utils/ge";
+import SectionSwitches from "../components/SectionSwitches";
 import ChatProgress from "../components/ChatProgress";
 import TimetableRecommendations from "../components/TimetableRecommendations";
 import Icon from "../components/Icon";
@@ -15,16 +17,6 @@ const groups = [
   "ศาสตร์แห่งผู้ประกอบการ",
   "พลเมืองไทยและพลเมืองโลก",
   "สุนทรียศาสตร์",
-];
-const competencies = [
-  "การสื่อสารและสารสนเทศ",
-  "ภาวะผู้นำ",
-  "การเป็นผู้ประกอบการ",
-  "ทักษะการคิด",
-  "พหุวัฒนธรรม",
-  "การจัดการตนเอง",
-  "การเรียนรู้ตลอดชีวิต",
-  "ความเป็นพลเมือง",
 ];
 const days = {
   Mon: "จันทร์",
@@ -241,6 +233,9 @@ export default function ChatPage() {
             subject_code: course.subject_code,
             section_id: section.section_id,
           }),
+        ),
+        registered_schedule_complete: (timetable.registeredItems || []).every(
+          ({ section }) => section.schedule_complete,
         ),
         occupied_slots: (timetable.registeredItems || []).flatMap(
           ({ section }) =>
@@ -637,6 +632,13 @@ export default function ChatPage() {
                   <>
                     <strong>{response.total_results}</strong>{" "}
                     {t("courses found")}
+                    {!!response.alternatives?.length && (
+                      <>
+                        {" "}
+                        · {response.alternatives.length}{" "}
+                        {t("section switch options")}
+                      </>
+                    )}
                   </>
                 )}
               </span>
@@ -910,13 +912,14 @@ export default function ChatPage() {
                 {response.total_results}
                 {t(" วิชา")}
               </h2>
-              {response.results.length === 0 && (
-                <p className="empty">
-                  {t(
-                    "No courses found. Try changing your interests or filters.",
-                  )}
-                </p>
-              )}
+              {response.results.length === 0 &&
+                !response.alternatives?.length && (
+                  <p className="empty">
+                    {t(
+                      "No courses found. Try changing your interests or filters.",
+                    )}
+                  </p>
+                )}
               <p className="warning">{t(response.notice)}</p>
               <p className="hint">
                 {t("แหล่งข้อมูล:")}{" "}
@@ -950,6 +953,13 @@ export default function ChatPage() {
                   competencies={competencies}
                   timetable={timetable}
                   busy={busy && !response.answer_pending}
+                />
+              )}
+              {!!response.alternatives?.length && (
+                <SectionSwitches
+                  alternatives={response.alternatives}
+                  timetable={timetable}
+                  busy={busy}
                 />
               )}
               {response.results.map((result) => (

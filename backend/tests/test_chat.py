@@ -886,3 +886,38 @@ def test_language_exclusion_can_be_carried_or_cleared():
     assert not local_parse("รวมวิชาภาษาด้วย", state).exclude_languages
     assert not local_parse("อยากเรียนภาษาญี่ปุ่น", state).exclude_languages
     assert not local_parse("เริ่มใหม่", state).exclude_languages
+
+
+def test_ge_fit_suggests_switching_a_planned_section_only(chat_client):
+    catalog = chat_client.app.state.catalog
+    planned = catalog.by_code["001-61"]
+    candidate = catalog.by_code["003-61"]
+    chat_client.app.state.ge.courses["003-61"]["status"] = "verified"
+    planned["sections"].append({
+        **planned["sections"][0],
+        "section_id": "afternoon",
+        "section_code": "2",
+        "time_slots": [{"day": "Wed", "start": "12:00", "end": "13:00"}],
+    })
+    body = {
+        "message": "แนะนำวิชาตามเงื่อนไข",
+        "state": {"interest": "calculus"},
+        "dataset_version": "test-v1",
+        "items": [{"subject_code": "001-61", "section_id": "s001-61"}],
+    }
+    query = "/chat?ge_mode=fit&quick=true"
+    result = chat_client.post(query, json=body).json()
+    assert result["results"] == []
+    assert "เปลี่ยนหมู่" in result["message"]
+    suggestion, = result["alternatives"]
+    assert suggestion["course"]["subject_code"] == candidate["subject_code"]
+    assert suggestion["change"]["section"]["section_id"] == "s001-61"
+    assert suggestion["change"]["replacement"]["section_id"] == "afternoon"
+
+    for extra in [
+        {"occupied_slots": candidate["sections"][0]["time_slots"]},
+        {"occupied_slots": planned["sections"][1]["time_slots"]},
+        {"registered_course_codes": ["001-61"]},
+        {"registered_schedule_complete": False},
+    ]:
+        assert chat_client.post(query, json={**body, **extra}).json()["alternatives"] == []

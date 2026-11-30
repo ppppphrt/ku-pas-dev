@@ -18,6 +18,7 @@ from chat_guidance import (
     normalized_title,
 )
 from schemas import Filters, StrictModel, TimeSlot, TimetableRef
+from timetable_alternatives import section_available, suggest_switches
 
 GROUPS = ["ภาษากับการสื่อสาร", "อยู่ดีมีสุข", "ศาสตร์แห่งผู้ประกอบการ", "พลเมืองไทยและพลเมืองโลก", "สุนทรียศาสตร์"]
 COMPETENCIES = [
@@ -128,6 +129,7 @@ class ChatRequest(StrictModel):
     state: ChatState = Field(default_factory=ChatState)
     items: list[TimetableRef] = Field(default_factory=list, max_length=100)
     occupied_slots: list[TimeSlot] = Field(default_factory=list, max_length=1000)
+    registered_schedule_complete: bool = True
     registered_course_codes: list[str] = Field(default_factory=list, max_length=100)
     dataset_version: str
     history: list[ChatTurn] = Field(default_factory=list, max_length=12)
@@ -818,9 +820,11 @@ def restate_understanding(state, language, intent="search"):
     )
 
 
-def respond(body, catalog, ge, *, quick=False, ge_mode=None):
+def respond(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22):
     with chat_llm.turn_budget():
-        return respond_with_budget(body, catalog, ge, quick=quick, ge_mode=ge_mode)
+        return respond_with_budget(
+            body, catalog, ge, quick=quick, ge_mode=ge_mode, max_credits=max_credits,
+        )
 
 
 def direct_competency_request(message):
@@ -882,7 +886,7 @@ def code_lookup_message(codes, results, language):
     return "\n\n".join(summary)
 
 
-def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
+def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22):
     # Resolve saved refs against the authoritative catalog, never client-supplied slots.
     saved = catalog.timetable(body.items, 0, 10000)["items"]
     codes = requested_course_codes(body.message)
@@ -961,7 +965,8 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
         understanding_engine = engine
     state = plan.state
     occupied = [slot for item in saved for slot in item["section"]["time_slots"]]
-    occupied.extend(slot.model_dump() for slot in body.occupied_slots)
+    locked = [slot.model_dump() for slot in body.occupied_slots]
+    occupied.extend(locked)
     selected = {item["course"]["subject_code"] for item in saved}
     selected.update(body.registered_course_codes)
     terms = [state.interest] if reference else interest_terms(state.interest)
@@ -980,6 +985,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
             except (RuntimeError, ValueError, OSError):
                 retrieval = "keyword-fallback"
     results = []
+    switch_candidates = []
     exact_in_catalog = False
     candidates = (
         (catalog.by_code[code] for code in codes if code in catalog.by_code)
@@ -1025,6 +1031,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
         ):
             continue
         sections = []
+        switches = []
         for section in course["sections"]:
             if section["campus"] != "บางเขน" or not section_matches(section, state):
                 continue
@@ -1042,9 +1049,9 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
                     if state.program in offering["programs"]
                     else "program_mismatch"
                 )
-            blocked = bool(
-                offering and (offering["offered"] is False or offering["remaining"] == 0)
-            )
+            available = section_available(section, offering, state.program)
+            if available and conflicts:
+                switches.append(section)
             sections.append(
                 {
                     "section": section,
@@ -1053,15 +1060,24 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
                     "eligibility": eligibility,
                     "conflicts": conflicts,
                     "can_plan": bool(
-                        section["schedule_complete"]
-                        and course["credits"] is not None
-                        and not conflicts
-                        and code not in selected
-                        and not blocked
-                        and eligibility != "program_mismatch"
+                        available and course["credits"] is not None
+                        and not conflicts and code not in selected
                     ),
                 }
             )
+        name = (course["subject_name_th"] + " " + course["subject_name_en"]).casefold()
+        name_score = sum(2 if term in name else 0 for term in terms if term)
+        score = 100 * exact + name_score + semantic_scores.get(code, 0)
+        if (
+            saved and body.registered_schedule_complete
+            and classification["status"] == "verified"
+            and course["credits"] is not None and code not in selected
+            and switches and not any(row["can_plan"] for row in sections)
+        ):
+            switch_candidates.append((
+                score + classification.get("competency_weights", {}).get(state.competency, 0) / 100,
+                course, switches,
+            ))
         if ge_mode == "fit":
             sections = [section for section in sections if section["can_plan"]]
             if not sections:
@@ -1072,14 +1088,12 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
         # This flag means "sections in snapshot", not verified current availability.
         if state.offered_only and not sections:
             continue
-        name = (course["subject_name_th"] + " " + course["subject_name_en"]).casefold()
-        name_score = sum(2 if term in name else 0 for term in terms if term)
         results.append(
             {
                 "course": course,
                 "classification": classification,
                 "sections": sections,
-                "retrieval_score": 100 * exact + name_score + semantic_scores.get(code, 0),
+                "retrieval_score": score,
             }
         )
     if career and path and not from_course:
@@ -1100,8 +1114,12 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
         )
     if plan.intent in {"greeting", "clarify"}:
         results = []
+    alternatives = suggest_switches(
+        switch_candidates, saved, locked, body.registered_course_codes, ge, state.program, max_credits,
+    ) if plan.intent == "search" else []
     payload = {
         "state": state,
+        "alternatives": alternatives,
         "retrieval": retrieval,
         "search_context": {
             "campus": "บางเขน",
@@ -1179,7 +1197,13 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
             "Try adjusting the schedule, category or credit filters."
         )
     payload["answer_sources"] = []
-    if not results and plan.intent in {"search", "explain"}:
+    if alternatives and not results:
+        payload["message"] = (
+            "พบวิชา GE ที่ตรงกับความสนใจแต่เวลาชนครับ ดูทางเลือกเปลี่ยนหมู่ในแผนด้านล่างได้เลย"
+            if body.language == "th"
+            else "I found GE courses with a time conflict. See the suggested section switches below."
+        )
+    if not results and plan.intent in {"search", "explain"} and not alternatives:
         if fast_plan is not None:
             payload["engine"] = "local-rules-fast"
         if state.interest:
@@ -1191,7 +1215,9 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
     elif quick and fast_plan is not None and provider and results:
         payload["engine"] = "local-rules-fast"
         payload["answer_pending"] = True
-    elif engine in {"ollama", "llm-api"} and not (career and plan.intent == "clarify"):
+    elif engine in {"ollama", "llm-api"} and not (
+        (career and plan.intent == "clarify") or (alternatives and not results)
+    ):
         try:
             reply = answer(body, payload, saved)
             payload["message"] = reply.message

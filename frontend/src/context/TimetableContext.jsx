@@ -180,7 +180,7 @@ export function TimetableProvider({ metadata, children }) {
         ])
       : [],
     add,
-    addPlan: (items) => {
+    addPlan: (items, change) => {
       if (
         !state.ready ||
         !items.length ||
@@ -190,7 +190,31 @@ export function TimetableProvider({ metadata, children }) {
       const codes = new Set(allItems.map(({ course }) => course.subject_code));
       if (items.some(({ course }) => codes.has(course.subject_code)))
         return false;
-      const next = [...state.items, ...items];
+      const saved = state.items;
+      let updated = saved;
+      if (change) {
+        const code = change.course.subject_code.split("-")[0];
+        const index = saved.findIndex(
+          ({ course, section }) =>
+            course.subject_code === change.course.subject_code &&
+            section.section_id === change.section.section_id,
+        );
+        const locked = registeredItems.map(
+          ({ course }) => course.subject_code.split("-")[0],
+        );
+        if (
+          index < 0 ||
+          locked.includes(code) ||
+          items.some(({ course }) =>
+            locked.includes(course.subject_code.split("-")[0]),
+          )
+        )
+          return false;
+        updated = saved.map((item, i) =>
+          i === index ? { ...item, section: change.replacement } : item,
+        );
+      }
+      const next = [...updated, ...items];
       if (
         next.reduce((sum, { course }) => sum + course.credits, 0) >
         metadata.max_credits
