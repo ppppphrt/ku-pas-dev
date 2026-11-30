@@ -55,7 +55,7 @@ CLEAR_TOPIC = re.compile(
     r"ทุกวิชา|วิชาอะไรก็ได้|ไม่จำกัดความสนใจ|all (?:courses|subjects)|any subject", re.I
 )
 ANY_DAY = re.compile(
-    r"ทุกวัน|วันไหนก็ได้|ไม่จำกัดวัน|\b(?:any day|every day|all days)\b", re.I
+    r"ทุกวัน|วันไหน(?:ก็ได้|(?=\s*(?:เวลาไหน|กี่โมง)))|ไม่จำกัดวัน|\b(?:any day|every day|all days)\b", re.I
 )
 RESET = re.compile(r"เริ่มใหม่|ล้างเงื่อนไข|\breset\b", re.I)
 ADD_DAY = re.compile(
@@ -96,11 +96,12 @@ LANGUAGES = {
 
 
 EXCLUDE_LANGUAGES = re.compile(
-    r"(?:ไม่เอา|ไม่ต้องการ|ไม่ขอ|ไม่รวม|ยกเว้น|ขอเว้น)\s*(?:วิชา\s*)?ภาษา"
+    r"(?:ไม่(?:ได้)?เกี่ยว(?:ข้อง)?กับ|ไม่ใช่|ไม่เอา|ไม่ต้องการ|ไม่ขอ|ไม่รวม|ยกเว้น|ขอเว้น)\s*(?:วิชา\s*)?ภาษา"
     r"(?:นะ(?:ครับ|คะ|ค่ะ)?|ครับ|คะ|ค่ะ)?(?=$|[\s,.!?]|กี่โมง|เวลาไหน|วัน)"
     r"|\b(?:no|exclude|except|skip)\s+(?:foreign\s+)?language (?:classes|courses)\b",
     re.I,
 )
+GE_REQUEST = re.compile(r"เฉพาะ\s*(?:วิชา\s*)?ge|วิชา\s*ge(?![a-z])|verified ge|ge only|\bge courses?\b", re.I)
 INCLUDE_LANGUAGES = re.compile(
     r"(?<!ไม่)(?:รวม(?:วิชา)?ภาษาด้วย|เอาภาษาด้วย)|\binclude (?:foreign )?language (?:classes|courses)\b",
     re.I,
@@ -401,7 +402,7 @@ def local_parse(message, previous):
             bool(competency_number),
             language_pref,
             bool(ANY_TIME.search(text)),
-            bool(re.search(r"เฉพาะ\s*(?:วิชา\s*)?ge|verified ge|ge only", text)),
+            bool(GE_REQUEST.search(text)),
         ]
     ):
         if not any(
@@ -417,6 +418,7 @@ def fast_search_plan(message, previous, history=()):
     exclude = bool(EXCLUDE_LANGUAGES.search(text))
     include = bool(INCLUDE_LANGUAGES.search(text))
     any_time = bool(ANY_TIME.search(text))
+    text = ANY_DAY.sub(" ", GE_REQUEST.sub(" ", text))
     text = ANY_TIME.sub(" ", EXCLUDE_LANGUAGES.sub(" ", INCLUDE_LANGUAGES.sub(" ", text)))
     # Keep other negations and ambiguous time expressions with the LLM.
     if re.search(r"ไม่|ยกเว้น|ก่อน|หลัง|\b(?:not|no|except|before|after)\b", text):
@@ -470,6 +472,7 @@ def fast_search_plan(message, previous, history=()):
         "อยากเรียน",
         "อยากได้",
         "ที่อยู่",
+        "ที่",
         "พฤหัสบดี",
         "สนใจ",
         "ค้นหา",
@@ -568,7 +571,7 @@ def resolve_state(message, previous, proposed):
         )
     elif re.search(r"ไม่จำกัด\s*ge|ไม่(?:ต้อง)?เฉพาะ\s*ge|not (?:just |only )ge", text):
         data["verified_ge_only"] = False
-    elif re.search(r"เฉพาะ\s*(?:วิชา\s*)?ge|verified ge|ge only", text):
+    elif GE_REQUEST.search(text):
         data["verified_ge_only"] = True
     # A day/topic follow-up must not let model-supplied defaults erase availability.
     time_cue = re.search(

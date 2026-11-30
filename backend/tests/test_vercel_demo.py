@@ -124,3 +124,23 @@ def test_bangkhen_competencies_use_workbook_weights(monkeypatch):
             weights.append(row["classification"]["competency_weights"]["4"])
         assert min(weights) > 0
         assert weights == sorted(weights, reverse=True)
+
+
+def test_ge_request_excluding_languages_with_flexible_availability(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    deployment = importlib.import_module("app")
+    with TestClient(deployment.app) as client:
+        response = client.post("/api/chat?quick=true", json={
+            "message": "อยากได้วิชา ge ที่ไม่เกี่ยวกับภาษา วันไหนเวลาไหนก็ได้",
+            "dataset_version": client.get("/api/metadata").json()["dataset_version"],
+            "state": {"interest": "ภาษา", "days": ["Tue"], "start_time": "09:00"},
+        })
+        response.raise_for_status()
+        data = response.json()
+        assert data["engine"] == "local-rules-fast"
+        assert data["state"]["exclude_languages"] and data["state"]["verified_ge_only"]
+        assert not data["state"]["interest"] and not data["state"]["days"]
+        assert data["state"]["start_time"] is data["state"]["end_time"] is None
+        assert 0 < data["total_results"] < len(deployment.api.state.ge.courses)
+        assert all(row["classification"]["status"] == "verified" for row in data["results"])
+        assert all("ภาษา" not in row["course"]["subject_name_th"] for row in data["results"])
