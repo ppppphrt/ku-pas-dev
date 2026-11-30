@@ -20,6 +20,7 @@ from chat import ChatRequest, GEData, respond
 from enrollments import EnrollmentService
 from enrollments import install_routes as install_enrollment_routes
 from feedback import FeedbackService, install_routes
+from ge_progress import GEProgressRequest, lookup_ge_courses
 from schemas import (
     Credentials,
     Filters,
@@ -307,6 +308,11 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
             raise HTTPException(404, "Course not found.")
         return found
 
+    @app.post("/ge/courses", tags=["Courses"])
+    def ge_courses(body: GEProgressRequest):
+        c = catalog()
+        return lookup_ge_courses(c, app.state.ge or GEData.unavailable(c), body.codes)
+
     @app.post("/chat", tags=["Chat"])
     def chat(body: ChatRequest, quick: bool = False, ge_mode: Literal["browse", "fit"] | None = None):
         c = catalog()
@@ -315,7 +321,10 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
         if not body.message.strip():
             raise HTTPException(422, "กรุณาพิมพ์คำถาม")
         try:
-            result = respond(body, c, app.state.ge or GEData.unavailable(c), quick=quick, ge_mode=ge_mode)
+            result = respond(
+                body, c, app.state.ge or GEData.unavailable(c),
+                quick=quick, ge_mode=ge_mode, max_credits=maximum,
+            )
             result["feedback_receipt"] = None
             if app.state.feedback is not None and not result.get("answer_pending"):
                 result["feedback_receipt"] = app.state.feedback.receipt(body, result)

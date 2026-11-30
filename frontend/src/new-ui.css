@@ -1052,3 +1052,91 @@ html[lang="th"] h1 {
   margin-bottom: 12px;
   font-size: 1.4rem;
 }
+
+.plan-preview > summary,
+.ge-progress > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.plan-preview {
+  margin-block: 0.75rem;
+}
+
+.course-block-proposed {
+  outline: 2px solid var(--ge-outline, #215b56);
+  outline-offset: -2px;
+}
+
+.ge-progress {
+  margin-block: 1.25rem;
+}
+
+.ge-progress-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.65rem 1rem;
+  margin-block: 1rem;
+}
+
+.ge-progress-settings input[type="number"] {
+  width: 7rem;
+}
+
+.ge-progress-settings label:not(.ge-progress-check),
+.ge-course-rows label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ge-progress-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ge-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.ge-gauge {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  padding: 0.75rem;
+  border: 1px solid #cddedc;
+  border-radius: 0.75rem;
+}
+
+.ge-gauge progress {
+  width: 100%;
+  accent-color: #215b56;
+}
+
+.ge-skills,
+ul.ge-course-rows {
+  padding: 0;
+  list-style: none;
+}
+
+.ge-skills .covered {
+  color: #215b56;
+  font-weight: 700;
+}
+
+.ge-course-rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid #cddedc;
+}
+
+.section-switch li + li {
+  margin-top: 0.45rem;
+}

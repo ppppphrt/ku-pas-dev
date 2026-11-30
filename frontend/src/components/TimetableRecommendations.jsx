@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "../hooks/useLanguage";
+import WeeklyTimetable from "./WeeklyTimetable";
 import { recommendTimetables } from "../utils/recommendTimetable";
 
 export default function TimetableRecommendations({
@@ -106,6 +107,37 @@ export default function TimetableRecommendations({
                   </li>
                 ))}
               </ul>
+              <details className="plan-preview">
+                <summary>{t("Preview weekly timetable")}</summary>
+                <p>{t("Highlighted blocks are proposed courses.")}</p>
+                <WeeklyTimetable
+                  items={[...timetable.items, ...plans[key]]}
+                  highlighted={plans[key].map(
+                    ({ course }) => course.subject_code,
+                  )}
+                  label={t(title)}
+                />
+                {key === "competency" && (
+                  <ul
+                    className="ge-skills"
+                    aria-label={t("Competency coverage")}
+                  >
+                    {competencies.map((skill, i) => {
+                      const verified = plans[key].filter(
+                        ({ classification }) =>
+                          classification.status === "verified" &&
+                          classification.competencies.includes(i + 1),
+                      ).length;
+                      return (
+                        <li key={skill} className={verified ? "covered" : ""}>
+                          {t(skill)} · {verified}
+                          {t(" courses")}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </details>
               <button
                 type="button"
                 disabled={busy || timetable.busy || !timetable.ready}
