@@ -224,8 +224,8 @@ export const messages = [
   ["GE", "GE"],
   ["Already in timetable", "อยู่ในตารางแล้ว"],
   [
-    "Demo GE classifications and offerings are for testing only. The KU Drive semester is unconfirmed, snapshot seat counts are not current, and individual eligibility is unconfirmed. Adding to the timetable is for planning only.",
-    "ข้อมูลกลุ่ม GE และการเปิดสอนที่ติดป้ายจำลองใช้เพื่อทดลองเท่านั้น ภาคเรียนของ KU Drive ยังไม่ยืนยัน จำนวนที่นั่งจาก snapshot ไม่ใช่ที่นั่งปัจจุบัน และยังยืนยันสิทธิ์เฉพาะบุคคลไม่ได้ การเพิ่มตารางเป็นการวางแผนเท่านั้น",
+    "Schedules use KU Drive data. Check this term’s sections, available seats and registration eligibility in MyKU.",
+    "ตารางอ้างอิงข้อมูลจาก KU Drive โปรดตรวจหมู่เรียน ที่นั่งว่าง และสิทธิ์ลงทะเบียนของเทอมนี้ใน MyKU ก่อนลงทะเบียน",
   ],
   [
     "No matching courses in the GE demo. Change your interests or days, or type ‘reset’. This demo does not cover all GE courses.",
@@ -438,8 +438,8 @@ export const messages = [
   ["Search with these preferences", "ค้นหาตามเงื่อนไข"],
   ["Start a new conversation", "เริ่มบทสนทนาใหม่"],
   [
-    "GE 67 competencies are sourced from gened.xlsx. Data labeled as simulated is for testing.",
-    "สมรรถนะ GE 67 อ้างอิงจาก gened.xlsx และข้อมูลที่ติดป้ายจำลองใช้สำหรับทดลอง",
+    "GE 67 competencies are sourced from gened.xlsx.",
+    "สมรรถนะ GE 67 อ้างอิงจากทะเบียนรายวิชา gened.xlsx",
   ],
   ["GE search conversation", "บทสนทนาค้นหา GE"],
   ["Local AI · Ollama", "AI บนเครื่อง · Ollama"],

@@ -79,6 +79,7 @@ def generate(catalog_path, output):
         courses=courses,
         offerings=offerings,
     )
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
     Path(output).write_text(json.dumps(payload.model_dump(), ensure_ascii=False, indent=2) + "\n")
     print(f"Demo only: {len(courses)} course classifications, {len(offerings)} offerings")
 
@@ -86,6 +87,6 @@ def generate(catalog_path, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--catalog", default=str(Path(__file__).parent / "data/catalog.json.gz"))
-    parser.add_argument("--output", default=str(Path(__file__).parent / "data/gened.json"))
+    parser.add_argument("--output", default=str(Path(__file__).parent / ".local/gened-demo.json"))
     args = parser.parse_args()
     generate(args.catalog, args.output)

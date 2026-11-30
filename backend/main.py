@@ -73,7 +73,8 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
         if app.state.catalog:
             try:
                 app.state.ge = GEData(
-                    app.state.catalog, os.getenv("GE_DATA_PATH", str(ROOT / "data/gened.json"))
+                    app.state.catalog, os.getenv("GE_DATA_PATH", str(ROOT / "data/gened.json")),
+                    verified_only=True,
                 )
             except (OSError, ValueError):
                 log.exception("GE data unavailable; existing discovery remains available")

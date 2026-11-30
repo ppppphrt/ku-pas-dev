@@ -217,13 +217,19 @@ class GEExport(StrictModel):
 
 
 class GEData:
-    def __init__(self, catalog, path):
+    def __init__(self, catalog, path, *, verified_only=False):
         payload = GEExport.model_validate_json(Path(path).read_text())
         if payload.dataset_version != catalog.metadata["dataset_version"]:
             raise ValueError("GE export belongs to a different catalog snapshot")
         self.metadata = payload.model_dump(exclude={"courses", "offerings"})
         self.courses = {c.subject_code: c.model_dump() for c in payload.courses}
         self.offerings = {(s.subject_code, s.section_id): s.model_dump() for s in payload.offerings}
+        if verified_only:
+            self.courses = {k: v for k, v in self.courses.items() if v["status"] == "verified"}
+            self.offerings = {
+                k: v for k, v in self.offerings.items()
+                if v["status"] == "verified" and k[0] in self.courses
+            }
         for code in self.courses:
             if code not in catalog.by_code:
                 raise ValueError(f"Unknown GE course: {code}")
@@ -1297,7 +1303,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
         "message": f"พบ {len(results)} รายวิชาตามเงื่อนไข แสดงสูงสุด 8 วิชา โดยเรียงหมู่ที่วางในตารางได้ก่อน"
         if results
         else "ยังไม่พบรายวิชาใน snapshot บางเขนที่ตรงกับเงื่อนไขนี้ ไม่ได้หมายความว่าไม่มีวิชาหรือไม่เปิดสอนจริง ลองปรับเงื่อนไขหรือพิมพ์ ‘เริ่มใหม่’",
-        "notice": "ข้อมูลกลุ่ม GE และการเปิดสอนที่ติดป้ายจำลองใช้เพื่อทดลองเท่านั้น ภาคเรียนของ KU Drive ยังไม่ยืนยัน จำนวนที่นั่งจาก snapshot ไม่ใช่ที่นั่งปัจจุบัน และยังยืนยันสิทธิ์เฉพาะบุคคลไม่ได้ การเพิ่มตารางเป็นการวางแผนเท่านั้น",
+        "notice": "ตารางอ้างอิงข้อมูลจาก KU Drive โปรดตรวจหมู่เรียน ที่นั่งว่าง และสิทธิ์ลงทะเบียนของเทอมนี้ใน MyKU ก่อนลงทะเบียน",
     }
 
     if codes:
@@ -1387,11 +1393,11 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
             payload["message"] = reply.message
             if payload["results"]:
                 payload["message"] += (
-                    "\n\nหมายเหตุ: อ้างอิง snapshot เดิม ข้อมูล GE/การเปิดสอนบางส่วนเป็นข้อมูลจำลอง "
-                    "ยังไม่ยืนยันการเปิดสอน ที่นั่งปัจจุบัน หรือสิทธิ์ลงทะเบียน"
+                    "\n\nหมายเหตุ: ก่อนลงทะเบียน โปรดตรวจหมู่เรียน ที่นั่งว่าง "
+                    "และสิทธิ์ของเทอมนี้ใน MyKU"
                     if body.language == "th"
-                    else "\n\nNote: Based on a historical snapshot; some GE/offering data is simulated. "
-                    "Current offerings, seats and registration eligibility are unconfirmed."
+                    else "\n\nCheck this term’s sections, seats and "
+                    "registration eligibility in MyKU."
                 )
             payload["answer_sources"] = reply.course_codes
         except (OSError, ValueError, KeyError, TypeError, IndexError) as error:

@@ -100,7 +100,8 @@ def test_bangkhen_competencies_use_workbook_weights(monkeypatch):
         agriculture = ge.courses["01001317-67"]
         assert agriculture["competency_weights"][2] == 40
         assert 3 not in agriculture["competencies"]
-        assert all(not c["competencies"] for c in ge.courses.values() if c["status"] == "mock")
+        assert len(ge.courses) == len(verified)
+        assert all(s["status"] == "verified" for s in ge.offerings.values())
 
         response = client.post(
             "/api/chat?quick=true&ge_mode=browse",
