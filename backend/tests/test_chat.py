@@ -841,3 +841,48 @@ def test_registered_busy_slots_filter_ge_without_fake_catalog_refs(chat_client):
         },
     )
     assert invalid.status_code == 422
+
+
+def test_excluding_languages_by_day_needs_no_llm_and_clears_stale_search(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+
+    def unexpected(*args):
+        raise AssertionError("The explicit day and language exclusion should not use the LLM")
+
+    monkeypatch.setattr(chat.chat_llm, "structured", unexpected)
+    catalog = chat_client.app.state.catalog
+    for code, title in [
+        ("001-61", "Programming Languages"),
+        ("002-61", "Chinese I"),
+        ("003-61", "Statistics"),
+    ]:
+        course = catalog.by_code[code]
+        course["subject_name_en"] = title
+        for section in course["sections"]:
+            for slot in section["time_slots"]:
+                slot["day"] = "Tue"
+    data = ask(
+        chat_client,
+        "อยากได้วิชาที่อยู่วันพฤหัสหรืออังคาร ไม่เอาภาษานะ กี่โมงก็ได้",
+        state={"interest": "หายนามบันเอ็น", "days": ["Fri"], "start_time": "20:00"},
+    ).json()
+    assert data["engine"] == "local-rules-fast"
+    assert data["search_context"]["exclude_languages"]
+    assert set(data["state"]["days"]) == {"Tue", "Thu"}
+    assert data["state"]["interest"] == ""
+    assert data["state"]["start_time"] is data["state"]["end_time"] is None
+    assert "หายนามบันเอ็น" not in data["message"]
+    codes = {row["course"]["subject_code"] for row in data["results"]}
+    assert {"001-61", "003-61"} <= codes
+    assert "002-61" not in codes
+
+
+def test_language_exclusion_can_be_carried_or_cleared():
+    state = local_parse("no language courses", ChatState())
+    assert state.exclude_languages
+    assert local_parse("วันพฤหัสบดี", state).exclude_languages
+    assert not local_parse("รวมวิชาภาษาด้วย", state).exclude_languages
+    assert not local_parse("อยากเรียนภาษาญี่ปุ่น", state).exclude_languages
+    assert not local_parse("เริ่มใหม่", state).exclude_languages

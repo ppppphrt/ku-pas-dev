@@ -69,8 +69,37 @@ LANGUAGES = {
 }
 
 
+EXCLUDE_LANGUAGES = re.compile(
+    r"(?:ไม่เอา|ไม่ต้องการ|ไม่ขอ|ไม่รวม|ยกเว้น|ขอเว้น)\s*(?:วิชา\s*)?ภาษา"
+    r"(?:นะ(?:ครับ|คะ|ค่ะ)?|ครับ|คะ|ค่ะ)?(?=$|[\s,.!?]|กี่โมง|เวลาไหน|วัน)"
+    r"|\b(?:no|exclude|except|skip)\s+(?:foreign\s+)?language (?:classes|courses)\b",
+    re.I,
+)
+INCLUDE_LANGUAGES = re.compile(
+    r"(?<!ไม่)(?:รวม(?:วิชา)?ภาษาด้วย|เอาภาษาด้วย)|\binclude (?:foreign )?language (?:classes|courses)\b",
+    re.I,
+)
+ANY_TIME = re.compile(
+    r"กี่โมงก็ได้|เวลาไหนก็ได้|ช่วงไหนก็ได้|ทุกเวลา|\bany\s*time\b", re.I
+)
+PROGRAMMING_LANGUAGE = re.compile(
+    r"ภาษา(?:โปรแกรม|คอมพิวเตอร์|เครื่อง|ธรรมชาติ)|\b(?:programming|computer|machine|natural) languages?\b",
+    re.I,
+)
+LANGUAGE_COURSE_TITLE = re.compile(
+    r"ภาษา|\b(?:languages?|english|japanese|chinese|mandarin|spanish|french|korean|"
+    r"german|russian|italian|portuguese|latin|arabic|vietnamese|burmese|khmer|lao)\b",
+    re.I,
+)
+
+
+def language_title(text):
+    return bool(LANGUAGE_COURSE_TITLE.search(PROGRAMMING_LANGUAGE.sub("", text)))
+
+
 class ChatState(Filters):
     interest: str = Field(default="", max_length=200)
+    exclude_languages: bool = False
     verified_ge_only: bool = False
     curriculum: Literal["64", "67"] | None = None
     group: str | None = Field(default=None, max_length=100)
@@ -228,7 +257,7 @@ def local_parse(message, previous):
         data["end_time"] = f"{int(times[1][0]):02}:{times[1][1]}" if len(times) > 1 else None
         if len(times) == 1 and any(t in text for t in ["ก่อน", "ไม่เกิน", "before"]):
             data["end_time"], data["start_time"] = data["start_time"], None
-    if "ทุกเวลา" in text or "any time" in text:
+    if ANY_TIME.search(text):
         data["start_time"] = data["end_time"] = None
     if "ตอนเช้า" in text or "morning" in text:
         data.update(start_time="08:00", end_time="12:00")
@@ -257,6 +286,8 @@ def local_parse(message, previous):
     credit = re.search(r"(\d+(?:\.\d+)?)\s*หน่วยกิต", text)
     if credit:
         data["min_credits"] = data["max_credits"] = float(credit[1])
+    language_pref = bool(EXCLUDE_LANGUAGES.search(text) or INCLUDE_LANGUAGES.search(text))
+    text = EXCLUDE_LANGUAGES.sub(" ", INCLUDE_LANGUAGES.sub(" ", text)).strip()
     code = re.search(r"\b\d{8}(?:-\d{2})?\b", text)
     topic = next((t for t in [*LANGUAGES, *TOPICS] if t in text), None)
     english_topics = {
@@ -315,6 +346,8 @@ def local_parse(message, previous):
             "any day" in text,
             "any time" in text,
             bool(competency_number),
+            language_pref,
+            bool(ANY_TIME.search(text)),
             bool(re.search(r"เฉพาะ\s*(?:วิชา\s*)?ge|verified ge|ge only", text)),
         ]
     ):
@@ -328,7 +361,11 @@ def local_parse(message, previous):
 def fast_search_plan(message, previous):
     """Skip the planning LLM only when every word belongs to a supported search grammar."""
     text = message.casefold().strip()
-    # Keep explanations, negations and ambiguous time expressions with the LLM.
+    exclude = bool(EXCLUDE_LANGUAGES.search(text))
+    include = bool(INCLUDE_LANGUAGES.search(text))
+    any_time = bool(ANY_TIME.search(text))
+    text = ANY_TIME.sub(" ", EXCLUDE_LANGUAGES.sub(" ", INCLUDE_LANGUAGES.sub(" ", text)))
+    # Keep other negations and ambiguous time expressions with the LLM.
     if re.search(r"ไม่|ยกเว้น|ก่อน|หลัง|\b(?:not|no|except|before|after)\b", text):
         return None
     topics = [
@@ -351,7 +388,7 @@ def fast_search_plan(message, previous):
         re.search(rf"\b{day}\b", text) for day in english_days
     )
     has_time = bool(re.search(r"\d{1,2}[:.]\d{2}", text))
-    if not (topics or has_day or has_time):
+    if not (topics or has_day or has_time or any_time or exclude or include):
         return None
     remainder = re.sub(r"\d{1,2}[:.]\d{2}", " ", text)
     english = [alias for aliases in LANGUAGES.values() for alias in aliases] + english_days
@@ -369,6 +406,7 @@ def fast_search_plan(message, previous):
         "available",
         "on",
         "and",
+        "or",
         "please",
     ]
     for word in sorted(english, key=len, reverse=True):
@@ -379,6 +417,9 @@ def fast_search_plan(message, previous):
         "แล้วถ้าเป็น",
         "เปลี่ยนเป็น",
         "อยากเรียน",
+        "อยากได้",
+        "ที่อยู่",
+        "พฤหัสบดี",
         "สนใจ",
         "ค้นหา",
         "เกี่ยวกับ",
@@ -402,13 +443,17 @@ def fast_search_plan(message, previous):
         "ล่ะ",
         "ละ",
         "และ",
+        "หรือ",
         "กับ",
     ]
     for word in sorted(thai, key=len, reverse=True):
         remainder = remainder.replace(word, " ")
     if re.sub(r"[\s,?!\.\-–—]+", "", remainder):
         return None
-    return ChatPlan(state=local_parse(message, previous))
+    state = local_parse(message, previous)
+    if exclude and not topics and (has_day or has_time or any_time):
+        state = state.model_copy(update={"interest": ""})
+    return ChatPlan(state=state)
 
 
 def interest_terms(interest):
@@ -433,6 +478,20 @@ def resolve_state(message, previous, proposed):
     }
     # A model must not silently narrow a catalog search to confirmed GE.
     data["verified_ge_only"] = False if reset else previous.verified_ge_only
+    data["exclude_languages"] = False if reset else previous.exclude_languages
+    if EXCLUDE_LANGUAGES.search(text):
+        data["exclude_languages"] = True
+        if data["interest"] in LANGUAGES or language_title(data["interest"]):
+            data["interest"] = ""
+        if data["group"] == "ภาษากับการสื่อสาร":
+            data["group"] = None
+    elif INCLUDE_LANGUAGES.search(text) or (
+        data["interest"] != previous.interest
+        and (data["interest"] in LANGUAGES or language_title(data["interest"]))
+        and (any(name in text for name in LANGUAGES) or language_title(text))
+        and not re.search(r"ไม่|ยกเว้น|เว้น|\b(?:no|not|except|exclude|skip)\b", text)
+    ):
+        data["exclude_languages"] = False
     if re.search(r"ทุกวิชา|วิชาอะไรก็ได้|ไม่จำกัดความสนใจ|all (?:courses|subjects)|any subject", text):
         data.update(
             interest="", curriculum=None, group=None, competency=None, verified_ge_only=False
@@ -453,6 +512,8 @@ def resolve_state(message, previous, proposed):
     explicit = explicit_time_range(message)
     if explicit:
         data.update(start_time=explicit[0], end_time=explicit[1])
+    elif ANY_TIME.search(text):
+        data.update(start_time=None, end_time=None)
     return ChatState.model_validate(data)
 
 
@@ -468,6 +529,15 @@ def classification_for(ge, code):
 def in_scope(course, ge, state):
     classification = classification_for(ge, course["subject_code"])
     if course["campus"] != "บางเขน":
+        return False
+    if state.exclude_languages and (
+        language_title(course["subject_name_th"])
+        or language_title(course["subject_name_en"])
+        or (
+            classification["status"] == "verified"
+            and "ภาษากับการสื่อสาร" in classification["groups"]
+        )
+    ):
         return False
     if state.verified_ge_only and classification["status"] != "verified":
         return False
@@ -729,6 +799,8 @@ def restate_understanding(state, language, intent="search"):
     if state.program:
         program = {"regular": "ภาคปกติ", "special": "ภาคพิเศษ"}[state.program]
         parts.append(program if thai else f"{state.program} program")
+    if state.exclude_languages:
+        parts.append("เว้นวิชาภาษา" if thai else "excluding language courses")
     if state.verified_ge_only:
         parts.append("เฉพาะวิชาที่ยืนยันว่าเป็น GE" if thai else "only verified GE courses")
     if state.offered_only:
@@ -879,7 +951,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
         fast_plan = ChatPlan(state=state.model_copy(update={"interest": ""}))
     elif from_course or (career and not body.history and re.search(r"งานนี้|อาชีพนี้|this job", body.message, re.I)):
         fast_plan = ChatPlan(state=body.state, intent="clarify")
-    elif provider:
+    elif provider or EXCLUDE_LANGUAGES.search(body.message) or INCLUDE_LANGUAGES.search(body.message):
         fast_plan = fast_search_plan(body.message, body.state)
     if fast_plan is not None:
         plan, engine = fast_plan, provider or "local-rules-fast"
@@ -1035,6 +1107,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
             "campus": "บางเขน",
             "scope": "verified-ge" if state.verified_ge_only else "ge" if ge_mode else "catalog",
             "interest": ", ".join(codes[:8]) if codes else state.interest,
+            "exclude_languages": state.exclude_languages,
             "days": state.days,
             "start_time": state.start_time,
             "end_time": state.end_time,
@@ -1058,6 +1131,19 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None):
             body.state.model_copy(update={"interest": codes[0]})
             if len(codes) == 1 and results else body.state
         )
+        return payload
+
+    if fast_plan is not None and state.exclude_languages and EXCLUDE_LANGUAGES.search(body.message):
+        payload["engine"] = "local-rules-fast"
+        if results:
+            payload["message"] = (
+                f"พบ {len(results)} วิชาตามวันเวลาที่เลือก โดยเว้นวิชาภาษาครับ"
+                if body.language == "th"
+                else f"Found {len(results)} courses for the selected times, excluding language courses."
+            )
+        elif body.language == "en":
+            payload["message"] = "No courses in this snapshot matched the selected times and language exclusion."
+        payload["answer_sources"] = []
         return payload
 
     if body.language == "en":

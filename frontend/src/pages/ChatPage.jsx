@@ -37,6 +37,7 @@ const days = {
 };
 const initial = {
   interest: "",
+  exclude_languages: false,
   verified_ge_only: false,
   curriculum: null,
   group: null,
@@ -396,6 +397,14 @@ export default function ChatPage() {
             />
             {t("เฉพาะวิชาที่รับรอง GE แล้ว")}
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={Boolean(state.exclude_languages)}
+              onChange={(e) => update("exclude_languages", e.target.checked)}
+            />
+            {t("Exclude language courses")}
+          </label>
           <p className="hint">
             {t(
               "ค้นหาทุกรายวิชาใน catalog บางเขนเป็นค่าเริ่มต้น สถานะ GE แสดงแยกในแต่ละวิชา",
@@ -607,8 +616,16 @@ export default function ChatPage() {
                   .map((day) => t(days[day]))
                   .join(", ") || t("ทุกวัน")}
                 {" · "}
-                {response.search_context.start_time || "00:00"}–
-                {response.search_context.end_time || "24:00"}
+                {response.search_context.start_time ||
+                response.search_context.end_time
+                  ? `${response.search_context.start_time || "00:00"}–${response.search_context.end_time || "24:00"}`
+                  : t("Any time")}
+                {response.search_context.exclude_languages && (
+                  <>
+                    {" · "}
+                    {t("Exclude language courses")}
+                  </>
+                )}
               </p>
             )}
           {response && !response.needs_clarification && (

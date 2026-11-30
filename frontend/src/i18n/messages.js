@@ -32,6 +32,8 @@ export const messages = [
   ],
   ["Any GE category", "ไม่จำกัดกลุ่ม GE"],
   ["Current topic:", "คำค้นปัจจุบัน:"],
+  ["Exclude language courses", "เว้นวิชาภาษา"],
+  ["Any time", "ทุกช่วงเวลา"],
   ["Any interest", "ทุกความสนใจ"],
   ["Bangkhen catalog", "catalog บางเขน"],
   ["GE confirmed by export", "GE ยืนยันจาก export"],
