@@ -51,6 +51,15 @@ class Catalog:
         )
         with content as stream:
             payload = json.load(stream)
+        self._load(payload)
+
+    @classmethod
+    def from_payload(cls, payload):
+        catalog = cls.__new__(cls)
+        catalog._load(payload)
+        return catalog
+
+    def _load(self, payload):
         self.metadata = payload["metadata"]
         self.courses = [Course.model_validate(c).model_dump() for c in payload["courses"]]
         self.by_code = {c["subject_code"]: c for c in self.courses}

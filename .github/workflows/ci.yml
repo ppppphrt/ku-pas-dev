@@ -70,3 +70,10 @@ jobs:
       - run: test "$(psql -Atc 'select count(*) from gened.course_versions')" = "$(($(awk 'END {print NR}' "$SOURCE_CSV") - 1))"
       - run: test "$(psql -Atc 'select count(*) from gened.approved_course_master')" = 0
       - run: python scripts/export_course_names.py && test "$(wc -l < ../../backend/data/ge_master_names.csv)" = 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r ../../backend/requirements.txt -r ../../backend/requirements-dev.txt
+      - run: cd ../../backend && pytest -q tests/test_db_main.py
+        env:
+          TEST_DB_MAIN_DSN: postgresql://postgres:ci_only@localhost:5432/postgres

@@ -220,6 +220,17 @@ class GEExport(StrictModel):
 class GEData:
     def __init__(self, catalog, path, *, verified_only=False):
         payload = GEExport.model_validate_json(Path(path).read_text())
+        self._load(catalog, payload, verified_only=verified_only)
+
+    @classmethod
+    def from_export(cls, catalog, payload, master_names):
+        ge = cls.__new__(cls)
+        ge._load(catalog, payload, verified_only=True)
+        ge.master_names = master_names
+        return ge
+
+    def _load(self, catalog, payload, *, verified_only):
+        self.master_names = None
         if payload.dataset_version != catalog.metadata["dataset_version"]:
             raise ValueError("GE export belongs to a different catalog snapshot")
         self.metadata = payload.model_dump(exclude={"courses", "offerings"})
@@ -248,6 +259,7 @@ class GEData:
         result = cls.__new__(cls)
         result.courses = {}
         result.offerings = {}
+        result.master_names = None
         result.metadata = {
             "dataset_version": catalog.metadata["dataset_version"],
             "source_url": "",
@@ -978,7 +990,7 @@ def requested_course_codes(message):
     ))
 
 
-def code_lookup_message(codes, results, language):
+def code_lookup_message(codes, results, language, master):
     found = {row["course"]["subject_code"] for row in results}
     absent = [code for code in codes if code not in found]
     unscheduled = [
@@ -1000,7 +1012,6 @@ def code_lookup_message(codes, results, language):
             f"พบรายวิชา แต่ชุดข้อมูลนี้ไม่มีหมู่เรียนพร้อมวันและเวลา: {joined}"
             if thai else f"Found in the catalog, with no complete section schedule in this snapshot: {joined}"
         )
-    master = course_names()
     master_only = [code for code in absent if code in master]
     if master_only:
         summary.append(
@@ -1022,8 +1033,9 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
     # Resolve saved refs against the authoritative catalog, never client-supplied slots.
     saved = catalog.timetable(body.items, 0, 10000)["items"]
     codes = requested_course_codes(body.message)
+    master = ge.master_names if ge.master_names is not None else course_names()
     if not codes:
-        matches = exact_master_codes(body.message)
+        matches = exact_master_codes(body.message, master)
         if matches and any(catalog.by_code.get(code, {}).get("campus") != "บางเขน" for code in matches):
             codes = matches
     explicit = explicit_time_range(body.message) if not codes else None
@@ -1306,11 +1318,15 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
         "message": f"พบ {len(results)} รายวิชาตามเงื่อนไข แสดงสูงสุด 8 วิชา โดยเรียงหมู่ที่วางในตารางได้ก่อน"
         if results
         else "ยังไม่พบรายวิชาใน snapshot บางเขนที่ตรงกับเงื่อนไขนี้ ไม่ได้หมายความว่าไม่มีวิชาหรือไม่เปิดสอนจริง ลองปรับเงื่อนไขหรือพิมพ์ ‘เริ่มใหม่’",
-        "notice": "ตารางอ้างอิงข้อมูลจาก KU Drive โปรดตรวจหมู่เรียน ที่นั่งว่าง และสิทธิ์ลงทะเบียนของเทอมนี้ใน MyKU ก่อนลงทะเบียน",
+        "notice": (
+            "ตารางอ้างอิงข้อมูลจาก PostgreSQL db_main"
+            if catalog.metadata.get("catalog_backend") == "db_main"
+            else "ตารางอ้างอิงข้อมูลจาก KU Drive"
+        ) + " โปรดตรวจหมู่เรียน ที่นั่งว่าง และสิทธิ์ลงทะเบียนของเทอมนี้ใน MyKU ก่อนลงทะเบียน",
     }
 
     if codes:
-        payload["message"] = code_lookup_message(codes, results, body.language)
+        payload["message"] = code_lookup_message(codes, results, body.language, master)
         payload["state"] = (
             body.state.model_copy(update={"interest": codes[0]})
             if len(codes) == 1 and results else body.state
