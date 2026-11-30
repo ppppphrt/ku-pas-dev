@@ -342,7 +342,7 @@ def test_local_model_validated(chat_client, monkeypatch):
             ).encode()
         ),
     )
-    result = ask(chat_client, "หาเลขให้หน่อย").json()
+    result = ask(chat_client, "หาแคลคูลัสให้หน่อย").json()
     assert result["engine"] == "ollama"
     assert result["results"][0]["course"]["subject_code"] == "003-61"
 
@@ -921,3 +921,76 @@ def test_ge_fit_suggests_switching_a_planned_section_only(chat_client):
         {"registered_schedule_complete": False},
     ]:
         assert chat_client.post(query, json={**body, **extra}).json()["alternatives"] == []
+
+
+def test_topic_switch_and_added_day_keep_other_filters(chat_client):
+    first = ask(chat_client, "อยากเรียนจีน วันอังคารหรือศุกร์ 10:00-17:00").json()
+    second = ask(chat_client, "แล้วถ้าเป็นสเปนล่ะ", state=first["state"]).json()
+    assert second["state"]["interest"] == "สเปน"
+    assert set(second["state"]["days"]) == {"Tue", "Fri"}
+    third = ask(chat_client, "ถ้าเพิ่มวันพุธล่ะ", state=second["state"]).json()
+    assert set(third["state"]["days"]) == {"Tue", "Wed", "Fri"}
+    assert third["state"]["interest"] == "สเปน"
+    assert (third["state"]["start_time"], third["state"]["end_time"]) == ("10:00", "17:00")
+    fourth = ask(chat_client, "ตัดวันศุกร์ออก", state=third["state"]).json()
+    assert set(fourth["state"]["days"]) == {"Tue", "Wed"}
+
+
+def test_no_days_left_prompts_instead_of_searching_all_days(chat_client):
+    result = ask(chat_client, "ไม่เอาวันพุธ", state={"days": ["Wed"], "interest": "สเปน"}).json()
+    assert result["needs_clarification"]
+    assert result["state"]["days"] == ["Wed"]
+    assert "สะดวกเพิ่มวันไหน" in result["message"]
+
+
+def test_model_cannot_invent_an_interest_or_unrelated_filters(monkeypatch):
+    import chat
+
+    monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
+    monkeypatch.setattr(chat.chat_llm, "structured", lambda *args: {
+        "state": {
+            "interest": "หายนามบันเอ็น", "days": ["Sun"], "start_time": "09:00",
+            "faculty": "Engineering", "min_credits": 1, "group": "อยู่ดีมีสุข",
+        },
+    })
+    previous = ChatState(interest="Programming", days=["Fri"], start_time="10:00")
+    plan, _ = chat.parse("วันจันทร์มีอะไรบ้าง", previous)
+    assert plan.state == previous.model_copy(update={"days": ["Mon"]})
+    plan, _ = chat.parse(
+        "วันจันทร์มีอะไรบ้าง", ChatState(),
+        [chat.ChatTurn(role="assistant", content="หายนามบันเอ็น")],
+    )
+    assert plan.intent == "search"
+    assert plan.state.interest == "" and plan.state.days == ["Mon"]
+
+
+@pytest.mark.parametrize(
+    ("state", "reason"),
+    [
+        ({"interest": "Programming", "days": ["Fri"]}, "days"),
+        ({"interest": "Programming", "days": ["Mon"], "start_time": "17:00"}, "times"),
+        ({"interest": "Programming", "competency": 8, "curriculum": "67"}, "ge"),
+        ({"interest": "Programming", "min_credits": 5}, "credits"),
+        ({"interest": "History", "days": ["Mon"]}, "schedule"),
+    ],
+)
+def test_no_results_explains_actual_filter_without_changing_it(chat_client, state, reason):
+    data = ask(chat_client, "แนะนำวิชาตามเงื่อนไข", state=state).json()
+    assert data["total_results"] == 0
+    assert data["search_diagnosis"]["reason"] == reason
+    assert data["search_diagnosis"]["course_count"] > 0
+    assert data["search_diagnosis"]["message"] in data["message"]
+    assert data["state"] == ChatState(**state).model_dump()
+
+
+def test_unknown_topic_distinct_from_a_locked_timetable_conflict(chat_client):
+    no_topic = ask(chat_client, "สนใจ qwertylmnop").json()
+    assert no_topic["total_results"] == 0 and not no_topic["search_diagnosis"]
+    data = chat_client.post("/chat?ge_mode=fit", json={
+        "dataset_version": "test-v1",
+        "message": "แนะนำวิชาตามเงื่อนไข",
+        "state": {"interest": "Programming"},
+        "occupied_slots": [{"day": "Mon", "start": "09:00", "end": "11:00"}],
+    }).json()
+    assert data["total_results"] == 0 and data["search_diagnosis"]["reason"] == "conflict"
+    assert not data["alternatives"]
