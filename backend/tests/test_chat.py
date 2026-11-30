@@ -994,3 +994,29 @@ def test_unknown_topic_distinct_from_a_locked_timetable_conflict(chat_client):
     }).json()
     assert data["total_results"] == 0 and data["search_diagnosis"]["reason"] == "conflict"
     assert not data["alternatives"]
+
+
+@pytest.fixture
+def master_names(tmp_path, monkeypatch):
+    from ge_master import course_names
+
+    source = tmp_path / "names.csv"
+    source.write_text("subject_code,subject_name_th,subject_name_en\n02000001-67,วิชาทดสอบ,Example\n")
+    monkeypatch.setenv("KU_GE_MASTER_NAMES", str(source))
+    course_names.cache_clear()
+    yield
+    course_names.cache_clear()
+
+
+@pytest.mark.parametrize("query", ["02000001-67", "ค้นหา วิชาทดสอบ"])
+def test_master_identity_without_bangkhen_sections(chat_client, query, master_names):
+    reply = ask(chat_client, query).json()
+    assert reply["total_results"] == 0 and reply["results"] == []
+    assert "วิชาทดสอบ (02000001-67)" in reply["message"]
+    assert "ยังไม่มีข้อมูลหมู่เรียนบางเขน" in reply["message"]
+
+
+def test_master_and_unknown_code_in_one_lookup(chat_client, master_names):
+    message = ask(chat_client, "02000001-67, 99999999-99").json()["message"]
+    assert "วิชาทดสอบ (02000001-67)" in message
+    assert "ไม่พบรหัสนี้ในแค็ตตาล็อกบางเขน: 99999999-99" in message
