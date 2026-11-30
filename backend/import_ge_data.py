@@ -23,13 +23,7 @@ def import_competencies(source, catalog_path, destination):
     catalog = Catalog(catalog_path)
     existing = GEExport.model_validate_json(Path(destination).read_text())
     GEData(catalog, destination)
-    courses = {
-        course.subject_code: course.model_dump()
-        for course in existing.courses
-        if course.status == "mock"
-    }
-    for course in courses.values():
-        course.update(competencies=[], competency_weights={})
+    courses = {}
 
     book = load_workbook(source, data_only=True, read_only=True)
     seen, missing, outside = set(), [], []
@@ -82,7 +76,7 @@ def import_competencies(source, catalog_path, destination):
             offering
             for offering in existing.offerings
             if offering.subject_code in courses
-            and (offering.status == "verified" or offering.subject_code not in verified)
+            and offering.status == "verified"
         ],
     )
     write_export(payload, destination, compact_rows=True)

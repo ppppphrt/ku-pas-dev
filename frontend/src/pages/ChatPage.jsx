@@ -532,7 +532,7 @@ export default function ChatPage() {
           </button>
           <p className="hint">
             {t(
-              "สมรรถนะ GE 67 อ้างอิงจาก gened.xlsx และข้อมูลที่ติดป้ายจำลองใช้สำหรับทดลอง",
+              "สมรรถนะ GE 67 อ้างอิงจากทะเบียนรายวิชา gened.xlsx",
             )}
           </p>
         </aside>
