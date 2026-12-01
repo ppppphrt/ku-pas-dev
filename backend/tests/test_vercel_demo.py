@@ -58,6 +58,26 @@ def test_public_demo_api_and_spa(monkeypatch):
             assert '<div id="root">' in page.text
 
 
+def test_course_detail_separates_category_evidence_from_prerequisites(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    deployment = importlib.import_module("app")
+    with TestClient(deployment.app) as client:
+        ge = client.get("/api/courses/01005101-67").json()
+        assert ge["verified_ge"] is True
+        assert ge["program_classification"] is None
+        assert ge["prerequisites"] is None
+
+        program = client.get("/api/courses/01219222-65").json()
+        assert program["verified_ge"] is False
+        assert program["program_classification"]["program"] == "SKE"
+        assert program["program_classification"]["academic_year"] == 2565
+        assert program["program_classification"]["category"] == "required"
+
+        unknown = client.get("/api/courses/01001241-64").json()
+        assert unknown["verified_ge"] is False
+        assert unknown["program_classification"] is None
+
+
 def test_exact_course_codes_are_visible_even_without_ge_or_schedule(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
     deployment = importlib.import_module("app")

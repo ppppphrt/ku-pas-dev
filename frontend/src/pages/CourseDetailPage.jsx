@@ -30,6 +30,8 @@ function Details({ code }) {
     (item) => item.course.subject_code === code,
   );
   const section = course?.sections.find((s) => s.section_id === selected);
+  const program = course?.program_classification;
+  const prerequisites = course?.prerequisites?.trim();
   return (
     <main id="main" className="container detail">
       <Link to={`/courses${location.state?.from || ""}`}>
@@ -66,6 +68,73 @@ function Details({ code }) {
             <Badge>{t(course.faculty) || t("Faculty unavailable")}</Badge>
             <Badge>{t(course.campus) || t("Campus unavailable")}</Badge>
           </div>
+          <div className="course-facts">
+            <section aria-labelledby="course-category">
+              <h2 id="course-category">{t("Course category")}</h2>
+              {course.verified_ge && (
+                <>
+                  <p className="course-category course-category-ge">
+                    {t("General education (GE)")}
+                  </p>
+                  <a
+                    href="https://registrar.ku.ac.th/course-kuge"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t("See KU general education courses")}
+                  </a>
+                </>
+              )}
+              {program && (
+                <>
+                  <p className="course-category course-category-program">
+                    {t("Program-specific course")}
+                  </p>
+                  <p>
+                    {t("Curriculum")} {program.program} {program.academic_year}{" "}
+                    ·{" "}
+                    {t(
+                      program.category === "required"
+                        ? "Required in this program"
+                        : "Elective in this program",
+                    )}
+                  </p>
+                  <a href={program.source_url} target="_blank" rel="noreferrer">
+                    {t("See curriculum source")}
+                  </a>
+                </>
+              )}
+              {!course.verified_ge && !program && (
+                <>
+                  <p className="course-category course-category-unknown">
+                    {t("Category unconfirmed")}
+                  </p>
+                  <p>
+                    {t(
+                      "The available sources do not identify this course as GE or program-specific.",
+                    )}
+                  </p>
+                </>
+              )}
+            </section>
+            <section aria-labelledby="course-prerequisites">
+              <h2 id="course-prerequisites">{t("Before registering")}</h2>
+              <p>
+                <strong>
+                  {t("Courses you need to take first (prerequisites)")}
+                </strong>
+              </p>
+              <p>
+                {prerequisites ||
+                  t(
+                    "The catalog does not list prerequisite information for this course.",
+                  )}
+              </p>
+              <a href="https://my.ku.th/" target="_blank" rel="noreferrer">
+                {t("Check requirements in MyKU")}
+              </a>
+            </section>
+          </div>
           <h2>{t("Description")}</h2>
           <p>
             {courseText(course, "description") ||
@@ -76,14 +145,12 @@ function Details({ code }) {
               ? course.subject_desc_th
               : null}
           </p>
-          <dl>
-            <dt>{t("Department")}</dt>
-            <dd>{course.department || t("Not provided")}</dd>
-            <dt>{t("Prerequisites")}</dt>
-            <dd>
-              {course.prerequisites || t("Not provided; check your curriculum")}
-            </dd>
-          </dl>
+          {course.department && (
+            <dl>
+              <dt>{t("Department")}</dt>
+              <dd>{course.department}</dd>
+            </dl>
+          )}
           <h2>{t("Choose a section")}</h2>
           {!course.sections.length ? (
             <EmptyState>
