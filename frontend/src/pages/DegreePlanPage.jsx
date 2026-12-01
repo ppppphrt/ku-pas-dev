@@ -155,7 +155,8 @@ function CourseFlow({ course, report, select, l }) {
       })),
   );
   let focusNote = l(...courseStates[course.state]);
-  if (course.grade) focusNote += ` · ${l("เกรด", "Grade")} ${course.grade}`;
+  if (course.grade && course.state !== "failed")
+    focusNote += ` · ${l("เกรด", "Grade")} ${course.grade}`;
   return (
     <CourseGraph {...{ course, incoming, outgoing, focusNote, select, l }} />
   );
