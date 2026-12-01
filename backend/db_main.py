@@ -5,6 +5,7 @@ from psycopg.rows import dict_row
 
 from catalog import Catalog
 from chat import GEData, GEExport
+from ge_master import course_names
 from import_ku_data import normalize_catalog
 
 BANGKHEN = "บางเขน"
@@ -36,7 +37,8 @@ def load_db_main(dsn, batch_sha=None):
                 if seed:
                     catalog = Catalog.from_payload(seed["catalog"])
                     ge = GEExport.model_validate(seed["ge"])
-                    return catalog, GEData.from_export(catalog, ge, seed["master_names"])
+                    names = course_names() | seed["master_names"]
+                    return catalog, GEData.from_export(catalog, ge, names)
             raise ValueError("No matching Bangkhen catalog batch in db_main")
 
         params = {"sha": batch["sha256"], "campus": BANGKHEN}
@@ -122,4 +124,4 @@ def load_db_main(dsn, batch_sha=None):
         updated_at=reviewed_at.isoformat() if reviewed_at else "",
         courses=classifications,
     )
-    return catalog, GEData.from_export(catalog, ge, names)
+    return catalog, GEData.from_export(catalog, ge, course_names() | names)
