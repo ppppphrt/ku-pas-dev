@@ -797,6 +797,12 @@ export const messages = [
   ["GE records in Bangkhen", "รายวิชาที่มีข้อมูล GE บางเขน"],
   ["Bangkhen", "บางเขน"],
   ["My registered courses", "รายวิชาที่ลงทะเบียน"],
+  ["Degree progress", "แผนหลักสูตร"],
+  ["Ask about your degree plan", "ถามแผนการเรียน"],
+  [
+    "Open your private degree plan to answer using your grades and curriculum.",
+    "เปิดแผนหลักสูตรส่วนตัวเพื่อตอบคำถามจากเกรดและหลักสูตรของคุณ",
+  ],
   [
     "Use the private access code issued to you for the pilot. Each code can retrieve only its assigned student's courses.",
     "ใช้รหัสเข้าถึงส่วนตัวที่ได้รับสำหรับกลุ่มทดลอง แต่ละรหัสดึงได้เฉพาะรายวิชาของนิสิตที่ผูกไว้",

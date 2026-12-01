@@ -78,6 +78,9 @@ export default function EnrollmentPage({ metadata }) {
       <p className="eyebrow">KU-EDU</p>
       <h1>{t("My registered courses")}</h1>
       <p>
+        <Link to="/degree-plan">{t("Degree progress")}</Link>
+      </p>
+      <p>
         {t(
           "Use the private access code issued to you for the pilot. Each code can retrieve only its assigned student's courses.",
         )}

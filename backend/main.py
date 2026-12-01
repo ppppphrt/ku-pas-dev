@@ -20,6 +20,7 @@ from catalog import Catalog
 from chat import ChatRequest, GEData, classification_for, respond
 from course_classification import program_classification
 from db_main import load_db_main
+from degree_plan import install_routes as install_degree_plan_routes
 from enrollments import EnrollmentService
 from enrollments import install_routes as install_enrollment_routes
 from feedback import FeedbackService, install_routes
@@ -101,12 +102,13 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
     app = FastAPI(title="KU-PAS Course and Timetable API", version="2.0.0", lifespan=lifespan)
     install_routes(app)
     install_enrollment_routes(app)
+    install_degree_plan_routes(app)
 
     @app.middleware("http")
     async def private_feedback_responses(request, call_next):
         response = await call_next(request)
         route_path = request.url.path.removeprefix(request.scope.get("root_path", ""))
-        if route_path.startswith(("/feedback", "/enrollments")):
+        if route_path.startswith(("/feedback", "/enrollments", "/degree-plan")):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Pragma"] = "no-cache"
         return response

@@ -90,7 +90,7 @@ class EnrollmentService:
                 expiry = datetime.fromisoformat(grant["expires_at"])
                 if expiry.tzinfo is None:
                     raise ValueError("Access expiry needs a timezone")
-                self.grants[digest] = (grant["student_code"], expiry)
+                self.grants[digest] = (grant["student_code"], expiry, grant.get("degree_plan") is True)
         except (ValueError, TypeError, KeyError, AttributeError):
             # Fail closed without logging secrets or preventing catalog startup.
             self.grants = {}
@@ -99,12 +99,12 @@ class EnrollmentService:
     def enabled(self):
         return bool(self.username and self.password and self.grants)
 
-    def student(self, key):
+    def student(self, key, *, degree_plan=False):
         if not self.enabled:
             raise HTTPException(503, "Enrollment lookup is not configured.")
         digest = hashlib.sha256((key or "").encode()).hexdigest()
         grant = self.grants.get(digest)
-        if not grant or grant[1] <= datetime.now(UTC):
+        if not grant or grant[1] <= datetime.now(UTC) or (degree_plan and not grant[2]):
             raise HTTPException(403, "Invalid or expired student access code.")
         return grant[0]
 
@@ -134,16 +134,18 @@ class EnrollmentService:
             self.expires = monotonic() + 240
             return self.access
 
-    def lookup(self, student_code, body):
-        payload = {"student_code": student_code, **body.model_dump()}
+    def request(self, path, payload):
+        token = self.token()
         try:
-            token = self.token()
-            try:
-                result = post_json("/std/enrollment/semester", payload, token)
-            except UpstreamError as exc:
-                if exc.status != 401:
-                    raise
-                result = post_json("/std/enrollment/semester", payload, self.token(rejected=token))
+            return post_json(path, payload, token)
+        except UpstreamError as exc:
+            if exc.status != 401:
+                raise
+            return post_json(path, payload, self.token(rejected=token))
+
+    def lookup(self, student_code, body):
+        try:
+            result = self.request("/std/enrollment/semester", {"student_code": student_code, **body.model_dump()})
             if not isinstance(result, list):
                 raise UpstreamError(502)
             # Validate upstream content before returning it; never leak token responses.

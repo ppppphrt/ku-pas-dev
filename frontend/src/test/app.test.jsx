@@ -613,6 +613,28 @@ it("opens chat on the homepage and keeps course discovery accessible", async () 
   await screen.findByRole("link", { name: "Programming", exact: true });
 });
 
+it("routes personal degree questions from general chat without calling course search", async () => {
+  window.history.replaceState({}, "", "/");
+  const requests = [];
+  server.use(
+    http.post(`${root}/chat`, () => {
+      requests.push("chat");
+      return HttpResponse.json({ message: "Unrelated answer" });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByRole("textbox", { name: "Ask about GE courses" });
+  await user.type(input, "เหลืออีกกี่หน่วยกิตถึงจบ{enter}");
+  const link = await within(screen.getByRole("log")).findByRole("link", {
+    name: "Ask about your degree plan",
+  });
+  expect(requests).toEqual([]);
+  await user.click(link);
+  await screen.findByRole("heading", { name: "Degree progress" });
+  expect(window.location.hash).toBe("#degree-chat");
+});
+
 it.each(["Have a course in mind?", "Follow your interests"])(
   "keeps a standalone greeting conversational after choosing %s",
   async (starter) => {

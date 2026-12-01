@@ -1,0 +1,168 @@
+.degree-page {
+  max-width: 1180px;
+}
+.degree-page .degree-intro {
+  max-width: 66ch;
+}
+.degree-page .degree-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  min-width: 0;
+}
+.degree-access,
+.degree-workspace {
+  display: grid;
+  gap: 16px;
+}
+.degree-access {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: end;
+}
+.degree-access label,
+.degree-select {
+  display: grid;
+  gap: 5px;
+}
+.degree-workspace {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  margin: 18px 0;
+}
+.degree-page section + section {
+  margin-top: 18px;
+}
+.degree-workspace section + section {
+  margin-top: 0;
+}
+.degree-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+.degree-metrics > div {
+  flex: 1 1 140px;
+  padding: 12px;
+  background: #edf6f6;
+  border-radius: 10px;
+}
+.degree-metrics span,
+.degree-metrics strong {
+  display: block;
+}
+.degree-metrics strong {
+  font-size: 1.6rem;
+}
+.degree-group {
+  margin: 12px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+.degree-group progress {
+  width: 100%;
+  accent-color: #216772;
+}
+.degree-group p {
+  margin-bottom: 3px;
+}
+.degree-graph {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.degree-node {
+  min-width: 0;
+  padding: 10px 12px;
+  background: #f0f6f6;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.degree-node h3,
+.degree-node p {
+  margin: 0 0 5px;
+}
+.degree-node ul,
+.degree-windows {
+  margin: 0;
+  padding-left: 20px;
+}
+.degree-node-current {
+  border: 1px solid #376e75;
+  background: #e6f2f2;
+}
+.degree-window-day {
+  display: inline-block;
+  min-width: 7rem;
+  font-weight: 650;
+}
+.degree-chat-log {
+  max-height: 320px;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.degree-chat-log p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #edf6f6;
+}
+.degree-chat-log p[data-role="question"] {
+  justify-self: end;
+  background: #d7ebed;
+}
+.degree-chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.degree-actions,
+.degree-report-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.degree-report-header {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.degree-report-header p {
+  margin: 0;
+}
+.degree-chat-starters,
+.degree-check {
+  margin-bottom: 12px;
+}
+.degree-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.degree-chat-turn {
+  display: grid;
+  gap: 8px;
+}
+.degree-course-link {
+  display: inline;
+  min-height: 0;
+  text-align: start;
+  font-weight: 650;
+  text-decoration: underline;
+  color: #216772;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.degree-options > li {
+  margin-bottom: 12px;
+}
+.degree-options button {
+  margin-top: 6px;
+}

@@ -92,6 +92,7 @@ def test_expired_and_malformed_grants_fail_closed(configured, monkeypatch):
     service.grants[hashlib.sha256(KEY.encode()).hexdigest()] = (
         STUDENT,
         datetime.now(UTC) - timedelta(seconds=1),
+        False,
     )
     with pytest.raises(Exception) as error:
         service.student(KEY)

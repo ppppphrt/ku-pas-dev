@@ -89,6 +89,8 @@ export default function TimetablePage() {
         <Link to="/enrollments">
           {t("Fetch my registered courses from KU-EDU")}
         </Link>
+        {" · "}
+        <Link to="/degree-plan">{t("Degree progress")}</Link>
       </p>
       {registeredItems.some((item) => !item.section.schedule_complete) && (
         <p className="notice error" role="alert">

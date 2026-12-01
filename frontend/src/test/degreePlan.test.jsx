@@ -1,0 +1,157 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { LanguageProvider } from "../context/LanguageContext";
+import DegreePlanPage from "../pages/DegreePlanPage";
+import { api } from "../services/courseApi";
+import {
+  assessCourse,
+  freeWindows,
+  planAvailability,
+} from "../utils/degreePlan";
+
+vi.mock("../hooks/useTimetable", () => ({
+  useTimetable: () => ({ ready: true, catalogItems: [] }),
+}));
+
+const key = "synthetic-degree-access-code-0000000001";
+const preCode = "01001241-64";
+const targetCode = "01005101-67";
+const period = { academic_year: 2568, semester: 2 };
+const slot = (day, start, end) => ({ day, start, end });
+const section = (id, ...time_slots) => ({
+  section_id: id,
+  section_code: id,
+  time_slots,
+  schedule_complete: true,
+});
+const pre = {
+  code: preCode,
+  name: "Companion course",
+  grade: "F",
+  state: "failed",
+  credits: 3,
+  requirements: [],
+  sections: [section("1", slot("Thu", "08:00", "10:00"))],
+};
+const target = {
+  code: targetCode,
+  name: "Target course",
+  grade: null,
+  state: "pending",
+  credits: 3,
+  requirements: [
+    { code: preCode, name: pre.name, type: "pre", status: "approval" },
+  ],
+  sections: [
+    section("2", slot("Thu", "09:00", "11:00")),
+    section("3", slot("Thu", "10:00", "12:00"), slot("Fri", "09:00", "10:00")),
+    section("4", slot("Tue", "13:00", "15:00")),
+  ],
+};
+const report = {
+  period,
+  sample: false,
+  program: "Synthetic program",
+  earned: 3,
+  remaining: 6,
+  review_codes: [],
+  groups: [
+    {
+      id: "1",
+      name: "Program courses",
+      earned: 3,
+      required: 9,
+      remaining: 6,
+      children: [],
+    },
+  ],
+  courses: [pre, target],
+  enrolled: [
+    {
+      subject_code: "01000000-67",
+      subject_name: "Registered course",
+      enroll_status: "A",
+      schedules: ["Fr 09:00-10:00"],
+    },
+  ],
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+it("checks every meeting and both courses, and leaves unknown occupied times unresolved", () => {
+  const availability = planAvailability(report, []);
+  const result = assessCourse(target, report, availability);
+  expect(result.status).toBe("approval");
+  expect(
+    result.options.map((option) =>
+      option.map(({ section }) => section.section_code),
+    ),
+  ).toEqual([["4", "1"]]);
+  expect(
+    assessCourse(
+      { ...target, sections: target.sections.slice(0, 2) },
+      report,
+      availability,
+    ).status,
+  ).toBe("conflict");
+  expect(
+    assessCourse(target, report, { ...availability, complete: false }).status,
+  ).toBe("review");
+  expect(
+    freeWindows(availability.slots).find(({ day }) => day === "Fri").windows,
+  ).toEqual([
+    ["08:00", "09:00"],
+    ["10:00", "18:00"],
+  ]);
+});
+
+it("loads a private report and answers follow-ups without forwarding or storing grade data", async () => {
+  localStorage.setItem("ku-language", "th");
+  const post = vi.spyOn(api, "post").mockResolvedValue({ data: report });
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider>
+      <MemoryRouter>
+        <DegreePlanPage />
+      </MemoryRouter>
+    </LanguageProvider>,
+  );
+  const year = screen.getByLabelText("ปีการศึกษา (พ.ศ.)");
+  await user.clear(year);
+  await user.type(year, "2568");
+  await user.selectOptions(
+    screen.getByLabelText("ภาคเรียนที่ต้องการวางแผน"),
+    "2",
+  );
+  const codeBox = screen.getByLabelText("รหัสส่วนตัวสำหรับดูผลการเรียน");
+  await user.type(codeBox, key);
+  await user.click(screen.getByRole("button", { name: "ดึงผลการเรียน" }));
+  expect(await screen.findByText("Synthetic program")).toBeInTheDocument();
+  expect(codeBox).toHaveValue("");
+  expect(post).toHaveBeenCalledWith(
+    "/degree-plan/report",
+    period,
+    expect.objectContaining({ headers: { "X-Enrollment-Key": key } }),
+  );
+  await user.click(screen.getByRole("button", { name: "เหลือกี่หน่วยกิต" }));
+  await user.type(screen.getByRole("textbox"), `${targetCode} ลงได้ไหม{enter}`);
+  await user.type(screen.getByRole("textbox"), "แล้ววิชานี้ติดอะไร{enter}");
+  const chat = within(screen.getByRole("log"));
+  expect(chat.getByText(/นับได้ 3 หน่วยกิต/)).toBeInTheDocument();
+  expect(chat.getByText(/ต้องขออนุมัติอาจารย์ก่อนลงทะเบียน/)).toHaveTextContent(
+    "หมู่ 4",
+  );
+  expect(chat.getByText(/ยังไม่มีผลผ่าน/)).toHaveTextContent(preCode);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(
+    /Companion course|synthetic-degree-access/,
+  );
+  await user.click(screen.getByRole("button", { name: "ล้างรายงาน" }));
+  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+});

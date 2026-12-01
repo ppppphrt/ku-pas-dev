@@ -81,3 +81,24 @@ Response สำหรับเส้นนี้ทั้งหมดตั้�
 Automated tests ใช้ข้อมูลสังเคราะห์และ mock upstream ครอบคลุมการผูกสิทธิ์ ปี พ.ศ. การต่ออายุ token ข้อผิดพลาด และการล้างข้อมูลส่วนตัว ต้องทดสอบบน Vercel กับ credentials และสิทธิ์จริงอีกครั้งก่อนแจกกลุ่มทดลอง
 
 เอกสาร API: https://webhost.oea.ku.ac.th/kuedu/api/docs
+
+## Degree progress pilot
+
+The degree plan at `/degree-plan` uses an explicitly scoped student access
+code. Generate a code with `python backend/issue_enrollment_access.py STUDENT_CODE --degree-plan`
+and add its hashed grant to `KUEDU_STUDENT_ACCESS` through the existing
+secret-management workflow. Enrollment-only grants cannot read grades.
+The KU-EDU account must be authorized for student status, grades, semester
+enrollment, curriculum structure, plan subjects and prerequisites/corequisites.
+Use `POST /degree-plan/demo` to exercise the interface with synthetic grades and
+rules, without requesting KU-EDU student data.
+
+The report uses grades before the selected term and credits from unambiguous
+matches in the course catalog. Unmatched transfer credits, substitutions and
+ambiguous course/group matches require review. The timetable assessment uses
+the selected term's active KU-EDU registrations and optionally the KU-PAS
+planned timetable. Catalog section times may be from another term. A previous
+F on a prerequisite can be considered for a concurrent retake only with
+[instructor approval under KU regulation 11.2](https://legal.psd.ku.ac.th/files/laws/J9RWvX_1711094289.pdf#page=5).
+The report and its question history stay in memory while the page is open.
+The degree plan chat uses local rules and has no external model integration.

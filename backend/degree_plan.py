@@ -1,0 +1,370 @@
+"""Private curriculum progress and prerequisite assessment from KU-EDU."""
+
+import re
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi import Header, HTTPException
+from pydantic import BaseModel, Field
+
+from enrollments import SemesterRequest, UpstreamError
+
+PASSING = {"A", "B+", "B", "C+", "C", "D+", "D", "S", "P"}
+KNOWN_NONPASSING = {"F", "W", "U", "I", "N", "NP", "-", ""}
+COURSE_CODE = re.compile(r"\d{8}(?:-\d{2})?")
+
+
+class StudentPlan(BaseModel):
+    student_code: str
+    plan_id: int = Field(gt=0)
+    major_name_th: str
+    campus_name_th: str
+
+
+class Grade(BaseModel):
+    subject_code: str
+    academic_year: int
+    semester: int = Field(ge=1, le=3)
+    grade: str
+
+
+class Group(BaseModel):
+    group_no: str
+    group_name: str
+    group_min_credits: int = Field(ge=0)
+    group_max_credits: int = Field(ge=0)
+
+
+class PlanSubject(BaseModel):
+    subject_code: str
+    subject_name: str
+    group_no: str
+    class_year: int
+    semester: int
+
+
+class Relation(BaseModel):
+    subject_code: str
+    preco_code: str
+    preco_name: str
+    preco_type: str
+
+
+def parse_rows(model, rows):
+    if not isinstance(rows, list):
+        raise ValueError("Expected a KU-EDU list")
+    return [model.model_validate(row) for row in rows]
+
+
+def code(value):
+    return value.strip()
+
+
+def base(value):
+    return value.partition("-")[0]
+
+
+def code_index(codes):
+    index = defaultdict(list)
+    for item in codes:
+        index[base(item)].append(item)
+    return index
+
+
+def match_code(reference, choices, index):
+    """Bridge old eight-digit codes only where both versions can be resolved."""
+    if reference in choices:
+        return reference
+    matches = index.get(base(reference), [])
+    if len(matches) == 1 and ("-" not in reference or "-" not in matches[0]):
+        return matches[0]
+    return None
+
+
+def grade_year(value):
+    # Older exports can use a two-digit Buddhist Era year.
+    if 0 <= value <= 99:
+        return value + 2500
+    if 2500 <= value <= 2700:
+        return value
+    raise ValueError("Unexpected academic year")
+
+
+def campus_key(value):
+    name = re.sub(r"\s+", "", (value or "").casefold())
+    return name.removeprefix("มหาวิทยาลัยเกษตรศาสตร์").removeprefix("วิทยาเขต")
+
+
+def belongs_to(group, ancestor):
+    return group == ancestor or group.startswith(ancestor + ".")
+
+
+def course_group(groups):
+    """Count one course once. A child label can also satisfy its ancestor."""
+    specific = [g for g in groups if not any(h != g and belongs_to(h, g) for h in groups)]
+    return specific[0] if len(specific) == 1 else None
+
+
+def load_inputs(service, student_code, period):
+    student = {"student_code": student_code}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        status = pool.submit(service.request, "/std/status", student)
+        grades = pool.submit(service.request, "/std/grades", student)
+        enrollment = pool.submit(service.lookup, student_code, period)
+        plan = StudentPlan.model_validate(status.result())
+        if plan.student_code != student_code:
+            raise ValueError("KU-EDU returned a different student")
+        payload = {"plan_id": plan.plan_id}
+        groups = pool.submit(service.request, "/cur/structure", payload)
+        subjects = pool.submit(service.request, "/cur/plan/subjects", payload)
+        relations = pool.submit(service.request, "/cur/preco/subjects", payload)
+        return (
+            plan.major_name_th,
+            plan.campus_name_th,
+            parse_rows(Grade, grades.result()),
+            parse_rows(Group, groups.result()),
+            parse_rows(PlanSubject, subjects.result()),
+            parse_rows(Relation, relations.result()),
+            enrollment.result(),
+        )
+
+
+def progress_report(catalog, period, inputs, *, sample=False):
+    major, campus, grades, groups, plan_subjects, relations, enrollment = inputs
+    campus_identity = campus_key(campus)
+    group_map = {g.group_no: g for g in groups}
+    if not group_map or not plan_subjects:
+        raise ValueError("Curriculum structure or course list is unavailable")
+
+    subjects = {}
+    memberships = defaultdict(set)
+    for row in plan_subjects:
+        subject = code(row.subject_code)
+        if not COURSE_CODE.fullmatch(subject):
+            raise ValueError("Unexpected curriculum course identity")
+        subjects.setdefault(subject, row)
+        memberships[subject].add(row.group_no)
+    plan_index = code_index(subjects)
+    catalog_index = code_index(catalog.by_code)
+    target = period.academic_year, period.semester
+
+    attempts = defaultdict(list)
+    loose_attempts = defaultdict(list)
+    for row in grades:
+        when = grade_year(row.academic_year), row.semester
+        if when >= target:
+            continue
+        identity = code(row.subject_code)
+        resolved = match_code(identity, subjects, plan_index)
+        item = when, row.grade.strip().upper()
+        if resolved:
+            attempts[resolved].append(item)
+        else:
+            loose_attempts[identity].append(item)
+
+    loose_index = code_index(loose_attempts)
+
+    def grade_for(identity):
+        if identity in subjects:
+            history = attempts.get(identity, [])
+        else:
+            resolved = match_code(identity, loose_attempts, loose_index)
+            history = loose_attempts.get(resolved, [])
+        passed = [item for item in history if item[1] in PASSING]
+        return max(passed or history, default=(None, ""), key=lambda item: item[0])[1]
+
+    registered = {}
+    for row in enrollment:
+        if row["enroll_status"].strip().upper() != "A":
+            continue
+        identity = code(row["subject_code"])
+        item = registered.setdefault(identity, {
+            "subject_code": identity,
+            "subject_name": row["subject_name"],
+            "enroll_status": "A",
+            "schedules": [],
+        })
+        for schedule in row["schedules"] or [""]:
+            if schedule not in item["schedules"]:
+                item["schedules"].append(schedule)
+    registered_in_plan = {
+        match_code(identity, subjects, plan_index) for identity in registered
+    }
+    prerequisites = defaultdict(dict)
+    unresolved_requirements = False
+    for relation in relations:
+        target_code = match_code(code(relation.subject_code), subjects, plan_index)
+        if not target_code:
+            unresolved_requirements = True
+            continue
+        reference = code(relation.preco_code)
+        resolved = match_code(reference, subjects, plan_index)
+        ambiguous = not resolved and "-" not in reference and bool(plan_index.get(base(reference)))
+        resolved = resolved or reference
+        kind = relation.preco_type.strip().casefold()
+        passed = grade_for(resolved)
+        uncertain_grade = (
+            not passed and len(plan_index.get(base(reference), [])) > 1
+            and base(reference) in loose_attempts
+        )
+        if ambiguous or uncertain_grade or kind not in {"pre", "co"} or not COURSE_CODE.fullmatch(reference):
+            status = "review"
+        elif passed in PASSING:
+            status = "satisfied"
+        elif kind == "co":
+            status = "concurrent"
+        elif passed == "F":
+            status = "approval"
+        else:
+            status = "blocked"
+        prerequisites[target_code][(resolved, kind)] = {
+            "code": resolved,
+            "name": relation.preco_name,
+            "type": kind,
+            "status": status,
+        }
+
+    courses = []
+    earned_by_group = defaultdict(float)
+    uncertain = set()
+    for identity, course in subjects.items():
+        catalog_code = match_code(identity, catalog.by_code, catalog_index)
+        available = catalog.by_code.get(catalog_code, {})
+        group = course_group(memberships[identity])
+        grade = grade_for(identity)
+        is_registered = identity in registered_in_plan
+        credit = available.get("credits")
+        if grade in PASSING:
+            state = "passed"
+            if group not in group_map or credit is None:
+                uncertain.add(identity)
+            else:
+                earned_by_group[group] += credit
+        elif is_registered:
+            state = "in_progress"
+        elif grade == "F":
+            state = "failed"
+        elif grade == "W":
+            state = "withdrawn"
+        else:
+            state = "pending"
+        if grade and grade not in PASSING and grade not in KNOWN_NONPASSING:
+            uncertain.add(identity)
+        courses.append({
+            "code": identity,
+            "catalog_code": catalog_code,
+            "name": course.subject_name,
+            "name_en": available.get("subject_name_en", ""),
+            "group": group,
+            "grade": grade or None,
+            "state": state,
+            "credits": credit,
+            "requirements": list(prerequisites[identity].values()),
+            "sections": [
+                section for section in available.get("sections", [])
+                if campus_identity and campus_key(section.get("campus")) == campus_identity
+                and section["schedule_complete"] and section["time_slots"]
+            ],
+        })
+
+    unmatched = sorted({
+        identity for identity, history in loose_attempts.items()
+        if any(value in PASSING or value not in KNOWN_NONPASSING for _, value in history)
+    } | uncertain)
+    children = defaultdict(list)
+    for group in group_map:
+        parent = max(
+            (other for other in group_map if group != other and belongs_to(group, other)),
+            key=len, default=None,
+        )
+        children[parent].append(group)
+
+    def count_group(identity):
+        row = group_map[identity]
+        own = earned_by_group[identity]
+        subgroups = [count_group(child) for child in children[identity]]
+        earned = own + sum(group["earned"] for group in subgroups)
+        maximum = row.group_max_credits
+        if maximum > 0:
+            earned = min(maximum, earned)
+        remaining = max(
+            0, row.group_min_credits - earned, sum(group["remaining"] for group in subgroups)
+        )
+        return {
+            "id": identity, "name": row.group_name, "earned": earned,
+            "required": row.group_min_credits, "remaining": remaining, "children": subgroups,
+        }
+
+    totals = [count_group(group) for group in children[None]]
+    return {
+        "sample": sample,
+        "program": major,
+        "campus": campus,
+        "period": period.model_dump(),
+        "groups": totals,
+        "earned": sum(group["earned"] for group in totals),
+        "remaining": sum(group["remaining"] for group in totals),
+        "review_codes": unmatched,
+        "requirements_incomplete": unresolved_requirements,
+        "courses": courses,
+        "enrolled": list(registered.values()),
+    }
+
+
+def demo_inputs(period):
+    a, b, c, d = "01001241-64", "01005101-67", "01001251-64", "01001317-67"
+    return (
+        "ตัวอย่างเพื่อทดลอง / Sample study plan",
+        "บางเขน",
+        parse_rows(Grade, [
+            {"subject_code": a, "grade": "F", "academic_year": period.academic_year - 1, "semester": 2},
+            {"subject_code": d, "grade": "A", "academic_year": period.academic_year - 1, "semester": 2},
+        ]),
+        parse_rows(Group, [
+            {"group_no": "1", "group_name": "วิชาเฉพาะ / Program courses", "group_min_credits": 9, "group_max_credits": 9},
+            {"group_no": "2", "group_name": "ศึกษาทั่วไป / General education", "group_min_credits": 3, "group_max_credits": 3},
+        ]),
+        parse_rows(PlanSubject, [
+            {"subject_code": identity, "subject_name": title, "group_no": group, "class_year": 1, "semester": 1}
+            for identity, title, group in (
+                (a, "ทัศนมิติในการส่งเสริมการเกษตร", "1"),
+                (b, "เทคโนโลยีเกษตรสมัยใหม่", "1"),
+                (c, "การสื่อสารและถ่ายทอดเทคโนโลยีเพื่อการส่งเสริมการเกษตร", "1"),
+                (d, "ผู้นำกับการพัฒนาภาคการเกษตร", "2"),
+            )
+        ]),
+        parse_rows(Relation, [
+            {"subject_code": b, "preco_code": a, "preco_name": "ทัศนมิติในการส่งเสริมการเกษตร", "preco_type": "pre"},
+            {"subject_code": c, "preco_code": a, "preco_name": "ทัศนมิติในการส่งเสริมการเกษตร", "preco_type": "co"},
+        ]),
+        [],
+    )
+
+
+def install_routes(app):
+    def report(period, student=None):
+        catalog = app.state.catalog
+        if catalog is None:
+            raise HTTPException(503, "The course catalog is temporarily unavailable.")
+        try:
+            inputs = (
+                demo_inputs(period) if student is None
+                else load_inputs(app.state.enrollments, student, period)
+            )
+            return progress_report(catalog, period, inputs, sample=student is None)
+        except UpstreamError as error:
+            raise HTTPException(
+                504 if error.status == 504 else 502,
+                "KU-EDU did not return the grades or curriculum for this plan. Check the pilot permissions and try again.",
+            ) from None
+        except (ValueError, TypeError, KeyError):
+            raise HTTPException(502, "The curriculum data is incomplete or invalid.") from None
+
+    @app.post("/degree-plan/report", tags=["Degree plan"])
+    def private_report(period: SemesterRequest, key: str | None = Header(None, alias="X-Enrollment-Key", max_length=256)):
+        student = app.state.enrollments.student(key, degree_plan=True)
+        return report(period, student)
+
+    @app.post("/degree-plan/demo", tags=["Degree plan"])
+    def sample_report(period: SemesterRequest):
+        return report(period)
