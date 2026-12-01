@@ -97,15 +97,6 @@ const addRegisteredChoice = {
     "I don’t see a saved timetable yet. Type the courses you registered for, one per box. Include the section if you know it, for example 01219325-65 section 450.",
 };
 
-function SourceLink({ url, children }) {
-  return /^https?:\/\//.test(url || "") ? (
-    <a href={url} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  ) : (
-    <span>{children}</span>
-  );
-}
 export default function ChatPage() {
   const { t, language } = useLanguage();
   const timetable = useTimetable();
@@ -928,31 +919,6 @@ export default function ChatPage() {
                       )}
                   </p>
                 )}
-              <p className="warning">{t(response.notice)}</p>
-              <p className="hint">
-                {t("แหล่งข้อมูล:")}{" "}
-                <SourceLink url={response.sources.catalog.source_url}>
-                  {response.sources.catalog.catalog_backend === "db_main"
-                    ? "PostgreSQL db_main"
-                    : t("KU Drive snapshot")}
-                </SourceLink>{" "}
-                {t("· อัปเดต ")}
-                {response.sources.catalog.updated_at || t("ไม่ทราบ")}
-                <br />
-                {t("GE data:")}{" "}
-                <SourceLink url={response.sources.ge.source_url}>
-                  {response.sources.ge.source_name ||
-                    response.sources.ge.source_url ||
-                    t("ไม่ทราบ")}
-                </SourceLink>{" "}
-                {response.sources.ge.updated_at &&
-                  `${t("· อัปเดต ")}${response.sources.ge.updated_at}`}
-                {t(" · ภาคเรียน:")}{" "}
-                {response.sources.ge.academic_year &&
-                response.sources.ge.semester
-                  ? `${response.sources.ge.semester}/${response.sources.ge.academic_year}`
-                  : t("รอยืนยัน")}
-              </p>
               {response.results.length > 0 && (
                 <TimetableRecommendations
                   key={response.results
