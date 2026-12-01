@@ -133,6 +133,19 @@ it("loads a private report and answers follow-ups without forwarding or storing 
   await user.type(codeBox, key);
   await user.click(screen.getByRole("button", { name: "ดึงผลการเรียน" }));
   expect(await screen.findByText("Synthetic program")).toBeInTheDocument();
+  const graph = within(
+    screen.getByRole("figure", { name: "กราฟความสัมพันธ์รายวิชา" }),
+  );
+  const picker = screen.getByLabelText("เลือกรายวิชาในแผน");
+  expect(picker).toHaveValue(targetCode);
+  await user.click(
+    graph.getByRole("button", { name: `${preCode} Companion course` }),
+  );
+  expect(picker).toHaveValue(preCode);
+  await user.click(
+    graph.getByRole("button", { name: `${targetCode} Target course` }),
+  );
+  expect(picker).toHaveValue(targetCode);
   expect(codeBox).toHaveValue("");
   expect(post).toHaveBeenCalledWith(
     "/degree-plan/report",
