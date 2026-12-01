@@ -499,6 +499,43 @@ fieldset {
 .detail h1 {
   font-size: clamp(1.8rem, 3vw, 2.8rem);
 }
+.course-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 14px;
+  margin: 24px 0;
+}
+.course-facts section {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.course-facts h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+.course-facts p {
+  margin: 0 0 10px;
+}
+.course-facts .course-category {
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-weight: 650;
+}
+.course-category-ge {
+  background: #e1f1ed;
+  color: #17493e;
+}
+.course-category-program {
+  background: #e5edf8;
+  color: #23496e;
+}
+.course-category-unknown {
+  background: #f2ede2;
+  color: #684a21;
+}
 .section-option {
   border-color: var(--line);
   padding: 16px 0;

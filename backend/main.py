@@ -17,7 +17,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from accounts import Accounts
 from catalog import Catalog
-from chat import ChatRequest, GEData, respond
+from chat import ChatRequest, GEData, classification_for, respond
+from course_classification import program_classification
 from db_main import load_db_main
 from enrollments import EnrollmentService
 from enrollments import install_routes as install_enrollment_routes
@@ -319,7 +320,12 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
         found = catalog().by_code.get(subject_code)
         if found is None:
             raise HTTPException(404, "Course not found.")
-        return found
+        ge = app.state.ge
+        return {
+            **found,
+            "verified_ge": ge is not None and classification_for(ge, subject_code)["status"] == "verified",
+            "program_classification": program_classification(subject_code),
+        }
 
     @app.post("/ge/courses", tags=["Courses"])
     def ge_courses(body: GEProgressRequest):
