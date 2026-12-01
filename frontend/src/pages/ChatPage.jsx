@@ -27,6 +27,8 @@ const days = {
   Sat: "เสาร์",
   Sun: "อาทิตย์",
 };
+const greeting =
+  /^(?:(?:สวัสดี|หวัดดี)(?:\s*(?:ครับ|ค่ะ|คะ|จ้า|จ้ะ))?|(?:hi|hello|hey)(?:\s+there)?)[\s.!?…！？]*$/i;
 const initial = {
   interest: "",
   exclude_languages: false,
@@ -123,6 +125,8 @@ export default function ChatPage() {
     crypto.randomUUID(),
   );
   const [response, setResponse] = useState(null);
+  const hasSearchResultsPanel =
+    response && !response.needs_clarification && response.retrieval !== "not-run";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -191,6 +195,7 @@ export default function ChatPage() {
     );
     setMessage("");
     const reply = text.trim();
+    const isGreeting = greeting.test(reply);
     const geNumber = starter?.id === "ge" && /^[1-8]$/.test(reply);
     const geName =
       starter?.id === "ge" &&
@@ -203,11 +208,13 @@ export default function ChatPage() {
     if (starter?.id === "ge" && /^(?:25)?(?:64|67)$/.test(reply))
       searchText = `หลักสูตร ${reply}`;
     if (
+      !isGreeting &&
       starter?.id === "interest" &&
       !/สนใจ|อยาก|interested|\b(search|find|want)\b/i.test(text)
     )
       searchText = `สนใจ ${reply}`;
     if (
+      !isGreeting &&
       starter?.id === "course" &&
       !/^(ค้นหา|ขอดู|find\b|search\b)/i.test(reply)
     )
@@ -577,7 +584,7 @@ export default function ChatPage() {
               </button>
             </div>
           )}
-          {response && !busy && (
+          {response && (hasSearchResultsPanel || response.needs_clarification) && !busy && (
             <p className="hint" role="status">
               {response.needs_clarification
                 ? t("ขอรายละเอียดเพิ่มเติม")
@@ -623,7 +630,7 @@ export default function ChatPage() {
                 )}
               </p>
             )}
-          {response && !response.needs_clarification && (
+          {hasSearchResultsPanel && (
             <div className="chat-result-jump">
               <span role="status">
                 {busy && !response.answer_pending ? (
@@ -897,7 +904,7 @@ export default function ChatPage() {
               {t(notice)}
             </p>
           )}
-          {response && !response.needs_clarification && (
+          {hasSearchResultsPanel && (
             <section
               aria-label={t("ผลการค้นหาล่าสุด")}
               aria-busy={busy}
