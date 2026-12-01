@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import CourseGraph from "../components/CourseGraph";
 import { useLanguage } from "../hooks/useLanguage";
 import { useTimetable } from "../hooks/useTimetable";
 import { api, errorMessage } from "../services/courseApi";
@@ -134,73 +135,29 @@ function requirementText(requirement, l) {
 }
 
 function CourseFlow({ course, report, select, l }) {
-  const following = followOn(course, report);
-  const byCode = new Map(report.courses.map((row) => [row.code, row]));
-  function courseLink(code, name) {
-    return byCode.has(code) ? (
-      <button
-        className="degree-course-link"
-        type="button"
-        onClick={() => select(code)}
-      >
-        {code} {name}
-      </button>
-    ) : (
-      <strong>
-        {code} {name}
-      </strong>
-    );
-  }
+  const kind = (type) => (["pre", "co"].includes(type) ? type : "other");
+  const incoming = course.requirements.map((rule) => ({
+    ...rule,
+    kind: kind(rule.type),
+    note: requirementText(rule, l),
+    linkable: report.courses.some(({ code }) => code === rule.code),
+  }));
+  const outgoing = followOn(course, report).flatMap((row) =>
+    row.requirements
+      .filter(({ code }) => code === course.code)
+      .map((rule) => ({
+        code: row.code,
+        name: row.name,
+        type: rule.type,
+        kind: kind(rule.type),
+        note: requirementText(rule, l),
+        linkable: true,
+      })),
+  );
+  let focusNote = l(...courseStates[course.state]);
+  if (course.grade) focusNote += ` · ${l("เกรด", "Grade")} ${course.grade}`;
   return (
-    <div className="degree-graph">
-      <div className="degree-node">
-        <h3>{l("เงื่อนไขก่อนลง", "Requirements before enrolling")}</h3>
-        {course.requirements.length ? (
-          <ul>
-            {course.requirements.map((rule) => (
-              <li key={`${rule.code}:${rule.type}`}>
-                {courseLink(rule.code, rule.name)}
-                <br />
-                {requirementText(rule, l)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>
-            {l(
-              "ชุดข้อมูลหลักสูตรไม่มีเงื่อนไขของวิชานี้",
-              "The curriculum data lists no requirements for this course.",
-            )}
-          </p>
-        )}
-      </div>
-      <div className="degree-node degree-node-current">
-        <h3>
-          {course.code} {course.name}
-        </h3>
-        <p>
-          {l(...courseStates[course.state])}
-          {course.grade && ` · ${l("เกรด", "Grade")} ${course.grade}`}
-        </p>
-      </div>
-      <div className="degree-node">
-        <h3>{l("วิชาต่อเนื่อง", "Courses that build on this course")}</h3>
-        {following.length ? (
-          <ul>
-            {following.map((row) => (
-              <li key={row.code}>{courseLink(row.code, row.name)}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>
-            {l(
-              "ไม่พบวิชาต่อเนื่องในแผนนี้",
-              "No follow-on courses appear in this plan.",
-            )}
-          </p>
-        )}
-      </div>
-    </div>
+    <CourseGraph {...{ course, incoming, outgoing, focusNote, select, l }} />
   );
 }
 
@@ -413,10 +370,15 @@ export default function DegreePlanPage() {
   const chatEnd = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (hash === "#degree-chat")
+    if (hash === "#degree-chat") {
       document
         .getElementById("degree-chat")
-        ?.scrollIntoView({ block: "nearest" });
+        ?.scrollIntoView?.({ block: "nearest" });
+    } else if (report && (report.sample || hash === "#course-graph")) {
+      document
+        .getElementById("course-graph")
+        ?.scrollIntoView?.({ block: "start" });
+    }
   }, [hash, report]);
   useEffect(() => {
     if (messages.length && chatEnd.current)
@@ -474,10 +436,16 @@ export default function DegreePlanPage() {
       );
       if (controller.signal.aborted) return;
       setReport(data);
+      const firstWithRules = data.courses.find(
+        (row) => row.requirements.length,
+      );
+      const exampleSource =
+        sample &&
+        data.courses.find((row) =>
+          firstWithRules?.requirements.some(({ code }) => code === row.code),
+        );
       setSelected(
-        data.courses.find((row) => row.requirements.length)?.code ||
-          data.courses[0]?.code ||
-          "",
+        (exampleSource || firstWithRules || data.courses[0])?.code || "",
       );
       setKey("");
     } catch (err) {
@@ -604,7 +572,7 @@ export default function DegreePlanPage() {
             {l("ดึงผลการเรียน", "Load my grades")}
           </button>
           <button value="demo" disabled={busy}>
-            {l("ทดลองด้วยข้อมูลสมมติ", "Try a sample plan")}
+            {l("ดูกราฟตัวอย่าง", "View example graph")}
           </button>
         </div>
       </form>
@@ -626,9 +594,14 @@ export default function DegreePlanPage() {
               {report.campus && ` · ${report.campus}`} ·{" "}
               {l("ข้อมูลก่อนภาคที่เลือก", "Grades before the selected term")}
             </p>
-            <button type="button" onClick={clear}>
-              {l("ล้างรายงาน", "Clear report")}
-            </button>
+            <div className="degree-actions">
+              <a className="button" href="#course-graph">
+                {l("ไปที่กราฟรายวิชา", "Jump to course graph")}
+              </a>
+              <button type="button" onClick={clear}>
+                {l("ล้างรายงาน", "Clear report")}
+              </button>
+            </div>
           </div>
           {report.sample && (
             <p className="notice">
@@ -723,13 +696,22 @@ export default function DegreePlanPage() {
               )}
             </section>
           </div>
-          <section className="degree-card" aria-labelledby="degree-course">
+          <section
+            id="course-graph"
+            className="degree-card"
+            aria-labelledby="degree-course"
+          >
             <h2 id="degree-course">
-              {l(
-                "เช็กเงื่อนไขและเวลาของรายวิชา",
-                "Course requirements and section fit",
-              )}
+              {l("กราฟความสัมพันธ์รายวิชา", "Course relationship graph")}
             </h2>
+            {report.sample && (
+              <p className="degree-sample-note">
+                {l(
+                  "กราฟตัวอย่างใช้เกรดและเงื่อนไขสมมติ",
+                  "The example graph uses fictional grades and requirements.",
+                )}
+              </p>
+            )}
             <label className="degree-select">
               {l("เลือกรายวิชาในแผน", "Select a course in your plan")}
               <select value={selected} onChange={(e) => select(e.target.value)}>
@@ -748,6 +730,9 @@ export default function DegreePlanPage() {
                   select={select}
                   l={l}
                 />
+                <h3>
+                  {l("ผลเช็กเงื่อนไขและเวลา", "Eligibility and timetable fit")}
+                </h3>
                 <p role="status">
                   <strong>{l(...assessments[fit.status])}</strong>
                 </p>
