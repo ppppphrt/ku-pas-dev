@@ -6,6 +6,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+import db_main
 from bootstrap_db_main import READER, bootstrap
 from main import create_app
 
@@ -17,6 +18,10 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
     bootstrap(ADMIN_DSN, "test_reader")
     dsn = psycopg.conninfo.make_conninfo(ADMIN_DSN, user=READER, password="test_reader")
     monkeypatch.setenv("KU_DB_MAIN_DSN", dsn)
+    monkeypatch.setattr(
+        db_main, "course_names",
+        lambda: {"00000005-67": ("พื้นฐานพฤกษศาสตร์", "Botany fundamentals")},
+    )
     with TestClient(create_app(semantic=False, demo=True)) as client:
         metadata = client.get("/metadata").json()
         assert metadata["catalog_backend"] == "db_main"
@@ -30,6 +35,12 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
         row, = response.json()["results"]
         assert row["classification"]["status"] == "verified"
         assert row["course"]["campus"] == "บางเขน"
+        lookup = client.post("/chat?quick=true", json={
+            "message": "พื้นฐานพฤกษศาสตร์",
+            "dataset_version": metadata["dataset_version"],
+        })
+        lookup.raise_for_status()
+        assert "พื้นฐานพฤกษศาสตร์ (00000005-67)" in lookup.json()["message"]
 
     with psycopg.connect(ADMIN_DSN) as connection:
         connection.execute("""
@@ -85,6 +96,7 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
         assert sections["1"]["snapshot_remaining"] is None
         assert not sections["3"]["can_plan"]
         assert "ฝึกปลูกต้นไม้ (00000003-67)" in ask("ฝึกปลูกต้นไม้")["message"]
+        assert "พื้นฐานพฤกษศาสตร์ (00000005-67)" in ask("พื้นฐานพฤกษศาสตร์")["message"]
         assert "ไม่พบรหัสนี้" in ask("00000004-67")["message"]
 
     monkeypatch.setenv("KU_DB_MAIN_BATCH_SHA256", "unavailable-batch")
