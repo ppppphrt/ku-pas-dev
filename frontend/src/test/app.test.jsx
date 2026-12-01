@@ -613,6 +613,35 @@ it("opens chat on the homepage and keeps course discovery accessible", async () 
   await screen.findByRole("link", { name: "Programming", exact: true });
 });
 
+it.each(["Have a course in mind?", "Follow your interests"])(
+  "keeps a standalone greeting conversational after choosing %s",
+  async (starter) => {
+    window.history.replaceState({}, "", "/chat");
+    const requests = [];
+    server.use(
+      http.post(`${root}/chat`, async ({ request }) => {
+        const body = await request.json();
+        requests.push(body.message);
+        return HttpResponse.json({
+          state: body.state,
+          message: "Hi! What would you like to study?",
+          retrieval: "not-run",
+          results: [],
+          total_results: 0,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: starter }));
+    await user.type(screen.getByRole("textbox", { name: "Ask about GE courses" }), "สวัสดี");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+    await screen.findByText("Hi! What would you like to study?");
+    expect(requests).toEqual(["สวัสดี"]);
+    expect(screen.queryByRole("region", { name: "Latest search results" })).not.toBeInTheDocument();
+  },
+);
+
 it("shows catalog courses with unknown GE and asks about reversed times before showing results", async () => {
   localStorage.setItem("ku-language", "th");
   const requests = [];

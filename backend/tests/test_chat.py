@@ -460,22 +460,36 @@ def test_history_roles_and_size_are_validated(chat_client):
     )
 
 
-def test_greeting_is_not_a_catalog_dump(chat_client, monkeypatch):
+@pytest.mark.parametrize(
+    ("message", "language", "quick"),
+    [("สวัสดี", "th", True), (" สวัสดีค่ะ! ", "th", False), ("Hello there!", "en", True)],
+)
+def test_greeting_skips_interpretation_and_retrieval(chat_client, monkeypatch, message, language, quick):
     import chat
 
-    monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
-    replies = iter(
-        [
-            {"state": {}, "intent": "greeting"},
-            {"message": "สวัสดีครับ สนใจเรียนเรื่องอะไรครับ", "course_codes": []},
-        ]
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("Greeting called provider"))
+    data = chat_client.post(
+        "/chat",
+        params={"quick": quick, "ge_mode": "browse"},
+        json={
+            "message": message,
+            "language": language,
+            "dataset_version": "test-v1",
+            "state": {"interest": "programming", "days": ["Mon"]},
+        },
+    ).json()
+    assert data["retrieval"] == "not-run"
+    assert data["total_results"] == 0 and data["results"] == []
+    assert data["state"]["interest"] == "programming"
+    assert data["state"]["days"] == ["Mon"]
+    assert data["message"].startswith("สวัสดี" if language == "th" else "Hi!")
+
+
+def test_greeting_with_search_still_finds_courses(chat_client):
+    data = ask(chat_client, "สวัสดี สนใจ Programming").json()
+    assert any(
+        "Programming" in row["course"]["subject_name_en"] for row in data["results"]
     )
-    monkeypatch.setattr(chat.chat_llm, "structured", lambda *a: next(replies))
-    data = ask(chat_client, "สวัสดี").json()
-    assert data["engine"] == "ollama"
-    assert data["results"] == []
-    assert "สวัสดี" in data["message"]
-    assert "ผมเข้าใจว่าคุณต้องการค้นหา" not in data["message"]
 
 
 def test_search_restates_retained_filters_before_results(chat_client):

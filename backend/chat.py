@@ -58,6 +58,15 @@ ANY_DAY = re.compile(
     r"ทุกวัน|วันไหน(?:ก็ได้|(?=\s*(?:เวลาไหน|กี่โมง)))|ไม่จำกัดวัน|\b(?:any day|every day|all days)\b", re.I
 )
 RESET = re.compile(r"เริ่มใหม่|ล้างเงื่อนไข|\breset\b", re.I)
+GREETING = re.compile(
+    r"(?:(?:สวัสดี|หวัดดี)(?:\s*(?:ครับ|ค่ะ|คะ|จ้า|จ้ะ))?"
+    r"|(?:hi|hello|hey)(?:\s+there)?)[\s.!?…！？]*",
+    re.I,
+)
+GREETING_MESSAGE = {
+    "th": "สวัสดีครับ อยากเรียนเกี่ยวกับอะไร หรือมีวันเวลาที่สะดวกไหมครับ",
+    "en": "Hi! What would you like to study, and when are you free?",
+}
 ADD_DAY = re.compile(
     r"(?:เพิ่ม|รวม)\s*(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)"
     r"|\b(?:add|include) (?:the )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b",
@@ -1032,6 +1041,22 @@ def code_lookup_message(codes, results, language, master):
 def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22):
     # Resolve saved refs against the authoritative catalog, never client-supplied slots.
     saved = catalog.timetable(body.items, 0, 10000)["items"]
+    if GREETING.fullmatch(body.message.strip()):
+        return {
+            "state": body.state,
+            "engine": "local-rules-fast",
+            "needs_clarification": False,
+            "retrieval": "not-run",
+            "understanding_engine": "local-rules-fast",
+            "results": [],
+            "total_results": 0,
+            "message": GREETING_MESSAGE[body.language],
+            "notice": "",
+            "dataset_version": catalog.metadata["dataset_version"],
+            "sources": {"catalog": catalog.metadata, "ge": ge.metadata},
+            "answer_sources": [],
+        }
+
     codes = requested_course_codes(body.message)
     master = ge.master_names if ge.master_names is not None else course_names()
     if not codes:
@@ -1357,11 +1382,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
             "This does not establish that a course does not exist or is not offered. Try changing your filters."
         )
     if plan.intent == "greeting":
-        payload["message"] = (
-            "สวัสดีครับ อยากเรียนเกี่ยวกับอะไร หรือมีวันเวลาที่สะดวกไหมครับ"
-            if body.language == "th"
-            else "Hi! What would you like to study, and when are you free?"
-        )
+        payload["message"] = GREETING_MESSAGE[body.language]
     elif plan.intent == "clarify":
         payload["message"] = (
             "เล่าเพิ่มได้ไหมครับว่าสนใจเรื่องอะไร หรืออยากหาวิชาในวันไหน"
