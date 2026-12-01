@@ -1,6 +1,6 @@
 import { LanguageProvider } from "./context/LanguageContext";
 import { useLanguage } from "./hooks/useLanguage";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -28,6 +28,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import "./App.css";
 import "./new-ui.css";
 import "./pages/ChatPage.css";
+const DegreePlanPage = lazy(() => import("./pages/DegreePlanPage"));
 function TimetableNotice() {
   const { t } = useLanguage();
   const { error } = useTimetable();
@@ -117,6 +118,18 @@ function Workspace() {
                 element={<CourseDetailPage />}
               />
               <Route path="/timetable" element={<TimetablePage />} />
+              <Route
+                path="/degree-plan"
+                element={
+                  <Suspense
+                    fallback={
+                      <Loading text={t("Loading the course catalog…")} />
+                    }
+                  >
+                    <DegreePlanPage />
+                  </Suspense>
+                }
+              />
               <Route
                 path="/enrollments"
                 element={<EnrollmentPage metadata={metadata} />}

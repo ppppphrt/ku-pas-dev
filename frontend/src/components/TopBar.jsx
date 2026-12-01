@@ -37,6 +37,10 @@ export default function TopBar() {
             <Icon name="calendar" />
             {t("Timetable Planner")}
           </NavLink>
+          <NavLink to="/degree-plan">
+            <Icon name="book" />
+            {t("Degree progress")}
+          </NavLink>
         </div>
         <div
           className="language-switch"

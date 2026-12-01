@@ -1,0 +1,107 @@
+import hashlib
+import json
+from datetime import UTC, datetime, timedelta
+
+import enrollments
+from degree_plan import demo_inputs
+from enrollments import EnrollmentService, SemesterRequest
+
+KEY = "synthetic-degree-access-code-00000000001"
+LEGACY = "synthetic-enrollment-access-code-000001"
+STUDENT = "6500000001"
+PERIOD = {"academic_year": 2568, "semester": 2}
+PRE, TARGET, CO, PASSED = "01001241-64", "01005101-67", "01001251-64", "01001317-67"
+
+
+def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
+    expires = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    grants = {
+        hashlib.sha256(KEY.encode()).hexdigest(): {
+            "student_code": STUDENT, "expires_at": expires, "degree_plan": True,
+        },
+        hashlib.sha256(LEGACY.encode()).hexdigest(): {
+            "student_code": STUDENT, "expires_at": expires,
+        },
+    }
+    monkeypatch.setenv("KUEDU_USERNAME", "synthetic")
+    monkeypatch.setenv("KUEDU_PASSWORD", "synthetic")
+    monkeypatch.setenv("KUEDU_STUDENT_ACCESS", json.dumps(grants))
+    client.app.state.enrollments = EnrollmentService()
+    _, _, grades, groups, subjects, rules, _ = demo_inputs(SemesterRequest(**PERIOD))
+    client.app.state.catalog.by_code.update({
+        row.subject_code: {"credits": 3, "sections": []} for row in subjects
+    })
+    client.app.state.catalog.by_code[TARGET]["sections"] = [
+        {"section_id": campus, "campus": campus, "schedule_complete": True, "time_slots": [{"day": "Wed"}]}
+        for campus in ("บางเขน", "กำแพงแสน", None)
+    ]
+    status = {"student_code": STUDENT, "plan_id": 777, "major_name_th": "Synthetic major", "campus_name_th": "วิทยาเขตบางเขน"}
+    grade_rows = [row.model_dump() for row in grades] + [
+        {"subject_code": PASSED, "grade": "B", "academic_year": 68, "semester": 1},
+        {"subject_code": PRE, "grade": "A", **PERIOD},
+    ]
+    registration = {
+        "subject_code": CO, "subject_name": "Companion",
+        "enroll_status": "A", "instrs": [], "schedules": ["Th 9:00-11:00"],
+    }
+    responses = {
+        "/std/status": ({"student_code": STUDENT}, status),
+        "/std/grades": ({"student_code": STUDENT}, grade_rows),
+        "/cur/structure": ({"plan_id": 777}, [row.model_dump() for row in groups]),
+        "/cur/plan/subjects": ({"plan_id": 777}, [row.model_dump() for row in subjects]),
+        "/cur/preco/subjects": ({"plan_id": 777}, [row.model_dump() for row in rules]),
+        "/std/enrollment/semester": ({"student_code": STUDENT, **PERIOD}, [registration, registration]),
+    }
+    calls = []
+
+    def post(path, body, token=None):
+        calls.append(path)
+        if path == "/token/pair":
+            return {"access": "synthetic-token"}
+        expected, payload = responses[path]
+        assert body == expected
+        assert token == "synthetic-token"
+        return payload
+
+    monkeypatch.setattr(enrollments, "post_json", post)
+
+    def fetch(key, body=PERIOD):
+        return client.post("/degree-plan/report", json=body, headers={"X-Enrollment-Key": key})
+
+    for key in ("", "wrong", LEGACY):
+        denied = fetch(key)
+        assert denied.status_code == 403
+        assert denied.headers["cache-control"] == "no-store"
+    assert fetch(KEY, {**PERIOD, "student_code": "6500000002"}).status_code == 422
+    assert not calls
+
+    response = fetch(KEY)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert STUDENT not in response.text and "synthetic-token" not in response.text
+    report = response.json()
+    assert report["earned"] == 3 and report["remaining"] == 9
+    assert len(report["enrolled"]) == 1
+    assert report["enrolled"][0]["schedules"] == ["Th 9:00-11:00"]
+    by_code = {row["code"]: row for row in report["courses"]}
+    assert by_code[PRE]["grade"] == "F"
+    assert by_code[PASSED]["grade"] == "B"
+    assert by_code[TARGET]["requirements"][0]["status"] == "approval"
+    assert [row["campus"] for row in by_code[TARGET]["sections"]] == ["บางเขน"]
+    assert by_code[CO]["state"] == "in_progress"
+    assert by_code[CO]["requirements"][0]["status"] == "concurrent"
+
+    grade_rows[0]["grade"] = "W"
+    after_withdrawal = {row["code"]: row for row in fetch(KEY).json()["courses"]}
+    assert after_withdrawal[TARGET]["requirements"][0]["status"] == "blocked"
+    assert after_withdrawal[CO]["requirements"][0]["status"] == "concurrent"
+
+    status["student_code"] = "6500000002"
+    assert fetch(KEY).status_code == 502
+
+
+def test_demo_needs_no_private_grant(client):
+    response = client.post("/degree-plan/demo", json=PERIOD)
+    assert response.status_code == 200
+    assert response.json()["sample"] is True
+    assert response.headers["cache-control"] == "no-store"

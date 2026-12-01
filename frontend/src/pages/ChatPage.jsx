@@ -29,6 +29,8 @@ const days = {
 };
 const greeting =
   /^(?:(?:สวัสดี|หวัดดี)(?:\s*(?:ครับ|ค่ะ|คะ|จ้า|จ้ะ))?|(?:hi|hello|hey)(?:\s+there)?)[\s.!?…！？]*$/i;
+const degreeQuestion =
+  /เหลือ(?:อีก)?\s*กี่หน่วยกิต|เหลือ\s*หน่วยกิตเท่าไหร่|หน่วยกิต.*(?:พอจบ|จะจบ)|ครบหลักสูตรหรือยัง|ความครบถ้วนของหลักสูตร|ดู(?:ผลการเรียน|เกรด)(?:ของ)?(?:ฉัน|ผม|เรา)|(?:my degree progress|credits? (?:do i have )?(?:left|to graduate)|how many credits.*graduat)/i;
 const initial = {
   interest: "",
   exclude_languages: false,
@@ -158,6 +160,28 @@ export default function ChatPage() {
 
   async function send(text = message, displayText = text) {
     if (
+      !pending.current &&
+      !geMode &&
+      !/\bge\b|ศึกษาทั่วไป/i.test(text) &&
+      degreeQuestion.test(text)
+    ) {
+      setMessage("");
+      setError("");
+      setNotice("");
+      setResponse(null);
+      setStarter(null);
+      setMessages((old) => [
+        ...old.slice(-18),
+        { role: "user", text: displayText, privatePlan: true },
+        {
+          role: "assistant",
+          text: t("Open your private degree plan to answer using your grades and curriculum."),
+          privatePlan: true,
+        },
+      ]);
+      return;
+    }
+    if (
       !text.trim() ||
       pending.current ||
       !timetable.ready ||
@@ -218,7 +242,7 @@ export default function ChatPage() {
         conversation_id: conversationId,
         language,
         history: messages
-          .filter((entry) => !entry.failed)
+          .filter((entry) => !entry.failed && !entry.privatePlan)
           .slice(-12)
           .map(({ role, text }) => ({
             role,
@@ -664,7 +688,12 @@ export default function ChatPage() {
             )}
             {messages.map((entry, i) => (
               <div className={`chat-turn ${entry.role}`} key={entry.id || i}>
-                {entry.results?.length ? (
+                {entry.role === "assistant" && entry.privatePlan ? (
+                  <div className="chat-bubble assistant chat-listed-answer">
+                    <p>{entry.text}</p>
+                    <Link to="/degree-plan#degree-chat">{t("Ask about your degree plan")}</Link>
+                  </div>
+                ) : entry.results?.length ? (
                   <div className="chat-bubble assistant chat-listed-answer">
                     <p>{entry.text}</p>
                     <ChatCourseList results={entry.results} />
@@ -724,6 +753,9 @@ export default function ChatPage() {
               >
                 {t("Browse GE by competency")}
               </button>
+              <Link className="button" to="/degree-plan#degree-chat">
+                {t("Ask about your degree plan")}
+              </Link>
             </div>
           )}
           {home && (starter?.id === "registered" || addingRegistered) && (
