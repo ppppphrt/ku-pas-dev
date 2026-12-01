@@ -78,6 +78,50 @@ def test_course_detail_separates_category_evidence_from_prerequisites(monkeypatc
         assert unknown["program_classification"] is None
 
 
+def test_chat_answers_specific_course_questions_and_preserves_filters(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    deployment = importlib.import_module("app")
+    with TestClient(deployment.app) as client:
+        version = client.get("/api/metadata").json()["dataset_version"]
+
+        def ask(message, **fields):
+            response = client.post(
+                "/api/chat?quick=true",
+                json={"message": message, "dataset_version": version, **fields},
+            )
+            response.raise_for_status()
+            return response.json()
+
+        answer = ask("01005101-67 กับ 01219222-65 อันไหนเป็น GE อันไหนวิชาภาค")
+        assert answer["retrieval"] == "course-facts"
+        assert answer["answer_sources"] == ["01005101-67", "01219222-65"]
+        assert "วิชาศึกษาทั่วไป" in answer["message"] and "SKE 2565" in answer["message"]
+
+        answer = ask("01005101-67 เรียนวันไหน", state={"days": ["Fri"]})
+        assert "พฤหัสบดี 08:00–11:00" in answer["message"]
+        assert "ยังไม่ระบุเทอม" in answer["message"]
+        assert answer["state"]["days"] == ["Fri"]
+        assert answer["state"]["interest"] == "01005101-67"
+
+        followup = ask("เหลือกี่ที่นั่ง", state=answer["state"])
+        assert followup["answer_sources"] == ["01005101-67"]
+        assert "MyKU" in followup["message"]
+        assert "300" not in followup["message"]
+
+        unknown = ask("วิชา 01219999-99 เรียนวันไหน")
+        assert unknown["results"] == [] and "ไม่พบรหัส 01219999-99" in unknown["message"]
+        ambiguous = ask("เทคโนโลยีเกษตรสมัยใหม่ เรียนวันไหน")
+        assert ambiguous["needs_clarification"] and "01005101-67" in ambiguous["message"]
+        prerequisite = ask("01005101-67 ต้องผ่านวิชาอะไรก่อน")
+        assert "ยังไม่ระบุว่าต้องเรียนวิชาใดมาก่อน" in prerequisite["message"]
+
+        filtered = ask("อยากได้ GE ไม่เอาภาษา พุธหรือศุกร์ 09:00-12:00 ไม่เกิน 3 หน่วยกิต")
+        assert filtered["results"]
+        assert filtered["state"]["min_credits"] is None and filtered["state"]["max_credits"] == 3
+        assert filtered["state"]["days"] == ["Wed", "Fri"]
+        assert all(row["classification"]["status"] == "verified" for row in filtered["results"])
+
+
 def test_exact_course_codes_are_visible_even_without_ge_or_schedule(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
     deployment = importlib.import_module("app")

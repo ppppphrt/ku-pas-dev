@@ -57,6 +57,34 @@ def test_followup_and_reset():
     assert local_parse("เริ่มใหม่", state) == ChatState()
 
 
+@pytest.mark.parametrize(
+    ("message", "low", "high"),
+    [
+        ("ไม่เกิน 3 หน่วยกิต", None, 3),
+        ("อย่างน้อย 2 หน่วยกิต", 2, None),
+        ("2–3 หน่วยกิต", 2, 3),
+        ("3 หน่วยกิต", 3, 3),
+        ("at most 2 credits", None, 2),
+    ],
+)
+def test_explicit_credit_comparisons_replace_previous_bounds(message, low, high):
+    previous = ChatState(min_credits=5, max_credits=5, days=["Wed"])
+    state = local_parse(message, previous)
+    assert (state.min_credits, state.max_credits) == (low, high)
+    assert state.days == ["Wed"]
+
+
+def test_vague_help_and_reversed_credit_range_ask_before_search(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("Unexpected provider call"))
+    for question in ("ช่วยหน่อยได้ไหม", "Can you help me?", "หา GE 4–2 หน่วยกิต"):
+        data = ask(chat_client, question).json()
+        assert data["needs_clarification"]
+        assert data["retrieval"] == "not-run"
+        assert data["results"] == []
+
+
 def test_language_search_and_followup_use_one_llm_call_each(chat_client, monkeypatch):
     import chat
 
