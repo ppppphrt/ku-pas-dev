@@ -162,12 +162,14 @@ def progress_report(catalog, period, inputs, *, sample=False):
         else:
             loose_attempts[identity].append(item)
 
-    all_attempts = {**attempts, **loose_attempts}
-    grade_index = code_index(all_attempts)
+    loose_index = code_index(loose_attempts)
 
     def grade_for(identity):
-        resolved = match_code(identity, all_attempts, grade_index)
-        history = all_attempts.get(resolved, [])
+        if identity in subjects:
+            history = attempts.get(identity, [])
+        else:
+            resolved = match_code(identity, loose_attempts, loose_index)
+            history = loose_attempts.get(resolved, [])
         passed = [item for item in history if item[1] in PASSING]
         return max(passed or history, default=(None, ""), key=lambda item: item[0])[1]
 
@@ -185,7 +187,9 @@ def progress_report(catalog, period, inputs, *, sample=False):
         for schedule in row["schedules"] or [""]:
             if schedule not in item["schedules"]:
                 item["schedules"].append(schedule)
-    registered_index = code_index(registered)
+    registered_in_plan = {
+        match_code(identity, subjects, plan_index) for identity in registered
+    }
     prerequisites = defaultdict(dict)
     unresolved_requirements = False
     for relation in relations:
@@ -194,10 +198,16 @@ def progress_report(catalog, period, inputs, *, sample=False):
             unresolved_requirements = True
             continue
         reference = code(relation.preco_code)
-        resolved = match_code(reference, subjects, plan_index) or reference
+        resolved = match_code(reference, subjects, plan_index)
+        ambiguous = not resolved and "-" not in reference and bool(plan_index.get(base(reference)))
+        resolved = resolved or reference
         kind = relation.preco_type.strip().casefold()
         passed = grade_for(resolved)
-        if kind not in {"pre", "co"} or not COURSE_CODE.fullmatch(reference):
+        uncertain_grade = (
+            not passed and len(plan_index.get(base(reference), [])) > 1
+            and base(reference) in loose_attempts
+        )
+        if ambiguous or uncertain_grade or kind not in {"pre", "co"} or not COURSE_CODE.fullmatch(reference):
             status = "review"
         elif passed in PASSING:
             status = "satisfied"
@@ -215,7 +225,6 @@ def progress_report(catalog, period, inputs, *, sample=False):
         }
 
     courses = []
-    earned_total = 0
     earned_by_group = defaultdict(float)
     uncertain = set()
     for identity, course in subjects.items():
@@ -223,7 +232,7 @@ def progress_report(catalog, period, inputs, *, sample=False):
         available = catalog.by_code.get(catalog_code, {})
         group = course_group(memberships[identity])
         grade = grade_for(identity)
-        is_registered = match_code(identity, registered, registered_index) is not None
+        is_registered = identity in registered_in_plan
         credit = available.get("credits")
         if grade in PASSING:
             state = "passed"
@@ -231,7 +240,6 @@ def progress_report(catalog, period, inputs, *, sample=False):
                 uncertain.add(identity)
             else:
                 earned_by_group[group] += credit
-                earned_total += credit
         elif is_registered:
             state = "in_progress"
         elif grade == "F":
@@ -295,7 +303,6 @@ def progress_report(catalog, period, inputs, *, sample=False):
         "period": period.model_dump(),
         "groups": totals,
         "earned": sum(group["earned"] for group in totals),
-        "matched_earned": earned_total,
         "remaining": sum(group["remaining"] for group in totals),
         "review_codes": unmatched,
         "requirements_incomplete": unresolved_requirements,

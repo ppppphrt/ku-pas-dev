@@ -44,16 +44,29 @@ export function assessCourse(course, report, availability) {
     options,
     related,
   });
-  if (course.state === "passed") return result("passed");
-  if (
-    course.state === "in_progress" ||
-    existing.some((code) => sameCourse(code, course.code))
-  ) {
-    return result("existing");
+  const byCode = new Map(report.courses.map((entry) => [entry.code, entry]));
+  function enrollmentStatus(identity) {
+    const matches = existing.filter((code) => sameCourse(code, identity));
+    if (
+      matches.includes(identity) ||
+      matches.includes(byCode.get(identity)?.catalog_code)
+    )
+      return "existing";
+    if (!matches.length) return null;
+    const revisions = report.courses.filter(
+      ({ code }) => base(code) === base(identity),
+    );
+    return matches.length === 1 && revisions.length === 1
+      ? "existing"
+      : "review";
   }
+
+  if (course.state === "passed") return result("passed");
+  if (course.state === "in_progress") return result("existing");
+  const status = enrollmentStatus(course.code);
+  if (status) return result(status);
   if (!complete || report.requirements_incomplete) return result("review");
 
-  const byCode = new Map(report.courses.map((entry) => [entry.code, entry]));
   const needed = new Map([[course.code, course]]);
   const related = new Map();
   let requiresApproval = false;
@@ -66,7 +79,9 @@ export function assessCourse(course, report, availability) {
         return result("blocked", [], [requirement]);
       related.set(requirement.code, requirement);
       requiresApproval ||= requirement.status === "approval";
-      if (existing.some((code) => sameCourse(code, requirement.code))) continue;
+      const enrollment = enrollmentStatus(requirement.code);
+      if (enrollment === "existing") continue;
+      if (enrollment === "review") return result("review", [], [requirement]);
       const companion = byCode.get(requirement.code);
       if (!companion) return result("review", [], [requirement]);
       needed.set(companion.code, companion);

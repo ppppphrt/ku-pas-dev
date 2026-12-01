@@ -96,6 +96,17 @@ def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
     assert after_withdrawal[TARGET]["requirements"][0]["status"] == "blocked"
     assert after_withdrawal[CO]["requirements"][0]["status"] == "concurrent"
 
+    variant = PRE.rsplit("-", 1)[0] + "-67"
+    responses["/cur/plan/subjects"][1].append(dict(subjects[0].model_dump(), subject_code=variant))
+    client.app.state.catalog.by_code[variant] = {"credits": 3, "sections": []}
+    grade_rows[0] = dict(grade_rows[0], subject_code=PRE.split("-")[0], grade="A")
+    ambiguous = fetch(KEY).json()
+    assert ambiguous["earned"] == 3
+    assert PRE.split("-")[0] in ambiguous["review_codes"]
+    by_code = {row["code"]: row for row in ambiguous["courses"]}
+    assert by_code[PRE]["state"] == by_code[variant]["state"] == "pending"
+    assert by_code[TARGET]["requirements"][0]["status"] == "review"
+
     status["student_code"] = "6500000002"
     assert fetch(KEY).status_code == 502
 
