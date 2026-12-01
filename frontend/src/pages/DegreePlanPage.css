@@ -117,13 +117,10 @@
   background: #d7ebed;
 }
 .degree-chat-form {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 8px;
-}
-.degree-chat-form input {
-  flex: 1 1 230px;
-  min-width: 0;
 }
 .degree-actions,
 .degree-report-header {
