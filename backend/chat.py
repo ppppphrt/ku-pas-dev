@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 
 import chat_llm
 from catalog import overlap, section_matches
+from chat_course_facts import FOLLOWUP, fact_references, format_facts, question_fields
 from chat_guidance import (
     CAREER,
     GARDENING,
@@ -52,7 +53,7 @@ ENGLISH_DAYS = dict(zip(
     DAYS.values(), strict=True,
 ))
 CLEAR_TOPIC = re.compile(
-    r"ทุกวิชา|วิชาอะไรก็ได้|ไม่จำกัดความสนใจ|all (?:courses|subjects)|any subject", re.I
+    r"ทุกวิชา|(?:ราย)?วิชาทั้งหมด|วิชาอะไรก็ได้|ไม่จำกัดความสนใจ|all (?:courses|subjects)|any subject", re.I
 )
 ANY_DAY = re.compile(
     r"ทุกวัน|วันไหน(?:ก็ได้|(?=\s*(?:เวลาไหน|กี่โมง)))|ไม่จำกัดวัน|\b(?:any day|every day|all days)\b", re.I
@@ -67,6 +68,17 @@ GREETING_MESSAGE = {
     "th": "สวัสดีครับ อยากเรียนเกี่ยวกับอะไร หรือมีวันเวลาที่สะดวกไหมครับ",
     "en": "Hi! What would you like to study, and when are you free?",
 }
+VAGUE_HELP = re.compile(
+    r"(?:ช่วย(?:หน่อย|ที|ด้วย)(?:ได้ไหม)?|ช่วย(?:หา|แนะนำ)(?:ราย)?วิชา(?:ให้)?หน่อย(?:ได้ไหม)?"
+    r"|(?:can|could) you help(?: me)?|help(?: me)?(?: please)?)"
+    r"\s*(?:ครับ|ค่ะ|คะ)?[\s?.!]*", re.I,
+)
+CREDIT_FILTER = re.compile(
+    r"(?:(?P<qualifier>ไม่เกิน|สูงสุด|อย่างน้อย|ขั้นต่ำ|at most|up to|no more than|at least)\s*)?"
+    r"(?<![\d.])(?P<first>\d+(?:\.\d+)?)"
+    r"(?:\s*(?:[-–—]|ถึง|to)\s*(?P<last>\d+(?:\.\d+)?))?\s*(?:หน่วยกิต|credits?\b)",
+    re.I,
+)
 ADD_DAY = re.compile(
     r"(?:เพิ่ม|รวม)\s*(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)"
     r"|\b(?:add|include) (?:the )?(?:mon|tues|wednes|thurs|fri|satur|sun)day\b",
@@ -110,7 +122,11 @@ EXCLUDE_LANGUAGES = re.compile(
     r"|\b(?:no|exclude|except|skip)\s+(?:foreign\s+)?language (?:classes|courses)\b",
     re.I,
 )
-GE_REQUEST = re.compile(r"เฉพาะ\s*(?:วิชา\s*)?ge|วิชา\s*ge(?![a-z])|verified ge|ge only|\bge courses?\b", re.I)
+GE_REQUEST = re.compile(
+    r"เฉพาะ\s*(?:วิชา\s*)?ge|(?:วิชา|หา|แนะนำ|อยากได้|ขอ)\s*ge(?![a-z])"
+    r"|verified ge|ge only|\bge courses?\b",
+    re.I,
+)
 INCLUDE_LANGUAGES = re.compile(
     r"(?<!ไม่)(?:รวม(?:วิชา)?ภาษาด้วย|เอาภาษาด้วย)|\binclude (?:foreign )?language (?:classes|courses)\b",
     re.I,
@@ -317,6 +333,18 @@ def requested_days(text, previous_days):
     return days or previous_days
 
 
+def credit_bounds(match):
+    first = float(match["first"])
+    if match["last"]:
+        return first, float(match["last"])
+    qualifier = (match["qualifier"] or "").casefold()
+    if qualifier in {"ไม่เกิน", "สูงสุด", "at most", "up to", "no more than"}:
+        return None, first
+    if qualifier in {"อย่างน้อย", "ขั้นต่ำ", "at least"}:
+        return first, None
+    return first, first
+
+
 def local_parse(message, previous):
     """Deterministic free fallback; context is bounded structured data, not a prompt."""
     if RESET.search(message):
@@ -358,9 +386,9 @@ def local_parse(message, previous):
         data["program"] = "regular"
     if "ภาคพิเศษ" in text or "special program" in text:
         data["program"] = "special"
-    credit = re.search(r"(\d+(?:\.\d+)?)\s*หน่วยกิต", text)
+    credit = CREDIT_FILTER.search(text)
     if credit:
-        data["min_credits"] = data["max_credits"] = float(credit[1])
+        data["min_credits"], data["max_credits"] = credit_bounds(credit)
     language_pref = bool(EXCLUDE_LANGUAGES.search(text) or INCLUDE_LANGUAGES.search(text))
     text = EXCLUDE_LANGUAGES.sub(" ", INCLUDE_LANGUAGES.sub(" ", text)).strip()
     code = re.search(r"\b\d{8}(?:-\d{2})?\b", text)
@@ -439,6 +467,8 @@ def fast_search_plan(message, previous, history=()):
     exclude = bool(EXCLUDE_LANGUAGES.search(text))
     include = bool(INCLUDE_LANGUAGES.search(text))
     any_time = bool(ANY_TIME.search(text))
+    credit = CREDIT_FILTER.search(text)
+    text = CREDIT_FILTER.sub(" ", text, count=1)
     text = ANY_DAY.sub(" ", GE_REQUEST.sub(" ", text))
     text = ANY_TIME.sub(" ", EXCLUDE_LANGUAGES.sub(" ", INCLUDE_LANGUAGES.sub(" ", text)))
     # Keep other negations and ambiguous time expressions with the LLM.
@@ -453,7 +483,7 @@ def fast_search_plan(message, previous, history=()):
         return None
     has_day = bool(mentioned_days(text))
     has_time = bool(re.search(r"\d{1,2}[:.]\d{2}", text))
-    if not (topics or has_day or has_time or any_time or exclude or include):
+    if not (topics or has_day or has_time or any_time or exclude or include or credit):
         return None
     remainder = re.sub(r"\d{1,2}[:.]\d{2}", " ", text)
     english = [alias for aliases in LANGUAGES.values() for alias in aliases] + list(ENGLISH_DAYS)
@@ -573,6 +603,8 @@ def resolve_state(message, previous, proposed):
         if not re.search(cues, text):
             for field in fields:
                 data[field] = getattr(base, field)
+    if credit := CREDIT_FILTER.search(text):
+        data["min_credits"], data["max_credits"] = credit_bounds(credit)
     if EXCLUDE_LANGUAGES.search(text):
         data["exclude_languages"] = True
         if data["interest"] in LANGUAGES or language_title(data["interest"]):
@@ -1041,23 +1073,49 @@ def code_lookup_message(codes, results, language, master):
 def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22):
     # Resolve saved refs against the authoritative catalog, never client-supplied slots.
     saved = catalog.timetable(body.items, 0, 10000)["items"]
-    if GREETING.fullmatch(body.message.strip()):
+    thai = body.language == "th"
+    message = body.message.strip()
+
+    def reply_without_search(text, *, clarify=False, validation=False):
         return {
             "state": body.state,
-            "engine": "local-rules-fast",
-            "needs_clarification": False,
+            "engine": "clarification" if clarify else "local-rules-fast",
+            "needs_clarification": clarify,
             "retrieval": "not-run",
-            "understanding_engine": "local-rules-fast",
+            "understanding_engine": "validation" if validation else "local-rules-fast",
             "results": [],
             "total_results": 0,
-            "message": GREETING_MESSAGE[body.language],
+            "message": text,
             "notice": "",
             "dataset_version": catalog.metadata["dataset_version"],
             "sources": {"catalog": catalog.metadata, "ge": ge.metadata},
             "answer_sources": [],
         }
 
-    codes = requested_course_codes(body.message)
+    clarify_search = (
+        "อยากให้ช่วยเรื่องไหนครับ? บอกชื่อหรือรหัสวิชา หัวข้อที่สนใจ หรือวันเวลาที่สะดวกได้เลยครับ"
+        if thai else "What would you like help with? Share a course name or code, a topic, or when you are free."
+    )
+    if GREETING.fullmatch(message):
+        return reply_without_search(GREETING_MESSAGE[body.language])
+    if VAGUE_HELP.fullmatch(message):
+        return reply_without_search(clarify_search, clarify=True)
+
+    fields = question_fields(message)
+    fact_codes, choices = fact_references(message, body.state.interest, catalog) if fields else ([], [])
+    if choices:
+        versions = ", ".join(choices[:8])
+        return reply_without_search(
+            f"พบหลายรหัสสำหรับวิชานี้ครับ หมายถึงรหัสไหน: {versions}"
+            if thai else f"Several catalog versions match. Which code do you mean: {versions}?",
+            clarify=True,
+        )
+    if fields and not fact_codes and FOLLOWUP.fullmatch(message):
+        return reply_without_search(
+            "หมายถึงวิชาไหนครับ? ส่งชื่อหรือรหัสวิชามาได้เลย" if thai else "Which course do you mean? Send its name or code.",
+            clarify=True,
+        )
+    codes = fact_codes or requested_course_codes(message)
     master = ge.master_names if ge.master_names is not None else course_names()
     if not codes:
         matches = exact_master_codes(body.message, master)
@@ -1067,6 +1125,17 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
     no_days = not codes and requested_days(
         body.message.casefold(), [] if RESET.search(body.message) else body.state.days
     ) is None
+    credit = CREDIT_FILTER.search(message) if not codes else None
+    if credit:
+        low, high = credit_bounds(credit)
+        if (low is not None and low > 100) or (high is not None and high > 100) or (
+            low is not None and high is not None and low > high
+        ):
+            return reply_without_search(
+                "ช่วงหน่วยกิตที่ระบุใช้ค้นไม่ได้ครับ ลองพิมพ์ใหม่ เช่น 2–3 หน่วยกิต"
+                if thai else "That credit range is invalid. Try a range like 2–3 credits.",
+                clarify=True, validation=True,
+            )
     if (explicit and explicit[0] >= explicit[1]) or no_days:
         start, end = explicit or (None, None)
         message = (
@@ -1084,20 +1153,7 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
                 if body.language == "th"
                 else "Removing those days would leave no days in your search. Which days would work instead?"
             )
-        return {
-            "state": body.state,
-            "engine": "clarification",
-            "needs_clarification": True,
-            "retrieval": "not-run",
-            "understanding_engine": "validation",
-            "results": [],
-            "total_results": 0,
-            "message": message,
-            "notice": "",
-            "dataset_version": catalog.metadata["dataset_version"],
-            "sources": {"catalog": catalog.metadata, "ge": ge.metadata},
-            "answer_sources": [],
-        }
+        return reply_without_search(message, clarify=True, validation=True)
     diagnostics = {}
     provider = None if codes else chat_llm.provider()
     path = career_path(body.message)
@@ -1132,12 +1188,14 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
             fast_plan = ChatPlan(state=state.model_copy(update={"interest": interest}))
     elif body.message == "แนะนำวิชาตามเงื่อนไข":
         fast_plan = ChatPlan(state=body.state)
+    elif CLEAR_TOPIC.search(body.message):
+        fast_plan = ChatPlan(state=local_parse(body.message, body.state))
     elif direct_competency_request(body.message):
         state = local_parse(body.message, body.state.model_copy(update={"interest": ""}))
         fast_plan = ChatPlan(state=state.model_copy(update={"interest": ""}))
     elif from_course or (career and not body.history and re.search(r"งานนี้|อาชีพนี้|this job", body.message, re.I)):
         fast_plan = ChatPlan(state=body.state, intent="clarify")
-    elif provider or ADD_DAY.search(body.message) or EXCLUDE_LANGUAGES.search(body.message) or INCLUDE_LANGUAGES.search(body.message):
+    elif provider or credit or ADD_DAY.search(body.message) or EXCLUDE_LANGUAGES.search(body.message) or INCLUDE_LANGUAGES.search(body.message):
         fast_plan = fast_search_plan(body.message, body.state, body.history)
     if fast_plan is not None:
         plan, engine = fast_plan, provider or "local-rules-fast"
@@ -1146,6 +1204,11 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
         plan, engine = parse(body.message, body.state, body.history, diagnostics=diagnostics)
         understanding_engine = engine
     state = plan.state
+    if (
+        plan.intent in {"search", "explain"} and state == ChatState() and not codes and not ge_mode
+        and body.message != "แนะนำวิชาตามเงื่อนไข" and not (CLEAR_TOPIC.search(body.message) or RESET.search(body.message))
+    ):
+        return reply_without_search(clarify_search, clarify=True)
     occupied = [slot for item in saved for slot in item["section"]["time_slots"]]
     locked = [slot.model_dump() for slot in body.occupied_slots]
     occupied.extend(locked)
@@ -1351,7 +1414,13 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
     }
 
     if codes:
-        payload["message"] = code_lookup_message(codes, results, body.language, master)
+        payload["message"] = (
+            format_facts(codes, results, fields, body.language, master)
+            if fact_codes else code_lookup_message(codes, results, body.language, master)
+        )
+        if fact_codes:
+            payload["retrieval"] = "course-facts"
+            payload["answer_sources"] = [row["course"]["subject_code"] for row in results[:8]]
         payload["state"] = (
             body.state.model_copy(update={"interest": codes[0]})
             if len(codes) == 1 and results else body.state
