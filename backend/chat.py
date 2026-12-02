@@ -565,6 +565,15 @@ def fast_search_plan(message, previous, history=()):
     return ChatPlan(state=state)
 
 
+def semantic_interest(interest):
+    # Keep the learning goal and discard the trailing request for a recommendation.
+    return re.sub(
+        r"\s*(?:ควร|น่า)?(?:เรียน|ลง)(?:วิชา|คอร์ส)(?:ไหน|อะไร)(?:ดี)?[\s?？!]*$",
+        "",
+        interest,
+    ).strip() or interest
+
+
 def interest_terms(interest):
     """Resolve common conversational English-learning phrases without widening to all languages."""
     text = interest.casefold().strip()
@@ -996,10 +1005,11 @@ def restate_understanding(state, language, intent="search"):
     )
 
 
-def respond(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22):
+def respond(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22, use_semantic=True):
     with chat_llm.turn_budget():
         return respond_with_budget(
             body, catalog, ge, quick=quick, ge_mode=ge_mode, max_credits=max_credits,
+            use_semantic=use_semantic,
         )
 
 
@@ -1070,7 +1080,9 @@ def code_lookup_message(codes, results, language, master):
     return "\n\n".join(summary)
 
 
-def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22):
+def respond_with_budget(
+    body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22, use_semantic=True,
+):
     # Resolve saved refs against the authoritative catalog, never client-supplied slots.
     saved = catalog.timetable(body.items, 0, 10000)["items"]
     thai = body.language == "th"
@@ -1218,13 +1230,16 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
     reference_key = normalized_title(reference) if reference else ""
     semantic_scores = {}
     retrieval = "keyword"
-    if state.interest and not from_course and not re.fullmatch(r"\d{8}(?:-\d{2})?", state.interest):
+    if (
+        use_semantic and catalog.semantic_ready and state.interest and not from_course
+        and not re.fullmatch(r"\d{8}(?:-\d{2})?", state.interest)
+    ):
         indices = [i for i, c in enumerate(catalog.courses) if in_scope(c, ge, state)]
-        if indices and catalog.model is not None and catalog.embeddings is not None:
+        if indices:
             try:
                 semantic_scores = {
                     catalog.courses[i]["subject_code"]: score
-                    for i, score in catalog.semantic(state.interest, indices, 0.35)
+                    for i, score in catalog.semantic(semantic_interest(state.interest), indices, 0.35)
                 }
                 retrieval = "hybrid"
             except (RuntimeError, ValueError, OSError):
@@ -1361,11 +1376,14 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
         title_matches = [item for item in results if item["retrieval_score"] >= 2]
         if title_matches:
             results = title_matches
+    prefer_relevance = bool(semantic_scores) and not (
+        ge_mode or state.verified_ge_only or state.competency
+    )
     if not codes:
         results.sort(
             key=lambda item: (
                 item["retrieval_score"] < 100,
-                -item["retrieval_score"] if career and not from_course else 0,
+                -item["retrieval_score"] if prefer_relevance or (career and not from_course) else 0,
                 not any(s["can_plan"] for s in item["sections"]),
                 -item["classification"].get("competency_weights", {}).get(state.competency, 0),
                 -item["retrieval_score"],
@@ -1403,8 +1421,10 @@ def respond_with_budget(body, catalog, ge, *, quick=False, ge_mode=None, max_cre
         "total_results": len(results),
         "dataset_version": catalog.metadata["dataset_version"],
         "sources": {"catalog": catalog.metadata, "ge": ge.metadata},
-        "message": f"พบ {len(results)} รายวิชาตามเงื่อนไข แสดงสูงสุด 8 วิชา โดยเรียงหมู่ที่วางในตารางได้ก่อน"
-        if results
+        "message": (
+            f"พบ {len(results)} รายวิชาตามเงื่อนไข แสดงสูงสุด 8 วิชา "
+            + ("โดยเรียงตามความเกี่ยวข้อง" if prefer_relevance else "โดยเรียงหมู่ที่วางในตารางได้ก่อน")
+        ) if results
         else "ยังไม่พบรายวิชาใน snapshot บางเขนที่ตรงกับเงื่อนไขนี้ ไม่ได้หมายความว่าไม่มีวิชาหรือไม่เปิดสอนจริง ลองปรับเงื่อนไขหรือพิมพ์ ‘เริ่มใหม่’",
         "notice": (
             "ตารางอ้างอิงข้อมูลจาก PostgreSQL db_main"

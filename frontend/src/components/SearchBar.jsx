@@ -1,7 +1,12 @@
 import Icon from "./Icon";
 import { useLanguage } from "../hooks/useLanguage";
 import { useState } from "react";
-export default function SearchBar({ query = "", onSearch, loading }) {
+export default function SearchBar({
+  query = "",
+  mode = "search",
+  onSearch,
+  loading,
+}) {
   const { t } = useLanguage();
   const [input, setInput] = useState(query);
   return (
@@ -18,7 +23,11 @@ export default function SearchBar({ query = "", onSearch, loading }) {
           name="query"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={t("Search by course code or name…")}
+          placeholder={t(
+            mode === "ask"
+              ? "Describe what you want to learn…"
+              : "Search by course code or name…",
+          )}
           maxLength={1000}
         />
       </label>

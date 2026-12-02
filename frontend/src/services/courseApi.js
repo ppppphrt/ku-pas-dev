@@ -41,12 +41,28 @@ export async function discover({ query, mode, page = 1, filters, signal }) {
   const params = filterParams(filters);
   params.set("page", page);
   if (query.trim()) {
+    if (mode === "ask") {
+      const { data } = await api.post(
+        "/search",
+        {
+          query: query.trim(),
+          page,
+          top_n: 20,
+          faculty: filters.faculty || undefined,
+          days: filters.days,
+          min_credits: filters.min_credits || undefined,
+          max_credits: filters.max_credits || undefined,
+          start_time: filters.start_time || undefined,
+          end_time: filters.end_time || undefined,
+          offered_only: filters.offered_only,
+        },
+        { signal },
+      );
+      return data;
+    }
     params.set("q", query.trim());
     params.set("top_n", 20);
-    const { data } = await api.get(
-      mode === "ask" ? "/search" : "/keyword-search",
-      { params, signal },
-    );
+    const { data } = await api.get("/keyword-search", { params, signal });
     return data;
   }
   params.set("page_size", 20);

@@ -50,7 +50,8 @@ export default function CoursePage({ metadata }) {
 function Discovery({ params, setParams, metadata }) {
   const { t } = useLanguage();
   const query = params.get("q") || "";
-  const mode = "search";
+  const mode =
+    params.get("mode") === "ask" && metadata.semantic_ready ? "ask" : "search";
   const page = Math.max(1, Number(params.get("page")) || 1);
   const [draft, setDraft] = useState(() => filterValues(params));
   const [response, setResponse] = useState(null);
@@ -75,6 +76,13 @@ function Discovery({ params, setParams, metadata }) {
   }, [query, mode, page, serialized, retry]);
   function update(next) {
     setParams(next);
+  }
+  function selectMode(value) {
+    if (value === mode) return;
+    const next = new URLSearchParams(params);
+    next.set("mode", value);
+    next.delete("page");
+    update(next);
   }
   function search(value) {
     const next = new URLSearchParams(params);
@@ -132,7 +140,41 @@ function Discovery({ params, setParams, metadata }) {
             <h2>{t("Course Discovery")}</h2>
             <span>{t("A little curiosity goes a long way.")}</span>
           </div>
-          <SearchBar query={query} onSearch={search} loading={loading} />
+          {metadata.semantic_ready && (
+            <div
+              className="search-toggle"
+              role="group"
+              aria-label={t("Search mode")}
+            >
+              <button
+                type="button"
+                aria-pressed={mode === "search"}
+                onClick={() => selectMode("search")}
+              >
+                {t("By course code or name")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "ask"}
+                onClick={() => selectMode("ask")}
+              >
+                {t("By learning interest")}
+              </button>
+            </div>
+          )}
+          <SearchBar
+            mode={mode}
+            query={query}
+            onSearch={search}
+            loading={loading}
+          />
+          {params.get("mode") === "ask" && !metadata.semantic_ready && (
+            <p role="status">
+              {t(
+                "Interest search is unavailable. You can search by course code or name.",
+              )}
+            </p>
+          )}
         </div>
       </header>
       <div className="body">
@@ -165,6 +207,11 @@ function Discovery({ params, setParams, metadata }) {
               >
                 {t("Retry")}
               </button>
+              {mode === "ask" && (
+                <button onClick={() => selectMode("search")}>
+                  {t("Switch to course code or name")}
+                </button>
+              )}
             </div>
           )}
           {response && (

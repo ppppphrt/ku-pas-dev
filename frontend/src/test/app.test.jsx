@@ -1121,3 +1121,62 @@ it("shows each matching course and its own schedule as a list in the reply", asy
   );
   expect(within(calculus).getByText("Fri 09:00–12:00")).toBeVisible();
 });
+
+it("uses POST only for interest search and keeps the selected filters", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState({}, "", "/courses?days=Mon&min_credits=3");
+  let requestBody;
+  server.use(
+    http.post(`${root}/search`, async ({ request }) => {
+      requestBody = await request.json();
+      return HttpResponse.json({
+        results: [{ ...courses[0], similarity_score: 0.87 }],
+        total_results: 1,
+        has_more: false,
+      });
+    }),
+  );
+  render(<App />);
+  await user.click(
+    await screen.findByRole("button", { name: "By learning interest" }),
+  );
+  const field = await screen.findByPlaceholderText(
+    "Describe what you want to learn…",
+  );
+  await user.type(field, "I want to build an app");
+  const submit = screen.getByRole("button", { name: "Search courses" });
+  await waitFor(() => expect(submit).toBeEnabled());
+  await user.click(submit);
+  expect(await screen.findByText("87% similarity")).toBeInTheDocument();
+  expect(requestBody).toMatchObject({
+    query: "I want to build an app",
+    days: ["Mon"],
+    min_credits: "3",
+    page: 1,
+    top_n: 20,
+  });
+});
+
+it("keeps keyword discovery accessible from an offline interest search link", async () => {
+  window.history.replaceState({}, "", "/courses?mode=ask&q=Programming");
+  server.use(
+    http.get(`${root}/metadata`, () =>
+      HttpResponse.json({
+        dataset_version: "test",
+        faculties: ["Science"],
+        semantic_ready: false,
+        min_credits: 9,
+        max_credits: 22,
+      }),
+    ),
+  );
+  render(<App />);
+  expect(
+    await screen.findByText(
+      "Interest search is unavailable. You can search by course code or name.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByRole("link", { name: "Programming" }),
+  ).toBeInTheDocument();
+});

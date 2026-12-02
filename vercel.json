@@ -1,16 +1,26 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "fastapi",
-  "buildCommand": "npx --yes pnpm@11.0.0 --dir frontend install --frozen-lockfile && VITE_API_URL=/api VITE_DEMO_MODE=true npx --yes pnpm@11.0.0 --dir frontend build",
+  "buildCommand": "npx --yes pnpm@11.0.0 --dir frontend install --frozen-lockfile && VITE_API_URL=/api VITE_DEMO_MODE=true npx --yes pnpm@11.0.0 --dir frontend build && python3 backend/semantic_model.py --if-configured",
   "rewrites": [
-    { "source": "/:page(courses|chat|timetable|enrollments|degree-plan|login|register)", "destination": "/index.html" },
-    { "source": "/courses/:subjectCode", "destination": "/index.html" },
-    { "source": "/feedback/review", "destination": "/index.html" }
+    {
+      "source": "/:page(courses|chat|timetable|enrollments|degree-plan|login|register)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/courses/:subjectCode",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/feedback/review",
+      "destination": "/index.html"
+    }
   ],
   "functions": {
     "app.py": {
       "maxDuration": 60,
-      "excludeFiles": "{database/**,.venv/**,.local/**,artifacts/**,docs/**,frontend/node_modules/**,frontend/src/**,backend/tests/**,backend/.local/**,backend/chat.local.toml,**/__pycache__/**}"
+      "excludeFiles": "{database/**,.venv/**,.local/**,artifacts/**,docs/**,frontend/node_modules/**,frontend/src/**,backend/tests/**,backend/.local/**,backend/chat.local.toml,**/__pycache__/**}",
+      "includeFiles": "backend/models/sbert/**"
     }
   }
 }
