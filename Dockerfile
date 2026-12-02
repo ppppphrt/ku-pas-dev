@@ -8,7 +8,6 @@ RUN VITE_API_URL=/api VITE_DEMO_MODE=true npx --yes pnpm@11.0.0 build
 FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt ./
-COPY backend/requirements-semantic.txt backend/
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py ./
 COPY backend/ backend/

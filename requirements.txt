@@ -4,4 +4,6 @@ pydantic==2.14.1
 PyJWT==2.15.1
 openpyxl==3.1.5
 psycopg[binary]==3.3.7
--r backend/requirements-semantic.txt
+onnxruntime==1.23.2
+tokenizers==0.22.2
+numpy==2.5.4
