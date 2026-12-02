@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import CourseGraph from "../components/CourseGraph";
+import DegreeCompletion from "../components/DegreeCompletion";
 import DegreeScenarios, { DegreeTimeline } from "../components/DegreeScenarios";
 import {
   scenarioAnswer,
@@ -99,36 +100,6 @@ const assessments = {
     "A section fits your timetable.",
   ],
 };
-
-function GroupProgress({ group, l }) {
-  const label = l(
-    `${group.name} · ${group.earned}/${group.required} หน่วยกิต`,
-    `${group.name} · ${group.earned}/${group.required} credits`,
-  );
-  return (
-    <div className="degree-group">
-      <p>
-        <strong>{group.name}</strong>
-      </p>
-      <p>
-        {l(
-          `นับแล้ว ${group.earned} · ขั้นต่ำ ${group.required} · เหลือ ${group.remaining} หน่วยกิต`,
-          `Counted ${group.earned} · minimum ${group.required} · ${group.remaining} credits remaining`,
-        )}
-      </p>
-      {group.required > 0 && (
-        <progress
-          aria-label={label}
-          max={group.required}
-          value={Math.min(group.earned, group.required)}
-        />
-      )}
-      {group.children.map((child) => (
-        <GroupProgress key={child.id} group={child} l={l} />
-      ))}
-    </div>
-  );
-}
 
 function followOn(course, report) {
   return report.courses.filter((other) =>
@@ -394,12 +365,18 @@ export default function DegreePlanPage() {
   const { language } = useLanguage();
   const l = (th, en) => (language === "th" ? th : en);
   const timetable = useTimetable();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  const student = timetable.student;
+  const studentLoginEnabled = Boolean(student?.enabled);
+  const failedStudentLogin =
+    new URLSearchParams(search).get("student-login") === "failed";
   const [year, setYear] = useState(String(new Date().getFullYear() + 543));
   const [semester, setSemester] = useState("1");
   const [key, setKey] = useState("");
   const [sampleTrack, setSampleTrack] = useState("coop");
-  const [report, setReport] = useState(null);
+  const [loaded, setReport] = useState(null);
+  const [studentReport, setStudentReport] = useState(false);
+  const report = studentReport && !student?.authenticated ? null : loaded;
   const [selected, setSelected] = useState("");
   const [includePlanned, setIncludePlanned] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -420,13 +397,20 @@ export default function DegreePlanPage() {
         ?.scrollIntoView?.({ block: "nearest" });
     } else if (
       report &&
+      (hash === "#degree-completion" || (studentReport && !hash))
+    ) {
+      document
+        .getElementById("degree-completion")
+        ?.scrollIntoView?.({ block: "start" });
+    } else if (
+      report &&
       ((report.sample && !hash) || hash === "#course-graph")
     ) {
       document
         .getElementById("course-graph")
         ?.scrollIntoView?.({ block: "start" });
     }
-  }, [hash, report]);
+  }, [hash, report, studentReport]);
   useEffect(() => {
     if (messages.length && chatEnd.current)
       chatEnd.current.scrollTop = chatEnd.current.scrollHeight;
@@ -436,6 +420,7 @@ export default function DegreePlanPage() {
     request.current?.abort();
     setBusy(false);
     setReport(null);
+    setStudentReport(false);
     setMessages([]);
     setAssumptions({});
     setQuestion("");
@@ -462,7 +447,8 @@ export default function DegreePlanPage() {
       );
       return;
     }
-    if (!sample && key.trim().length < 32) {
+    if (!sample && studentLoginEnabled && !student.authenticated) return;
+    if (!sample && !studentLoginEnabled && key.trim().length < 32) {
       setError(
         l(
           "กรอกรหัสส่วนตัวที่เปิดสิทธิ์ดูผลการเรียน",
@@ -478,14 +464,23 @@ export default function DegreePlanPage() {
       const { data } = await api.post(
         sample
           ? `/degree-plan/demo?track=${sampleTrack}`
-          : "/degree-plan/report",
+          : studentLoginEnabled
+            ? "/degree-plan/student-report"
+            : "/degree-plan/report",
         { academic_year: Number(year), semester: Number(semester) },
         {
           signal: controller.signal,
-          headers: sample ? {} : { "X-Enrollment-Key": key.trim() },
+          headers:
+            sample || studentLoginEnabled
+              ? {}
+              : { "X-Enrollment-Key": key.trim() },
         },
       );
       if (controller.signal.aborted) return;
+      if (!sample && studentLoginEnabled) {
+        student.showRegistration({ ...data.period, courses: data.enrolled });
+        setStudentReport(true);
+      }
       setReport(data);
       const firstWithRules = data.courses.find(
         (row) => row.requirements.length,
@@ -502,6 +497,9 @@ export default function DegreePlanPage() {
       );
       setKey("");
     } catch (err) {
+      if (controller.signal.aborted) return;
+      if (studentLoginEnabled && !sample && err.response?.status === 401)
+        student.expire();
       if (!controller.signal.aborted)
         setError(
           err.response?.status === 403
@@ -509,7 +507,12 @@ export default function DegreePlanPage() {
                 "รหัสไม่ถูกต้อง หมดอายุ หรือยังไม่มีสิทธิ์ดูผลการเรียน",
                 "This code is invalid, expired or lacks grade access.",
               )
-            : errorMessage(err),
+            : err.response?.status === 401 && studentLoginEnabled
+              ? l(
+                  "เซสชันนิสิตหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง",
+                  "Your student session expired. Sign in again.",
+                )
+              : errorMessage(err),
         );
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -621,6 +624,57 @@ export default function DegreePlanPage() {
           "Use your grades to check degree progress, course requirements and sections that fit the term you select.",
         )}
       </p>
+      {studentLoginEnabled && (
+        <div className="degree-card degree-report-header">
+          {student.authenticated ? (
+            <>
+              <p>
+                {l(
+                  "ยืนยันตัวตนด้วยบัญชีนิสิตแล้ว",
+                  "University student account verified",
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await student.signOut();
+                    clear();
+                  } catch {
+                    setError(
+                      l(
+                        "ออกจากระบบไม่สำเร็จ กรุณาลองอีกครั้ง",
+                        "Could not sign out. Please try again.",
+                      ),
+                    );
+                  }
+                }}
+              >
+                {l(
+                  "ออกจากระบบนิสิตใน KU-PAS",
+                  "Sign out of KU-PAS student session",
+                )}
+              </button>
+            </>
+          ) : student.ready ? (
+            <a className="button primary" href={student.loginUrl}>
+              {l("เข้าสู่ระบบด้วย KU ALL-Login", "Sign in with KU ALL-Login")}
+            </a>
+          ) : (
+            <p role="status">
+              {l("กำลังตรวจสอบบัญชีนิสิต…", "Checking student session…")}
+            </p>
+          )}
+        </div>
+      )}
+      {failedStudentLogin && !student?.authenticated && (
+        <p role="alert" className="notice error">
+          {l(
+            "ยืนยันบัญชีนิสิตไม่สำเร็จ ลองเข้าสู่ระบบใหม่",
+            "Student verification failed. Sign in again.",
+          )}
+        </p>
+      )}
       <form className="degree-card degree-access" onSubmit={load}>
         <label>
           {l("ปีการศึกษา (พ.ศ.)", "Academic year (B.E.)")}
@@ -650,19 +704,21 @@ export default function DegreePlanPage() {
             <option value="3">{l("ภาคฤดูร้อน", "Summer")}</option>
           </select>
         </label>
-        <label>
-          {l("รหัสส่วนตัวสำหรับดูผลการเรียน", "Private grade access code")}
-          <input
-            type="password"
-            autoComplete="off"
-            maxLength={256}
-            value={key}
-            onChange={(e) => {
-              clear();
-              setKey(e.target.value);
-            }}
-          />
-        </label>
+        {!studentLoginEnabled && (
+          <label>
+            {l("รหัสส่วนตัวสำหรับดูผลการเรียน", "Private grade access code")}
+            <input
+              type="password"
+              autoComplete="off"
+              maxLength={256}
+              value={key}
+              onChange={(e) => {
+                clear();
+                setKey(e.target.value);
+              }}
+            />
+          </label>
+        )}
         <label>
           {l(
             "เดโมวิศวกรรมซอฟต์แวร์และความรู้ (SKE) 2565",
@@ -687,9 +743,16 @@ export default function DegreePlanPage() {
           </select>
         </label>
         <div className="degree-actions">
-          <button className="primary" value="report" disabled={busy}>
-            {l("ดึงผลการเรียน", "Load my grades")}
-          </button>
+          {(!studentLoginEnabled || student.authenticated) && (
+            <button className="primary" value="report" disabled={busy}>
+              {studentLoginEnabled
+                ? l(
+                    "โหลดผลการเรียนและตารางเรียน",
+                    "Load grades and registered classes",
+                  )
+                : l("ดึงผลการเรียน", "Load my grades")}
+            </button>
+          )}
           <button value="demo" disabled={busy}>
             {l("ดูกราฟตัวอย่าง", "View example graph")}
           </button>
@@ -720,6 +783,9 @@ export default function DegreePlanPage() {
               {l("ข้อมูลก่อนภาคที่เลือก", "Grades before the selected term")}
             </p>
             <div className="degree-actions">
+              <a className="button" href="#degree-completion">
+                {l("ดูความครบถ้วนตามหมวด", "View curriculum completion")}
+              </a>
               <a className="button" href="#course-graph">
                 {l("ไปที่กราฟรายวิชา", "Jump to course graph")}
               </a>
@@ -729,6 +795,11 @@ export default function DegreePlanPage() {
               <a className="button" href="#degree-scenario">
                 {l("จำลอง F หรือถอน", "Simulate F or W")}
               </a>
+              {studentReport && (
+                <Link className="button" to="/timetable">
+                  {l("ดูตารางเรียนที่ลงทะเบียน", "Open registered timetable")}
+                </Link>
+              )}
               <button type="button" onClick={clear}>
                 {l("ล้างรายงาน", "Clear report")}
               </button>
@@ -748,53 +819,13 @@ export default function DegreePlanPage() {
             </p>
           )}
           <div className="degree-workspace">
-            <section className="degree-card" aria-labelledby="degree-progress">
-              <h2 id="degree-progress">
-                {l("หน่วยกิตตามหมวด", "Credits by curriculum group")}
-              </h2>
-              <div className="degree-metrics">
-                {report.sample_source && (
-                  <div>
-                    <span>
-                      {l("หน่วยกิตขั้นต่ำตามหลักสูตร", "Curriculum minimum")}
-                    </span>
-                    <strong>
-                      {report.groups.reduce(
-                        (sum, group) => sum + group.required,
-                        0,
-                      )}
-                    </strong>
-                  </div>
-                )}
-                <div>
-                  <span>{l("หน่วยกิตที่นับได้", "Credits counted")}</span>
-                  <strong>{report.earned}</strong>
-                </div>
-                <div>
-                  <span>
-                    {l(
-                      "หน่วยกิตที่ยังขาดตามข้อมูล",
-                      "Credits remaining based on matched records",
-                    )}
-                  </span>
-                  <strong>{report.remaining}</strong>
-                </div>
-              </div>
-              {report.groups.map((group) => (
-                <GroupProgress key={group.id} group={group} l={l} />
-              ))}
-              {report.review_codes.length > 0 && (
-                <details>
-                  <summary>
-                    {l(
-                      `${report.review_codes.length} รายวิชาที่ต้องตรวจการนับหน่วยกิต`,
-                      `${report.review_codes.length} courses need a credit review`,
-                    )}
-                  </summary>
-                  <p>{report.review_codes.join(", ")}</p>
-                </details>
-              )}
-            </section>
+            <DegreeCompletion
+              key={report.program}
+              report={report}
+              onCourse={select}
+              courseStates={courseStates}
+              l={l}
+            />
             <section
               className="degree-card"
               aria-labelledby="degree-availability"

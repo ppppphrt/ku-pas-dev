@@ -20,6 +20,8 @@ export default function TimetablePage() {
     clear,
     importDemo,
     registration,
+    student,
+    verifiedScheduleConflict,
     registeredItems = [],
     conflictCodes = [],
   } = useTimetable();
@@ -75,12 +77,16 @@ export default function TimetablePage() {
       <p>
         {registeredItems.some((item) => !item.section.schedule_complete)
           ? t("Schedule incomplete")
-          : items.length
-            ? t("Conflict-free timetable")
-            : t("No courses selected")}{" "}
+          : verifiedScheduleConflict
+            ? t("Registered and planned classes overlap")
+            : items.length
+              ? t("Conflict-free timetable")
+              : t("No courses selected")}{" "}
         ·{" "}
         {registration
-          ? t("KU-EDU timetable saved for this browser session")
+          ? student?.authenticated
+            ? t("Registered classes for the selected term")
+            : t("KU-EDU timetable saved for this browser session")
           : user
             ? t("Saved to your account")
             : t("Saved in this browser")}
@@ -187,13 +193,15 @@ export default function TimetablePage() {
               {source === "KU-EDU" && !section.schedule_complete && (
                 <p>{raw_schedules.join(", ") || t("Not provided")}</p>
               )}
-              <button
-                disabled={busy}
-                onClick={() => remove(course.subject_code)}
-              >
-                {t("Remove ")}
-                {course.subject_code}
-              </button>
+              {!(student?.authenticated && source === "KU-EDU") && (
+                <button
+                  disabled={busy}
+                  onClick={() => remove(course.subject_code)}
+                >
+                  {t("Remove ")}
+                  {course.subject_code}
+                </button>
+              )}
             </article>
           ))}
           <button

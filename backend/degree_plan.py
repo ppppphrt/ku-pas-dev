@@ -5,10 +5,11 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from enrollments import SemesterRequest, UpstreamError
+from ku_student import available as student_login_available
 from ske_demo import demo_rows
 
 PASSING = {"A", "B+", "B", "C+", "C", "D+", "D", "S", "P"}
@@ -401,6 +402,15 @@ def install_routes(app):
     def private_report(period: SemesterRequest, key: str | None = Header(None, alias="X-Enrollment-Key", max_length=256)):
         student = app.state.enrollments.student(key, degree_plan=True)
         return report(period, student)
+
+    @app.post("/degree-plan/student-report", tags=["Degree plan"])
+    def student_report(period: SemesterRequest, request: Request):
+        if not student_login_available(app):
+            raise HTTPException(503, "University student sign-in is not configured.")
+        session = app.state.ku_student.student(request)
+        if not session:
+            raise HTTPException(401, "Sign in with your university student account.")
+        return report(period, session["sub"])
 
     @app.post("/degree-plan/demo", tags=["Degree plan"])
     def sample_report(period: SemesterRequest, track: Literal["coop", "exchange"] | None = None):

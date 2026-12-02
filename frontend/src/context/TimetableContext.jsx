@@ -1,6 +1,7 @@
 import { useLanguage } from "../hooks/useLanguage";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
+import { useKUStudent } from "../hooks/useKUStudent";
 import { TimetableContext } from "./timetable";
 import { api, errorMessage, validateTimetable } from "../services/courseApi";
 import { loadGuest, refs, overlap } from "../utils/timetable";
@@ -16,9 +17,13 @@ export function TimetableProvider({ metadata, children }) {
   const { user, demoStudent } = useAuth();
   const storageKey = demoStudent ? DEMO_TIMETABLE_KEY : "ku-timetable-v2";
   const registrationKey = `ku-registered-v1:${user?.id || storageKey}`;
-  const [registration, setRegistration] = useState(() =>
+  const student = useKUStudent(Boolean(metadata.student_login_enabled));
+  const [legacyRegistration, setRegistration] = useState(() =>
     loadRegistration(registrationKey),
   );
+  const registration = student.authenticated
+    ? student.registration
+    : legacyRegistration;
   const registeredItems = registrationItems(registration);
   const [state, setState] = useState({
     items: [],
@@ -26,7 +31,26 @@ export function TimetableProvider({ metadata, children }) {
     ready: false,
   });
   const [busy, setBusy] = useState(false);
-  const allItems = [...registeredItems, ...state.items];
+  const verifiedCodes = new Set(
+    student.authenticated
+      ? registeredItems.map(({ course }) => course.subject_code.split("-")[0])
+      : [],
+  );
+  const catalogItems = state.items.filter(
+    ({ course }) => !verifiedCodes.has(course.subject_code.split("-")[0]),
+  );
+  const allItems = [...registeredItems, ...catalogItems];
+  const verifiedScheduleConflict =
+    student.authenticated &&
+    registeredItems.some(({ section }, index) =>
+      allItems
+        .slice(index + 1)
+        .some((other) =>
+          section.time_slots.some((a) =>
+            other.section.time_slots.some((b) => overlap(a, b)),
+          ),
+        ),
+    );
   const [conflicts, setConflicts] = useState(null);
   const version = metadata.dataset_version;
   const pending = useRef(false);
@@ -78,7 +102,12 @@ export function TimetableProvider({ metadata, children }) {
       };
       const result = await validateTimetable(body);
       const pairs = [...result.conflicts];
-      const combined = [...imported, ...result.items];
+      const combined = [
+        ...imported,
+        ...result.items.filter(
+          ({ course }) => !verifiedCodes.has(course.subject_code.split("-")[0]),
+        ),
+      ];
       for (let i = 0; i < imported.length; i++) {
         for (let j = i + 1; j < combined.length; j++) {
           for (const a of combined[i].section.time_slots) {
@@ -163,7 +192,9 @@ export function TimetableProvider({ metadata, children }) {
   const value = {
     ...state,
     items: allItems,
-    catalogItems: state.items,
+    catalogItems,
+    student,
+    verifiedScheduleConflict,
     registeredItems,
     registration,
     importRegistration,
@@ -241,7 +272,8 @@ export function TimetableProvider({ metadata, children }) {
     },
     remove: (code) =>
       registeredItems.some(({ course }) => course.subject_code === code)
-        ? importRegistration({
+        ? !student.authenticated &&
+          importRegistration({
             ...registration,
             courses: registration.courses.filter(
               (course) => course.subject_code !== code,
@@ -252,6 +284,7 @@ export function TimetableProvider({ metadata, children }) {
       if (!(await commit([], []))) return false;
       sessionStorage.removeItem(registrationKey);
       setRegistration(null);
+      student.hideRegistration();
       return true;
     },
   };

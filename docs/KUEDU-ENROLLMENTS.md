@@ -118,3 +118,38 @@ recommended terms, course credits and requirements. Unspecified GE and elective
 choices appear as credit slots. The fictional record uses the SKE prerequisite
 path for options with an equivalent course. Equivalent codes appear in the
 rule text. Section time data comes from the catalog snapshot.
+
+## University student sessions
+
+Request a KU ALL-Login web-app registration with the Office of Computer
+Services. For Vercel register redirect URI
+`https://ku-pas-dev.vercel.app/api/ku-student/callback`. Supply the following
+through the Production server environment.
+
+- `KU_ALL_LOGIN_AUTHORIZE_URL`, `KU_ALL_LOGIN_TOKEN_URL`, `KU_ALL_LOGIN_PROFILE_URL`,
+  and `KU_ALL_LOGIN_REDIRECT_URI` are the registered HTTPS authorization,
+  token, bearer profile and callback URLs.
+- `KU_ALL_LOGIN_CLIENT_ID`, `KU_ALL_LOGIN_CLIENT_SECRET`, and optional
+  `KU_ALL_LOGIN_SCOPE` are issued by the provider. Set
+  `KU_ALL_LOGIN_TOKEN_AUTH=basic` if the provider's token endpoint uses Basic
+  authorization. The default sends client credentials in the token form.
+- `KU_ALL_LOGIN_STUDENT_FIELD` is the authoritative top-level student
+  identity field from the bearer profile. Set
+  `KU_ALL_LOGIN_STUDENT_FORMAT=nontri` for an account such as
+  `b6600000001` or `student_code` for an authoritative numeric field.
+- Set `KU_STUDENT_SESSION_SECRET` to a separate random secret of at least
+  32 bytes. The callback uses PKCE and a signed short-lived transaction
+  cookie. The student session uses a secure HttpOnly cookie.
+- The KU-EDU service account must have institutional permission for student
+  status, grades, enrollment by semester and curriculum endpoints. The
+  server selects the real student from the verified KU ALL-Login session.
+  Grade reports and university schedules use the selected term.
+
+Use a same-origin HTTPS frontend and API. On the deployed site the
+`/degree-plan` entry verifies the session, loads the chosen term, and shows
+registered class times in the timetable for the session. Verify the
+authorization exchange with the registered playground first, then compare an
+authorized student's grade and registration records against KU-EDU on the
+production domain.
+
+[KU ALL-Login service and app registration](https://ocs.ku.ac.th/ku-all-login/)

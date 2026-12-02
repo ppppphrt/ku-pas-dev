@@ -96,8 +96,12 @@ class EnrollmentService:
             self.grants = {}
 
     @property
+    def has_service_account(self):
+        return bool(self.username and self.password)
+
+    @property
     def enabled(self):
-        return bool(self.username and self.password and self.grants)
+        return self.has_service_account and bool(self.grants)
 
     def student(self, key, *, degree_plan=False):
         if not self.enabled:
