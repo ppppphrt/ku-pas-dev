@@ -885,8 +885,8 @@ it("opens chat directly and keeps timetable and competency actions available", a
     within(screen.getByRole("log")).getByText(/saved timetable yet/),
   ).toBeVisible();
   expect(
-    screen.getByRole("link", { name: "My registered courses" }),
-  ).toHaveAttribute("href", "/enrollments");
+    screen.queryByRole("link", { name: "My registered courses" }),
+  ).not.toBeInTheDocument();
   expect(
     within(screen.getByRole("main")).getByRole("link", {
       name: "Timetable Planner",

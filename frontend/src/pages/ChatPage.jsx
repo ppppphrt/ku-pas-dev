@@ -902,9 +902,6 @@ export default function ChatPage() {
               <Link className="button" to="/timetable?find-ge=1">
                 {t("Timetable Planner")}
               </Link>
-              <Link className="button" to="/enrollments">
-                {t("My registered courses")}
-              </Link>
             </div>
           )}
           {(planning || addingRegistered) && (
