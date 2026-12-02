@@ -4,6 +4,7 @@ import CourseGraph from "../components/CourseGraph";
 import DegreeScenarios, { DegreeTimeline } from "../components/DegreeScenarios";
 import {
   scenarioAnswer,
+  scenarioCoursePrompt,
   scenarioIntent,
   plannedTerm,
   simulateSetbacks,
@@ -13,9 +14,11 @@ import { useTimetable } from "../hooks/useTimetable";
 import { api, errorMessage } from "../services/courseApi";
 import {
   assessCourse,
+  confirmCourseChoice,
   findPlanCourse,
   freeWindows,
   planAvailability,
+  resolvePlanCourse,
 } from "../utils/degreePlan";
 import "./DegreePlanPage.css";
 
@@ -302,8 +305,8 @@ function planAnswer(question, report, availability, previous, l) {
   ) {
     return [
       l(
-        "ระบุรหัสวิชาหรือชื่อวิชาในแผนให้ชัดเจนเพื่อเช็กเงื่อนไขและตารางครับ",
-        "Enter an unambiguous course code or name from your plan to check eligibility and times.",
+        "ระบุชื่อวิชาในแผนให้ชัดเจนเพื่อเช็กเงื่อนไขและตารางครับ",
+        "Enter an unambiguous course name from your plan to check eligibility and times.",
       ),
       previous,
     ];
@@ -380,8 +383,8 @@ function planAnswer(question, report, availability, previous, l) {
   }
   return [
     l(
-      "ถามได้ครับว่าเหลือกี่หน่วยกิต วันไหนยังว่าง หรือใส่รหัสวิชาเพื่อเช็กว่าลงได้ไหมและติดเงื่อนไขอะไร",
-      "Ask how many credits remain, which days are free, or enter a course code to check requirements and scheduling.",
+      "ถามได้ครับว่าเหลือกี่หน่วยกิต วันไหนยังว่าง หรือพิมพ์ชื่อวิชาเพื่อเช็กว่าลงได้ไหมและติดเงื่อนไขอะไร",
+      "Ask how many credits remain, which days are free, or enter a course name to check requirements and scheduling.",
     ),
     previous,
   ];
@@ -406,6 +409,7 @@ export default function DegreePlanPage() {
   const [messages, setMessages] = useState([]);
   const [assumptions, setAssumptions] = useState({});
   const lastCourse = useRef("");
+  const pendingScenario = useRef(null);
   const request = useRef(null);
   const chatEnd = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -438,6 +442,7 @@ export default function DegreePlanPage() {
     setError("");
     setSave("");
     lastCourse.current = "";
+    pendingScenario.current = null;
   }
 
   async function load(event) {
@@ -536,14 +541,34 @@ export default function DegreePlanPage() {
     const text = value.trim();
     if (!text || !report) return;
     const previous = lastCourse.current || selected;
-    const { grade: outcome, impact: asksImpact, delay } = scenarioIntent(text);
+    const intent = scenarioIntent(text);
+    const pending = pendingScenario.current;
+    const choice =
+      pending && !intent.grade
+        ? confirmCourseChoice(text, pending.choices)
+        : null;
+    const outcome = intent.grade || (choice && pending.grade);
+    const delay = intent.delay || Boolean(choice && pending.delay);
+    pendingScenario.current = null;
     let answer, code;
     if (outcome) {
-      const source = findPlanCourse(text, report.courses, previous);
-      if (!source || source.state === "passed") {
+      const resolved = choice
+        ? { course: choice, candidates: [] }
+        : resolvePlanCourse(text, report.courses, previous);
+      const source = resolved.course;
+      if (!source) {
+        if (resolved.candidates.length > 1) {
+          pendingScenario.current = {
+            grade: outcome,
+            delay,
+            choices: resolved.candidates.slice(0, 6),
+          };
+        }
+        answer = scenarioCoursePrompt(resolved.candidates, l);
+      } else if (source.state === "passed") {
         answer = l(
-          "เลือกวิชาที่ผลยังไม่ผ่านในแผน หรือพิมพ์รหัสวิชาเพื่อจำลอง F หรือ W ครับ",
-          "Select an uncompleted course or enter its code to simulate F or W.",
+          `${source.name} มีผลผ่านในรายงานนี้แล้ว ลองเลือกวิชาที่ยังไม่ผ่านเพื่อจำลองได้ครับ`,
+          `${source.name_en || source.name} has a passing result in this report. Choose an uncompleted course to simulate.`,
         );
       } else {
         code = source.code;
@@ -556,7 +581,7 @@ export default function DegreePlanPage() {
           { delay },
         );
       }
-    } else if ((asksImpact || delay) && Object.keys(assumptions).length) {
+    } else if ((intent.impact || delay) && Object.keys(assumptions).length) {
       answer = scenarioAnswer(assumptions, impact, l, { delay });
     } else {
       [answer, code] = planAnswer(text, report, availability, previous, l);
@@ -998,10 +1023,17 @@ export default function DegreePlanPage() {
                   "Degree plan question",
                 )}
                 value={question}
-                placeholder={l(
-                  "พิมพ์คำถามหรือรหัสวิชา",
-                  "Enter a question or course code",
-                )}
+                placeholder={
+                  report.sample_source
+                    ? l(
+                        "เช่น ถ้าถอนโปรแกรมมิ่ง 1 จะกระทบอะไร",
+                        "For example, what if I drop Programming 1?",
+                      )
+                    : l(
+                        "พิมพ์คำถามด้วยชื่อวิชาในแผน",
+                        "Ask a question using your course name",
+                      )
+                }
                 maxLength={300}
                 onChange={(e) => setQuestion(e.target.value)}
               />

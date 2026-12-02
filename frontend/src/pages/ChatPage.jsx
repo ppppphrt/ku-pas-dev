@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import RequiredCourses from "../components/RequiredCourses";
 import { DAYS } from "../utils/timetable";
-import { findPlanCourse } from "../utils/degreePlan";
+import { confirmCourseChoice, resolvePlanCourse } from "../utils/degreePlan";
 import {
   scenarioAnswer,
+  scenarioCoursePrompt,
   scenarioIntent,
   simulateSetbacks,
 } from "../utils/degreeScenarios";
@@ -204,19 +205,35 @@ export default function ChatPage() {
         report = data;
         scenarioReports.current.set(track, report);
       }
-      const reference = findPlanCourse(text, report.courses, previous?.code);
-      const explicitCode = /(?<!\d)\d{8}(?:-\d{2})?(?!\d)/.test(text);
+      const choice =
+        previous?.choices && !intent.grade
+          ? confirmCourseChoice(text, previous.choices)
+          : null;
+      const { course: named, candidates } = resolvePlanCourse(
+        text,
+        report.courses,
+        previous?.code,
+      );
       const course =
-        reference ||
-        (!explicitCode &&
-          previous &&
+        choice ||
+        named ||
+        (!intent.grade &&
+          !candidates.length &&
+          !/(?<!\d)\d{8}(?:-\d{2})?(?!\d)/.test(text) &&
+          previous?.code &&
           report.courses.find(({ code }) => code === previous.code));
       const grade = intent.grade || previous?.grade;
+      const delay = intent.delay || Boolean(choice && previous.delay);
       if (!course || !grade) {
-        answer = l(
-          "ระบุรหัสวิชา SKE 2565 เพื่อจำลองผลกระทบ เช่น “ถ้าถอน 01219114 จะกระทบอะไร” สำหรับหลักสูตรหรือผลการเรียนของคุณ เปิดแผนหลักสูตรส่วนตัวได้ครับ",
-          "Enter an SKE 2565 course code to simulate an outcome, for example “What if I withdraw from 01219114?” Open your degree plan for an assessment based on your own curriculum and grades.",
-        );
+        const choices =
+          candidates.length > 1
+            ? candidates.slice(0, 6)
+            : previous?.choices || [];
+        scenario =
+          choices.length > 1 && grade
+            ? { track, grade, choices, delay }
+            : undefined;
+        answer = scenarioCoursePrompt(choices, l);
       } else if (course.state === "passed") {
         answer = l(
           `ตัวอย่างนี้บันทึกว่า ${course.code} ${course.name} ผ่านแล้ว ลองเลือกวิชาที่ยังไม่ผ่าน หรือเปิดแผนหลักสูตรเพื่อดูผลตามเกรดของคุณครับ`,
@@ -229,14 +246,14 @@ export default function ChatPage() {
           assumptions,
           simulateSetbacks(report.courses, assumptions),
           l,
-          { delay: intent.delay },
+          { delay },
         );
         answer = [
           l(
             `เดโม SKE 2565 · ${report.sample_source.track_th} · เกรดสมมติ`,
             `SKE 2565 demo · ${report.sample_source.track_en} · fictional grades`,
           ),
-          `${course.code} ${course.name}`,
+          `${l(course.name, course.name_en || course.name)} (${course.code})`,
           detail,
         ].join("\n\n");
       }
@@ -270,9 +287,13 @@ export default function ChatPage() {
     if (!text.trim() || pending.current) return;
     const intent = scenarioIntent(text);
     const previous = messages.at(-1)?.scenario;
+    const choosing =
+      previous?.choices && confirmCourseChoice(text, previous.choices);
     if (
       !geMode &&
-      (intent.grade || (previous && (intent.impact || intent.delay)))
+      (intent.grade ||
+        choosing ||
+        (previous && (intent.impact || intent.delay)))
     ) {
       return answerScenario(text, displayText, intent, previous);
     }

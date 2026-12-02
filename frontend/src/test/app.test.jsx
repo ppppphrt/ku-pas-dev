@@ -635,7 +635,7 @@ it("routes personal degree questions from general chat without calling course se
   expect(window.location.hash).toBe("#degree-chat");
 });
 
-it("answers the SKE withdrawal and graduation-delay question in general chat", async () => {
+it("answers SKE questions by informal course name in general chat", async () => {
   localStorage.setItem("ku-language", "th");
   window.history.replaceState({}, "", "/chat");
   const calls = [];
@@ -653,6 +653,7 @@ it("answers the SKE withdrawal and graduation-delay question in general chat", a
           { code: "01219114", name: "การโปรแกรมคอมพิวเตอร์ I", state: "failed", requirements: [] },
           { code: "01219116", name: "การโปรแกรมคอมพิวเตอร์ II", state: "pending",
             requirements: [{ code: "01219114", type: "pre", status: "approval" }] },
+          { code: "01219115", name: "ปฏิบัติการการโปรแกรมคอมพิวเตอร์ I", state: "passed", requirements: [] },
           { code: "01219241", name: "กระบวนการพัฒนาซอฟต์แวร์เชิงเดี่ยว", state: "pending",
             requirements: [{ code: "01219116", type: "pre", status: "blocked" }] },
         ],
@@ -662,7 +663,7 @@ it("answers the SKE withdrawal and graduation-delay question in general chat", a
   const user = userEvent.setup();
   render(<App />);
   const input = await screen.findByRole("textbox", { name: "ถามเรื่องรายวิชา GE" });
-  await user.type(input, "ถ้าถอน 01219114 จะกระทบวิชาไหนมั้ย ต้องเรียนเพิ่มปีหรือเปล่า{enter}");
+  await user.type(input, "ถ้าถอน วิชาโปรแกรมมิ่ง 1 จะกระทบอะไรมั้ย ต้องเรียนเพิ่มปีมั้ย{enter}");
   const log = within(screen.getByRole("log"));
   const answer = await log.findByText(/เดโม SKE 2565/);
   expect(answer).toHaveTextContent("01219116");
@@ -670,6 +671,13 @@ it("answers the SKE withdrawal and graduation-delay question in general chat", a
   expect(answer).toHaveTextContent("ยังสรุปไม่ได้ว่าต้องเรียนเพิ่มปี");
   await user.type(input, "แล้วต้องเรียนเพิ่มปีไหม{enter}");
   await waitFor(() => expect(log.getAllByText(/ยังสรุปไม่ได้ว่าต้องเรียนเพิ่มปี/)).toHaveLength(2));
+  await user.type(input, "ถ้าถอนโปรแกรมมิ่ง จะกระทบอะไร{enter}");
+  const options = await log.findByText(/หมายถึงวิชาไหนครับ/);
+  expect(options).toHaveTextContent("การโปรแกรมคอมพิวเตอร์ I (01219114)");
+  expect(options).toHaveTextContent("การโปรแกรมคอมพิวเตอร์ II (01219116)");
+  expect(options).not.toHaveTextContent("01219115");
+  await user.type(input, "โปรแกรมมิ่ง 2{enter}");
+  expect(await log.findByText(/กรณีสมมติ 01219116 = W/)).toBeVisible();
   expect(calls).toEqual(["coop"]);
 });
 
