@@ -9,6 +9,7 @@ import {
   assessCourse,
   freeWindows,
   planAvailability,
+  resolvePlanCourse,
 } from "../utils/degreePlan";
 
 import { simulateSetbacks } from "../utils/degreeScenarios";
@@ -31,6 +32,7 @@ const section = (id, ...time_slots) => ({
 const pre = {
   code: preCode,
   name: "Companion course",
+  name_en: "Computer Programming I",
   grade: "F",
   state: "failed",
   credits: 3,
@@ -246,7 +248,7 @@ it("shows recommended semesters and shares the chat scenario with the on-page si
   expect(timeline.getByRole("link", { name: /Target course/ })).toBeVisible();
   await user.type(
     screen.getByRole("textbox"),
-    `ถ้าถอน ${preCode} จะกระทบอะไร{enter}`,
+    "ถ้าถอนวิชาโปรแกรมมิ่ง ๑ จะกระทบอะไร{enter}",
   );
   const scenario = within(
     screen.getByRole("region", { name: "จำลองผลกระทบถ้าได้ F หรือถอน" }),
@@ -265,4 +267,51 @@ it("shows recommended semesters and shares the chat scenario with the on-page si
     scenario.queryByText(/รายวิชาที่อาจได้รับผลกระทบ/),
   ).not.toBeInTheDocument();
   expect(post).toHaveBeenCalledTimes(1);
+});
+
+it("resolves names, Roman numerals, Thai digits and lab titles without guessing unqualified names", () => {
+  const lecture = {
+    code: "01219114",
+    name: "การโปรแกรมคอมพิวเตอร์ I",
+    name_en: "Computer Programming I",
+  };
+  const second = {
+    code: "01219116",
+    name: "การโปรแกรมคอมพิวเตอร์ II",
+    name_en: "Computer Programming II",
+  };
+  const lab = {
+    code: "01219117",
+    name: "ปฏิบัติการการโปรแกรมคอมพิวเตอร์ II",
+    name_en: "Computer Programming Laboratory II",
+  };
+  const list = [lecture, second, lab];
+  for (const name of [
+    "โปรแกรมมิ่ง 1",
+    "โปรแกรมมิง ๑",
+    "โปรแกรมมิ่งหนึ่ง",
+    "เขียนโปรแกรม I",
+    "Prog 1",
+    "01219114",
+  ]) {
+    expect(resolvePlanCourse(`ถ้าถอน ${name} จะกระทบอะไร`, list).course).toBe(
+      lecture,
+    );
+  }
+  expect(resolvePlanCourse("ถอน Computer Programming II", list).course).toBe(
+    second,
+  );
+  for (const title of [
+    "แล็บโปรแกรมมิ่ง 2",
+    "โปรแกรมมิ่งแล็บ II",
+    "Programming 2 lab",
+  ]) {
+    expect(resolvePlanCourse(title, list).course).toBe(lab);
+  }
+  expect(
+    resolvePlanCourse("ถ้าถอนโปรแกรมมิ่ง จะกระทบอะไร", list, lecture.code)
+      .candidates,
+  ).toEqual([lecture, second]);
+  expect(resolvePlanCourse("โปรแกรมมิ่ง 11", list).course).toBeNull();
+  expect(resolvePlanCourse("วิชานี้", list, second.code).course).toBe(second);
 });

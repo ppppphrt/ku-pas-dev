@@ -136,6 +136,27 @@ export function scenarioIntent(question) {
   };
 }
 
+export function scenarioCoursePrompt(candidates, l) {
+  if (candidates.length < 2) {
+    return l(
+      "ขอชื่อวิชาที่อยากจำลองหน่อยครับ เช่น “ถ้าถอนโปรแกรมมิ่ง 1 จะกระทบอะไร”",
+      "Which course are you asking about? For example, “What if I drop Programming 1?”",
+    );
+  }
+  return [
+    l(
+      "หมายถึงวิชาไหนครับ พิมพ์ชื่อหรือเลขหน้าตัวเลือกได้เลย",
+      "Which course did you mean? Reply with its name or option number.",
+    ),
+    ...candidates
+      .slice(0, 6)
+      .map(
+        (course, index) =>
+          `${index + 1}. ${l(course.name, course.name_en || course.name)} (${course.code})`,
+      ),
+  ].join("\n");
+}
+
 export function scenarioAnswer(
   assumptions,
   affected,
