@@ -840,10 +840,6 @@ export const messages = [
     "ข้อมูลนี้เป็นรายการลงทะเบียนของคุณ หากต้องการวางแผน GE ในตารางเดิม ให้เลือกและตรวจสอบหมู่เรียนกับเวลาใน catalog ก่อน เนื่องจาก snapshot อาจต่างจากภาคเรียนจริง",
   ],
   [
-    "Fetch my registered courses from KU-EDU",
-    "ดึงรายวิชาที่ลงทะเบียนจาก KU-EDU",
-  ],
-  [
     "Invalid or expired student access code.",
     "รหัสเข้าถึงไม่ถูกต้องหรือหมดอายุ",
   ],
