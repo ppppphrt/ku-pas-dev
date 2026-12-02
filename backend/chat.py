@@ -565,6 +565,15 @@ def fast_search_plan(message, previous, history=()):
     return ChatPlan(state=state)
 
 
+def semantic_interest(interest):
+    # Keep the learning goal and discard the trailing request for a recommendation.
+    return re.sub(
+        r"\s*(?:ควร|น่า)?(?:เรียน|ลง)(?:วิชา|คอร์ส)(?:ไหน|อะไร)(?:ดี)?[\s?？!]*$",
+        "",
+        interest,
+    ).strip() or interest
+
+
 def interest_terms(interest):
     """Resolve common conversational English-learning phrases without widening to all languages."""
     text = interest.casefold().strip()
@@ -1230,7 +1239,7 @@ def respond_with_budget(
             try:
                 semantic_scores = {
                     catalog.courses[i]["subject_code"]: score
-                    for i, score in catalog.semantic(state.interest, indices, 0.35)
+                    for i, score in catalog.semantic(semantic_interest(state.interest), indices, 0.35)
                 }
                 retrieval = "hybrid"
             except (RuntimeError, ValueError, OSError):
@@ -1367,11 +1376,14 @@ def respond_with_budget(
         title_matches = [item for item in results if item["retrieval_score"] >= 2]
         if title_matches:
             results = title_matches
+    prefer_relevance = bool(semantic_scores) and not (
+        ge_mode or state.verified_ge_only or state.competency
+    )
     if not codes:
         results.sort(
             key=lambda item: (
                 item["retrieval_score"] < 100,
-                -item["retrieval_score"] if career and not from_course else 0,
+                -item["retrieval_score"] if prefer_relevance or (career and not from_course) else 0,
                 not any(s["can_plan"] for s in item["sections"]),
                 -item["classification"].get("competency_weights", {}).get(state.competency, 0),
                 -item["retrieval_score"],
@@ -1409,8 +1421,10 @@ def respond_with_budget(
         "total_results": len(results),
         "dataset_version": catalog.metadata["dataset_version"],
         "sources": {"catalog": catalog.metadata, "ge": ge.metadata},
-        "message": f"พบ {len(results)} รายวิชาตามเงื่อนไข แสดงสูงสุด 8 วิชา โดยเรียงหมู่ที่วางในตารางได้ก่อน"
-        if results
+        "message": (
+            f"พบ {len(results)} รายวิชาตามเงื่อนไข แสดงสูงสุด 8 วิชา "
+            + ("โดยเรียงตามความเกี่ยวข้อง" if prefer_relevance else "โดยเรียงหมู่ที่วางในตารางได้ก่อน")
+        ) if results
         else "ยังไม่พบรายวิชาใน snapshot บางเขนที่ตรงกับเงื่อนไขนี้ ไม่ได้หมายความว่าไม่มีวิชาหรือไม่เปิดสอนจริง ลองปรับเงื่อนไขหรือพิมพ์ ‘เริ่มใหม่’",
         "notice": (
             "ตารางอ้างอิงข้อมูลจาก PostgreSQL db_main"

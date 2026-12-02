@@ -598,6 +598,30 @@ def test_hybrid_retrieval_respects_schedule_and_ge_scope(chat_client, monkeypatc
     assert data["total_results"] == 2
 
 
+def test_learning_goal_ranks_semantics_before_section_availability(chat_client, monkeypatch):
+    catalog = chat_client.app.state.catalog
+    catalog.model = catalog.embeddings = object()
+    catalog.courses[3].update(
+        subject_name_th="การพูดเพื่อนำเสนอ",
+        subject_name_en="Oral Presentation",
+    )
+    catalog.courses[3]["sections"] = []
+
+    def rank(query, indices, threshold):
+        assert query == "อยากกล้าพูดนำเสนอต่อหน้าคนเยอะ ๆ"
+        assert 3 in indices and 1 in indices
+        return [(3, 0.79), (1, 0.45)]
+
+    monkeypatch.setattr(catalog, "semantic", rank)
+    data = ask(
+        chat_client, "อยากกล้าพูดนำเสนอต่อหน้าคนเยอะ ๆ ควรเรียนวิชาไหน",
+    ).json()
+    assert data["retrieval"] == "hybrid"
+    assert [item["course"]["subject_code"] for item in data["results"]] == ["004-61", "002-61"]
+    assert data["results"][0]["sections"] == []
+    assert "เรียงตามความเกี่ยวข้อง" in data["message"]
+
+
 @pytest.mark.parametrize("interest", ["ฝึกภาษาอังกฤษ", "อยากพัฒนาภาษาอังกฤษ", "practise English"])
 def test_conversational_english_interest_matches_catalog(chat_client, interest):
     course = chat_client.app.state.catalog.by_code["001-61"]
