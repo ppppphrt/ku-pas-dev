@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import CourseGraph from "../components/CourseGraph";
+import DegreeScenarios, { DegreeTimeline } from "../components/DegreeScenarios";
+import {
+  impactText,
+  plannedTerm,
+  simulateSetbacks,
+} from "../utils/degreeScenarios";
 import { useLanguage } from "../hooks/useLanguage";
 import { useTimetable } from "../hooks/useTimetable";
 import { api, errorMessage } from "../services/courseApi";
@@ -176,6 +182,33 @@ function planAnswer(question, report, availability, previous, l) {
   if (course) {
     const title = `${course.code} ${course.name}`;
     if (
+      /ปีไหน|ภาคไหน|เทอมไหน|ชั้นปี|ปีที่เท่าไร|recommended term|which (?:year|semester|term)/i.test(
+        question,
+      )
+    ) {
+      const terms = (course.plan_periods || []).map((period) =>
+        plannedTerm(period, l),
+      );
+      return [
+        [
+          title,
+          ...(terms.length
+            ? terms
+            : [
+                l(
+                  "แผนไม่ได้ระบุภาคสำหรับวิชานี้",
+                  "The curriculum gives no recommended term for this course.",
+                ),
+              ]),
+          l(
+            "ปีและภาคนี้เป็นตำแหน่งในแผนหลักสูตร",
+            "These are recommended curriculum terms.",
+          ),
+        ].join("\n"),
+        course.code,
+      ];
+    }
+    if (
       /ต่อยอด|ต่อวิชา|วิชาต่อเนื่อง|ปลดล็อก|follow.on|unlock/i.test(question)
     ) {
       const following = followOn(course, report).map(
@@ -350,6 +383,30 @@ function planAnswer(question, report, availability, previous, l) {
   ];
 }
 
+function scenarioAnswer(assumptions, impact, l) {
+  const items = Object.entries(assumptions)
+    .map(([code, grade]) => `${code} = ${grade}`)
+    .join(", ");
+  const summary = l(
+    `กรณีสมมติ ${items} · อาจกระทบ ${impact.length} วิชา`,
+    `Scenario ${items} · ${impact.length} potentially affected courses`,
+  );
+  const affected = impact
+    .slice(0, 6)
+    .map(
+      ({ course, reasons }) =>
+        `${course.code} ${course.name} · ${reasons.map((reason) => impactText(reason, l)).join(" / ")}`,
+    );
+  return [
+    summary,
+    ...affected,
+    l(
+      "ดูรายการทั้งหมดที่หัวข้อจำลองผลกระทบ ภาคที่ลงได้จริงขึ้นกับการเปิดสอนและการอนุมัติ",
+      "See the full scenario list for details. Actual timing depends on offerings and approvals.",
+    ),
+  ].join("\n");
+}
+
 export default function DegreePlanPage() {
   const { language } = useLanguage();
   const l = (th, en) => (language === "th" ? th : en);
@@ -366,6 +423,7 @@ export default function DegreePlanPage() {
   const [save, setSave] = useState("");
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);
+  const [assumptions, setAssumptions] = useState({});
   const lastCourse = useRef("");
   const request = useRef(null);
   const chatEnd = useRef(null);
@@ -375,7 +433,10 @@ export default function DegreePlanPage() {
       document
         .getElementById("degree-chat")
         ?.scrollIntoView?.({ block: "nearest" });
-    } else if (report && (report.sample || hash === "#course-graph")) {
+    } else if (
+      report &&
+      ((report.sample && !hash) || hash === "#course-graph")
+    ) {
       document
         .getElementById("course-graph")
         ?.scrollIntoView?.({ block: "start" });
@@ -391,6 +452,7 @@ export default function DegreePlanPage() {
     setBusy(false);
     setReport(null);
     setMessages([]);
+    setAssumptions({});
     setQuestion("");
     setError("");
     setSave("");
@@ -474,6 +536,10 @@ export default function DegreePlanPage() {
     availability.complete = false;
   const course = report?.courses.find((row) => row.code === selected);
   const fit = course ? assessCourse(course, report, availability) : null;
+  const impact =
+    report && Object.keys(assumptions).length
+      ? simulateSetbacks(report.courses, assumptions)
+      : [];
 
   function select(code) {
     setSelected(code);
@@ -484,13 +550,39 @@ export default function DegreePlanPage() {
   function ask(value) {
     const text = value.trim();
     if (!text || !report) return;
-    const [answer, code] = planAnswer(
+    const previous = lastCourse.current || selected;
+    const outcome = /ถอน|ดรอป|withdraw|\bdrop\b/i.test(text)
+      ? "W"
+      : /ได้\s*f\b|ติด\s*[fF]\b|ติดเอฟ|สอบตก|\bfail(?:ed)?\b/i.test(text)
+        ? "F"
+        : null;
+    const hypothetic = /ถ้า|สมมติ|จำลอง|what if|suppose/i.test(text);
+    const asksImpact = /กระทบ|affected courses?|impact|what.*happen/i.test(
       text,
-      report,
-      availability,
-      lastCourse.current || selected,
-      l,
     );
+    let answer, code;
+    if (outcome && (hypothetic || asksImpact)) {
+      const source = findPlanCourse(text, report.courses, previous);
+      if (!source || source.state === "passed") {
+        answer = l(
+          "เลือกวิชาที่ผลยังไม่ผ่านในแผน หรือพิมพ์รหัสวิชาเพื่อจำลอง F หรือ W ครับ",
+          "Select an uncompleted course or enter its code to simulate F or W.",
+        );
+      } else {
+        code = source.code;
+        const next = { ...assumptions, [code]: outcome };
+        setAssumptions(next);
+        answer = scenarioAnswer(
+          next,
+          simulateSetbacks(report.courses, next),
+          l,
+        );
+      }
+    } else if (asksImpact && Object.keys(assumptions).length) {
+      answer = scenarioAnswer(assumptions, impact, l);
+    } else {
+      [answer, code] = planAnswer(text, report, availability, previous, l);
+    }
     if (code && code !== selected) select(code);
     setMessages((old) => [...old.slice(-38), { question: text, answer }]);
     setQuestion("");
@@ -598,6 +690,12 @@ export default function DegreePlanPage() {
             <div className="degree-actions">
               <a className="button" href="#course-graph">
                 {l("ไปที่กราฟรายวิชา", "Jump to course graph")}
+              </a>
+              <a className="button" href="#degree-timeline">
+                {l("ดูแผนรายภาค", "View term plan")}
+              </a>
+              <a className="button" href="#degree-scenario">
+                {l("จำลอง F หรือถอน", "Simulate F or W")}
               </a>
               <button type="button" onClick={clear}>
                 {l("ล้างรายงาน", "Clear report")}
@@ -800,6 +898,23 @@ export default function DegreePlanPage() {
               </>
             )}
           </section>
+          <DegreeTimeline
+            courses={report.courses}
+            onCourse={select}
+            courseStates={courseStates}
+            assumptions={assumptions}
+            impact={impact}
+            l={l}
+          />
+          <DegreeScenarios
+            report={report}
+            selected={selected}
+            assumptions={assumptions}
+            impact={impact}
+            setAssumptions={setAssumptions}
+            onCourse={select}
+            l={l}
+          />
         </>
       )}
       <section
@@ -817,6 +932,7 @@ export default function DegreePlanPage() {
                 l("เหลือกี่หน่วยกิต", "How many credits are left?"),
                 l("วันไหนยังว่าง", "Which days are free?"),
                 l("วิชานี้ลงได้ไหม", "Can I take this course?"),
+                l("ถ้าวิชานี้ได้ F จะกระทบอะไร", "What if I fail this course?"),
               ].map((prompt) => (
                 <button type="button" key={prompt} onClick={() => ask(prompt)}>
                   {prompt}

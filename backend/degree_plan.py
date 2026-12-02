@@ -138,12 +138,15 @@ def progress_report(catalog, period, inputs, *, sample=False):
 
     subjects = {}
     memberships = defaultdict(set)
+    plan_periods = defaultdict(set)
     for row in plan_subjects:
         subject = code(row.subject_code)
         if not COURSE_CODE.fullmatch(subject):
             raise ValueError("Unexpected curriculum course identity")
         subjects.setdefault(subject, row)
         memberships[subject].add(row.group_no)
+        if row.class_year > 0 and row.semester in (1, 2, 3):
+            plan_periods[subject].add((row.class_year, row.semester))
     plan_index = code_index(subjects)
     catalog_index = code_index(catalog.by_code)
     target = period.academic_year, period.semester
@@ -164,14 +167,14 @@ def progress_report(catalog, period, inputs, *, sample=False):
 
     loose_index = code_index(loose_attempts)
 
-    def grade_for(identity):
+    def grade_attempt(identity):
         if identity in subjects:
             history = attempts.get(identity, [])
         else:
             resolved = match_code(identity, loose_attempts, loose_index)
             history = loose_attempts.get(resolved, [])
         passed = [item for item in history if item[1] in PASSING]
-        return max(passed or history, default=(None, ""), key=lambda item: item[0])[1]
+        return max(passed or history, default=(None, ""), key=lambda item: item[0])
 
     registered = {}
     for row in enrollment:
@@ -202,7 +205,7 @@ def progress_report(catalog, period, inputs, *, sample=False):
         ambiguous = not resolved and "-" not in reference and bool(plan_index.get(base(reference)))
         resolved = resolved or reference
         kind = relation.preco_type.strip().casefold()
-        passed = grade_for(resolved)
+        _, passed = grade_attempt(resolved)
         uncertain_grade = (
             not passed and len(plan_index.get(base(reference), [])) > 1
             and base(reference) in loose_attempts
@@ -231,7 +234,7 @@ def progress_report(catalog, period, inputs, *, sample=False):
         catalog_code = match_code(identity, catalog.by_code, catalog_index)
         available = catalog.by_code.get(catalog_code, {})
         group = course_group(memberships[identity])
-        grade = grade_for(identity)
+        when, grade = grade_attempt(identity)
         is_registered = identity in registered_in_plan
         credit = available.get("credits")
         if grade in PASSING:
@@ -257,6 +260,11 @@ def progress_report(catalog, period, inputs, *, sample=False):
             "name_en": available.get("subject_name_en", ""),
             "group": group,
             "grade": grade or None,
+            "grade_period": {"academic_year": when[0], "semester": when[1]} if when else None,
+            "plan_periods": [
+                {"class_year": year, "semester": semester}
+                for year, semester in sorted(plan_periods[identity])
+            ],
             "state": state,
             "credits": credit,
             "requirements": list(prerequisites[identity].values()),
@@ -313,6 +321,7 @@ def progress_report(catalog, period, inputs, *, sample=False):
 
 def demo_inputs(period):
     a, b, c, d = "01001241-64", "01005101-67", "01001251-64", "01001317-67"
+    e = "01001348-64"
     return (
         "ตัวอย่างเพื่อทดลอง / Sample study plan",
         "บางเขน",
@@ -325,17 +334,19 @@ def demo_inputs(period):
             {"group_no": "2", "group_name": "ศึกษาทั่วไป / General education", "group_min_credits": 3, "group_max_credits": 3},
         ]),
         parse_rows(PlanSubject, [
-            {"subject_code": identity, "subject_name": title, "group_no": group, "class_year": 1, "semester": 1}
-            for identity, title, group in (
-                (a, "ทัศนมิติในการส่งเสริมการเกษตร", "1"),
-                (b, "เทคโนโลยีเกษตรสมัยใหม่", "1"),
-                (c, "การสื่อสารและถ่ายทอดเทคโนโลยีเพื่อการส่งเสริมการเกษตร", "1"),
-                (d, "ผู้นำกับการพัฒนาภาคการเกษตร", "2"),
+            {"subject_code": identity, "subject_name": title, "group_no": group, "class_year": year, "semester": semester}
+            for identity, title, group, year, semester in (
+                (a, "ทัศนมิติในการส่งเสริมการเกษตร", "1", 1, 1),
+                (b, "เทคโนโลยีเกษตรสมัยใหม่", "1", 2, 1),
+                (c, "การสื่อสารและถ่ายทอดเทคโนโลยีเพื่อการส่งเสริมการเกษตร", "1", 1, 1),
+                (d, "ผู้นำกับการพัฒนาภาคการเกษตร", "2", 1, 2),
+                (e, "การส่งเสริมการเกษตรอัจฉริยะ", "1", 3, 1),
             )
         ]),
         parse_rows(Relation, [
             {"subject_code": b, "preco_code": a, "preco_name": "ทัศนมิติในการส่งเสริมการเกษตร", "preco_type": "pre"},
             {"subject_code": c, "preco_code": a, "preco_name": "ทัศนมิติในการส่งเสริมการเกษตร", "preco_type": "co"},
+            {"subject_code": e, "preco_code": b, "preco_name": "เทคโนโลยีเกษตรสมัยใหม่", "preco_type": "pre"},
         ]),
         [],
     )
