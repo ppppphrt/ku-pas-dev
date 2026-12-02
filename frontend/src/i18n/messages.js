@@ -145,7 +145,7 @@ export const messages = [
     "Hi! What would you like to study? Tell me your interests or availability, for example: ‘I want to practise English, but mornings don’t work for me.’ We can refine your preferences as we chat.",
     "สวัสดีครับ วันนี้อยากหาวิชาแบบไหน ลองเล่าความสนใจหรือเวลาที่สะดวกได้เลย เช่น “อยากฝึกภาษาอังกฤษ แต่ไม่สะดวกเรียนเช้า” แล้วค่อยคุยปรับเงื่อนไขกันได้ครับ",
   ],
-  ["courses found", "วิชาที่พบ"],
+  ["Recommended courses", "รายวิชาที่แนะนำ"],
   ["View results", "ดูผลลัพธ์"],
   [
     "No courses found. Try changing your interests or filters.",

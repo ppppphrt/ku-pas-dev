@@ -815,7 +815,6 @@ def answer(body, payload, saved):
     schema = ChatAnswer.model_json_schema()
     context = {
         "state": payload["state"].model_dump(),
-        "total_results": payload["total_results"],
         "sources": payload["sources"],
         "notice": payload["notice"],
         "saved_timetable": [
@@ -881,7 +880,7 @@ def answer(body, payload, saved):
         "courses and ask at most one useful follow-up. Greetings/thanks need no course list. "
         "Keep the answer to 2-3 short sentences. The chat displays a bulleted course list "
         "with names, codes and schedule summaries derived from the search results. "
-        "For ordinary course searches, lead into that list with a concise summary. Do not "
+        "For ordinary course searches, lead into that list with a concise summary without a result count. Do not "
         "string course names together in prose or enumerate sections. For course-specific "
         "explanations or comparisons, mention at most 2 relevant course codes and refer to "
         "the result cards for details. "
@@ -1422,8 +1421,9 @@ def respond_with_budget(
         "dataset_version": catalog.metadata["dataset_version"],
         "sources": {"catalog": catalog.metadata, "ge": ge.metadata},
         "message": (
-            f"พบ {len(results)} รายวิชาตามเงื่อนไข แสดงสูงสุด 8 วิชา "
-            + ("โดยเรียงตามความเกี่ยวข้อง" if prefer_relevance else "โดยเรียงหมู่ที่วางในตารางได้ก่อน")
+            "ดูรายวิชาที่แนะนำด้านล่างครับ ผมเรียงตามความเกี่ยวข้อง"
+            if prefer_relevance
+            else "ดูรายวิชาที่ตรงเงื่อนไขด้านล่างครับ หมู่ที่วางลงตารางได้จะแสดงก่อน"
         ) if results
         else "ยังไม่พบรายวิชาใน snapshot บางเขนที่ตรงกับเงื่อนไขนี้ ไม่ได้หมายความว่าไม่มีวิชาหรือไม่เปิดสอนจริง ลองปรับเงื่อนไขหรือพิมพ์ ‘เริ่มใหม่’",
         "notice": (
@@ -1451,9 +1451,9 @@ def respond_with_budget(
         payload["engine"] = "local-rules-fast"
         if results:
             payload["message"] = (
-                f"พบ {len(results)} วิชาตามวันเวลาที่เลือก โดยเว้นวิชาภาษาครับ"
+                "ดูรายวิชาที่ตรงกับวันเวลาที่เลือกด้านล่างครับ โดยเว้นวิชาภาษา"
                 if body.language == "th"
-                else f"Found {len(results)} courses for the selected times, excluding language courses."
+                else "Here are courses that fit the selected times, excluding language courses."
             )
         elif diagnosis:
             payload["message"] = diagnosis["message"]
@@ -1464,7 +1464,7 @@ def respond_with_budget(
 
     if body.language == "en":
         payload["message"] = (
-            f"I found {len(results)} matching courses. Up to 8 are shown below. "
+            "Here are the recommended courses. "
             "Would you like to narrow them by day or time?"
             if results
             else "No matching Bangkhen courses in this snapshot. "

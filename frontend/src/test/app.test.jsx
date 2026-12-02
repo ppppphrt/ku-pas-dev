@@ -243,7 +243,7 @@ it("chats with context, labels mocks and shares the existing timetable", async (
           days: body.message.includes("ศุกร์") ? ["Fri"] : [],
         },
         engine: "local-rules",
-        total_results: 1,
+        total_results: 1124,
         message: "พบวิชาทดลอง",
         notice: "ข้อมูลจำลอง ยังยืนยันสิทธิ์ไม่ได้",
         sources: {
@@ -292,8 +292,9 @@ it("chats with context, labels mocks and shares the existing timetable", async (
   await user.type(input, "สนใจภาษา");
   await user.click(screen.getByRole("button", { name: "ส่งข้อความ" }));
   const resultsHeading = await screen.findByRole("heading", {
-    name: "ผลล่าสุด · 1 วิชา",
+    name: "รายวิชาที่แนะนำ",
   });
+  expect(screen.queryByText(/1124|1,124/)).not.toBeInTheDocument();
   expect(input).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "ดูผลลัพธ์" }));
   expect(resultsHeading).toHaveFocus();

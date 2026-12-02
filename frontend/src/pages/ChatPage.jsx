@@ -785,21 +785,9 @@ export default function ChatPage() {
           {hasSearchResultsPanel && (
             <div className="chat-result-jump">
               <span role="status">
-                {busy && !response.answer_pending ? (
-                  t("กำลังค้นหา…")
-                ) : (
-                  <>
-                    <strong>{response.total_results}</strong>{" "}
-                    {t("courses found")}
-                    {!!response.alternatives?.length && (
-                      <>
-                        {" "}
-                        · {response.alternatives.length}{" "}
-                        {t("section switch options")}
-                      </>
-                    )}
-                  </>
-                )}
+                {busy && !response.answer_pending
+                  ? t("กำลังค้นหา…")
+                  : t("ผลการค้นหาล่าสุด")}
               </span>
               <button
                 type="button"
@@ -1090,9 +1078,11 @@ export default function ChatPage() {
                 tabIndex={-1}
                 className="chat-results-heading"
               >
-                {t("ผลล่าสุด · ")}
-                {response.total_results}
-                {t(" วิชา")}
+                {t(
+                  response.results.length
+                    ? "Recommended courses"
+                    : "ผลการค้นหาล่าสุด",
+                )}
               </h2>
               {response.results.length === 0 &&
                 !response.alternatives?.length && (
