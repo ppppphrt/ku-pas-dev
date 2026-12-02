@@ -635,6 +635,44 @@ it("routes personal degree questions from general chat without calling course se
   expect(window.location.hash).toBe("#degree-chat");
 });
 
+it("answers the SKE withdrawal and graduation-delay question in general chat", async () => {
+  localStorage.setItem("ku-language", "th");
+  window.history.replaceState({}, "", "/chat");
+  const calls = [];
+  server.use(
+    http.post(`${root}/chat`, () => {
+      calls.push("unrelated-search");
+      return HttpResponse.json({ message: "Unrelated answer" });
+    }),
+    http.post(`${root}/degree-plan/demo`, async ({ request }) => {
+      calls.push(new URL(request.url).searchParams.get("track"));
+      expect(Object.keys(await request.json()).sort()).toEqual(["academic_year", "semester"]);
+      return HttpResponse.json({
+        sample_source: { track_th: "แผนสหกิจศึกษา" },
+        courses: [
+          { code: "01219114", name: "การโปรแกรมคอมพิวเตอร์ I", state: "failed", requirements: [] },
+          { code: "01219116", name: "การโปรแกรมคอมพิวเตอร์ II", state: "pending",
+            requirements: [{ code: "01219114", type: "pre", status: "approval" }] },
+          { code: "01219241", name: "กระบวนการพัฒนาซอฟต์แวร์เชิงเดี่ยว", state: "pending",
+            requirements: [{ code: "01219116", type: "pre", status: "blocked" }] },
+        ],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByRole("textbox", { name: "ถามเรื่องรายวิชา GE" });
+  await user.type(input, "ถ้าถอน 01219114 จะกระทบวิชาไหนมั้ย ต้องเรียนเพิ่มปีหรือเปล่า{enter}");
+  const log = within(screen.getByRole("log"));
+  const answer = await log.findByText(/เดโม SKE 2565/);
+  expect(answer).toHaveTextContent("01219116");
+  expect(answer).toHaveTextContent("01219241");
+  expect(answer).toHaveTextContent("ยังสรุปไม่ได้ว่าต้องเรียนเพิ่มปี");
+  await user.type(input, "แล้วต้องเรียนเพิ่มปีไหม{enter}");
+  await waitFor(() => expect(log.getAllByText(/ยังสรุปไม่ได้ว่าต้องเรียนเพิ่มปี/)).toHaveLength(2));
+  expect(calls).toEqual(["coop"]);
+});
+
 it.each(["Have a course in mind?", "Follow your interests"])(
   "keeps a standalone greeting conversational after choosing %s",
   async (starter) => {

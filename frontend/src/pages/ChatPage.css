@@ -375,3 +375,8 @@
   color: var(--muted);
   font-size: 0.875em;
 }
+
+.chat-scenario-answer {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

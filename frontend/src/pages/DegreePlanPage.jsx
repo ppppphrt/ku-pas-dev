@@ -3,7 +3,8 @@ import { Link, useLocation } from "react-router-dom";
 import CourseGraph from "../components/CourseGraph";
 import DegreeScenarios, { DegreeTimeline } from "../components/DegreeScenarios";
 import {
-  impactText,
+  scenarioAnswer,
+  scenarioIntent,
   plannedTerm,
   simulateSetbacks,
 } from "../utils/degreeScenarios";
@@ -386,30 +387,6 @@ function planAnswer(question, report, availability, previous, l) {
   ];
 }
 
-function scenarioAnswer(assumptions, impact, l) {
-  const items = Object.entries(assumptions)
-    .map(([code, grade]) => `${code} = ${grade}`)
-    .join(", ");
-  const summary = l(
-    `กรณีสมมติ ${items} · อาจกระทบ ${impact.length} วิชา`,
-    `Scenario ${items} · ${impact.length} potentially affected courses`,
-  );
-  const affected = impact
-    .slice(0, 6)
-    .map(
-      ({ course, reasons }) =>
-        `${course.code} ${course.name} · ${reasons.map((reason) => impactText(reason, l)).join(" / ")}`,
-    );
-  return [
-    summary,
-    ...affected,
-    l(
-      "ดูรายการทั้งหมดที่หัวข้อจำลองผลกระทบ ภาคที่ลงได้จริงขึ้นกับการเปิดสอนและการอนุมัติ",
-      "See the full scenario list for details. Actual timing depends on offerings and approvals.",
-    ),
-  ].join("\n");
-}
-
 export default function DegreePlanPage() {
   const { language } = useLanguage();
   const l = (th, en) => (language === "th" ? th : en);
@@ -559,17 +536,9 @@ export default function DegreePlanPage() {
     const text = value.trim();
     if (!text || !report) return;
     const previous = lastCourse.current || selected;
-    const outcome = /ถอน|ดรอป|withdraw|\bdrop\b/i.test(text)
-      ? "W"
-      : /ได้\s*f\b|ติด\s*[fF]\b|ติดเอฟ|สอบตก|\bfail(?:ed)?\b/i.test(text)
-        ? "F"
-        : null;
-    const hypothetic = /ถ้า|สมมติ|จำลอง|what if|suppose/i.test(text);
-    const asksImpact = /กระทบ|affected courses?|impact|what.*happen/i.test(
-      text,
-    );
+    const { grade: outcome, impact: asksImpact, delay } = scenarioIntent(text);
     let answer, code;
-    if (outcome && (hypothetic || asksImpact)) {
+    if (outcome) {
       const source = findPlanCourse(text, report.courses, previous);
       if (!source || source.state === "passed") {
         answer = l(
@@ -584,10 +553,11 @@ export default function DegreePlanPage() {
           next,
           simulateSetbacks(report.courses, next),
           l,
+          { delay },
         );
       }
-    } else if (asksImpact && Object.keys(assumptions).length) {
-      answer = scenarioAnswer(assumptions, impact, l);
+    } else if ((asksImpact || delay) && Object.keys(assumptions).length) {
+      answer = scenarioAnswer(assumptions, impact, l, { delay });
     } else {
       [answer, code] = planAnswer(text, report, availability, previous, l);
     }
