@@ -45,7 +45,9 @@ export default function TimetablePage() {
             ) : (
               <>
                 {t(metadata.data_source)}
-                {t(" · Period unconfirmed")}
+                {metadata.academic_year && metadata.semester
+                  ? ` · ${t("Semester")} ${metadata.semester}/${metadata.academic_year}`
+                  : t(" · Period unconfirmed")}
               </>
             )}
           </p>

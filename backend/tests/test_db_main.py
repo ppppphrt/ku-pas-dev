@@ -44,7 +44,8 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
 
     with psycopg.connect(ADMIN_DSN) as connection:
         connection.execute("""
-            INSERT INTO ingestion.batches (sha256, source_name) VALUES ('test-batch', 'test.xlsx');
+            INSERT INTO ingestion.batches (sha256, source_name, academic_term)
+            VALUES ('test-batch', 'https://my.ku.th/', '2569/2');
             INSERT INTO catalog.subjects_raw (
                 sha256, source_row, subject_code, subject_name_th, subject_name_en, campus_name_th, credit
             ) VALUES
@@ -79,7 +80,9 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
     with TestClient(create_app(semantic=False, demo=True)) as client:
         metadata = client.get("/metadata").json()
         assert metadata["catalog_backend"] == "db_main"
-        assert metadata["semester"] is None
+        assert metadata["academic_year"] == 2569
+        assert metadata["semester"] == 2
+        assert metadata["source_url"] == "https://my.ku.th/"
         v = metadata["dataset_version"]
         assert client.get("/health").json()["courses_loaded"] == 1
 
@@ -98,6 +101,13 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
         assert "ฝึกปลูกต้นไม้ (00000003-67)" in ask("ฝึกปลูกต้นไม้")["message"]
         assert "พื้นฐานพฤกษศาสตร์ (00000005-67)" in ask("พื้นฐานพฤกษศาสตร์")["message"]
         assert "ไม่พบรหัสนี้" in ask("00000004-67")["message"]
+
+    with psycopg.connect(ADMIN_DSN) as connection:
+        connection.execute("REVOKE SELECT (source_name, academic_term) ON ingestion.batches FROM ku_pas_catalog_reader")
+    with TestClient(create_app(semantic=False, demo=True)) as client:
+        metadata = client.get("/metadata").json()
+        assert metadata["academic_year"] is None and metadata["semester"] is None
+        assert metadata["source_url"] == ""
 
     monkeypatch.setenv("KU_DB_MAIN_BATCH_SHA256", "unavailable-batch")
     with TestClient(create_app(semantic=False, demo=True)) as client:
