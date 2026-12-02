@@ -270,3 +270,61 @@
 .degree-options button {
   margin-top: 6px;
 }
+
+.degree-planning-section {
+  scroll-margin-top: 1rem;
+}
+.degree-term-grid,
+.degree-scenario-form {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  align-items: start;
+}
+.degree-term {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.degree-term summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.degree-term ul,
+.degree-impact-list,
+.degree-impact-list ul {
+  padding-inline-start: 20px;
+}
+.degree-term li,
+.degree-impact-list > li {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+.degree-term li span {
+  display: block;
+  color: #4f6367;
+}
+.degree-scenario-form {
+  align-items: end;
+}
+.degree-scenario-form button {
+  justify-self: start;
+}
+.degree-scenario-results {
+  padding-block-start: 12px;
+}
+.degree-assumptions {
+  padding-inline-start: 20px;
+}
+.degree-assumptions li + li {
+  margin-top: 6px;
+}
+
+.degree-scenario-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #fff1d7;
+  color: #714815;
+  font-size: 0.875rem;
+}

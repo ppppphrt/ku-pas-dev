@@ -102,3 +102,10 @@ F on a prerequisite can be considered for a concurrent retake only with
 [instructor approval under KU regulation 11.2](https://legal.psd.ku.ac.th/files/laws/J9RWvX_1711094289.pdf#page=5).
 The report and its question history stay in memory while the page is open.
 The degree plan chat uses local rules and has no external model integration.
+
+The degree plan also displays each course's recommended curriculum terms and
+the term associated with its reported grade. The F/W scenario in the plan and
+private chat traces direct and indirect effects on uncompleted courses.
+Assumptions apply to the open report in memory. Future offerings and approvals determine when affected courses can
+actually be taken. The student workflow is inspired by
+[KUEduPlan's visualization and scenario view](https://github.com/KUEduPlan/KUEduPlan-frontend/blob/main/src/pages/Visualization.tsx).

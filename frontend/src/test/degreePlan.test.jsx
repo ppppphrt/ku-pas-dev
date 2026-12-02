@@ -11,6 +11,8 @@ import {
   planAvailability,
 } from "../utils/degreePlan";
 
+import { simulateSetbacks } from "../utils/degreeScenarios";
+
 vi.mock("../hooks/useTimetable", () => ({
   useTimetable: () => ({ ready: true, catalogItems: [] }),
 }));
@@ -32,6 +34,7 @@ const pre = {
   grade: "F",
   state: "failed",
   credits: 3,
+  plan_periods: [{ class_year: 1, semester: 1 }],
   requirements: [],
   sections: [section("1", slot("Thu", "08:00", "10:00"))],
 };
@@ -41,6 +44,7 @@ const target = {
   grade: null,
   state: "pending",
   credits: 3,
+  plan_periods: [{ class_year: 2, semester: 1 }],
   requirements: [
     { code: preCode, name: pre.name, type: "pre", status: "approval" },
   ],
@@ -167,4 +171,98 @@ it("loads a private report and answers follow-ups without forwarding or storing 
   );
   await user.click(screen.getByRole("button", { name: "ล้างรายงาน" }));
   expect(screen.queryByRole("log")).not.toBeInTheDocument();
+});
+
+it("traces F and W through direct and indirect requirements without looping", () => {
+  const later = {
+    ...target,
+    code: "01001348-64",
+    requirements: [{ code: target.code, type: "pre", status: "blocked" }],
+  };
+  const coreq = {
+    ...target,
+    code: "01001251-64",
+    requirements: [{ code: pre.code, type: "co", status: "concurrent" }],
+  };
+  const passed = { ...target, code: "01001317-67", state: "passed" };
+  const cycle = {
+    ...pre,
+    requirements: [{ code: later.code, type: "co", status: "concurrent" }],
+  };
+  const courses = [cycle, target, later, coreq, passed];
+  for (const [grade, direct] of [
+    ["F", "approval"],
+    ["W", "mustPass"],
+  ]) {
+    const result = simulateSetbacks(courses, { [pre.code]: grade });
+    const byCode = Object.fromEntries(
+      result.map(({ course, reasons }) => [course.code, reasons[0]]),
+    );
+    expect(byCode).toEqual({
+      [target.code]: { source: pre.code, via: pre.code, grade, kind: direct },
+      [later.code]: {
+        source: pre.code,
+        via: target.code,
+        grade,
+        kind: "downstream",
+      },
+      [coreq.code]: {
+        source: pre.code,
+        via: pre.code,
+        grade,
+        kind: "concurrent",
+      },
+    });
+  }
+  const affectedByTwo = simulateSetbacks(courses, {
+    [pre.code]: "F",
+    [target.code]: "W",
+  });
+  expect(
+    affectedByTwo
+      .find(({ course }) => course.code === later.code)
+      .reasons.map(({ kind }) => kind),
+  ).toEqual(["downstream", "mustPass"]);
+});
+
+it("shows recommended semesters and shares the chat scenario with the on-page simulation", async () => {
+  localStorage.setItem("ku-language", "th");
+  const post = vi
+    .spyOn(api, "post")
+    .mockResolvedValue({ data: { ...report, sample: true } });
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider>
+      <MemoryRouter>
+        <DegreePlanPage />
+      </MemoryRouter>
+    </LanguageProvider>,
+  );
+  await user.click(screen.getByRole("button", { name: "ดูกราฟตัวอย่าง" }));
+  const timeline = within(
+    await screen.findByRole("region", { name: "แผนหลักสูตรตามปีและภาคเรียน" }),
+  );
+  await user.click(timeline.getByText("ปี 2 · ภาคต้น · 1 วิชา"));
+  expect(timeline.getByRole("link", { name: /Target course/ })).toBeVisible();
+  await user.type(
+    screen.getByRole("textbox"),
+    `ถ้าถอน ${preCode} จะกระทบอะไร{enter}`,
+  );
+  const scenario = within(
+    screen.getByRole("region", { name: "จำลองผลกระทบถ้าได้ F หรือถอน" }),
+  );
+  expect(
+    scenario.getByText(/ต้องกลับไปเรียนวิชาบังคับก่อนให้ผ่าน/),
+  ).toBeVisible();
+  expect(
+    within(screen.getByRole("log")).getByText(/กรณีสมมติ.*= W/),
+  ).toHaveTextContent(targetCode);
+  expect(
+    within(screen.getByRole("figure")).getByText("เคยได้ F"),
+  ).toBeVisible();
+  await user.click(scenario.getByRole("button", { name: "ล้างกรณีสมมติ" }));
+  expect(
+    scenario.queryByText(/รายวิชาที่อาจได้รับผลกระทบ/),
+  ).not.toBeInTheDocument();
+  expect(post).toHaveBeenCalledTimes(1);
 });

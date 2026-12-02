@@ -86,6 +86,8 @@ def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
     by_code = {row["code"]: row for row in report["courses"]}
     assert by_code[PRE]["grade"] == "F"
     assert by_code[PASSED]["grade"] == "B"
+    assert by_code[PASSED]["grade_period"] == {"academic_year": 2568, "semester": 1}
+    assert by_code[TARGET]["plan_periods"] == [{"class_year": 2, "semester": 1}]
     assert by_code[TARGET]["requirements"][0]["status"] == "approval"
     assert [row["campus"] for row in by_code[TARGET]["sections"]] == ["บางเขน"]
     assert by_code[CO]["state"] == "in_progress"
