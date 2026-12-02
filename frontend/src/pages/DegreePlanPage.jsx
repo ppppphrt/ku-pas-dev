@@ -137,7 +137,10 @@ function requirementText(requirement, l) {
     pre: l("วิชาบังคับก่อน", "Prerequisite"),
     co: l("วิชาเรียนควบ", "Corequisite"),
   }[requirement.type];
-  return `${type || l("เงื่อนไขรายวิชา", "Course requirement")} · ${l(...ruleStates[requirement.status])}`;
+  const status = `${type || l("เงื่อนไขรายวิชา", "Course requirement")} · ${l(...ruleStates[requirement.status])}`;
+  return requirement.alternative
+    ? `${status} · ${l("อีกทางเลือกตามเอกสาร", "Alternative in the curriculum")} ${requirement.alternative}`
+    : status;
 }
 
 function CourseFlow({ course, report, select, l }) {
@@ -415,6 +418,7 @@ export default function DegreePlanPage() {
   const [year, setYear] = useState(String(new Date().getFullYear() + 543));
   const [semester, setSemester] = useState("1");
   const [key, setKey] = useState("");
+  const [sampleTrack, setSampleTrack] = useState("coop");
   const [report, setReport] = useState(null);
   const [selected, setSelected] = useState("");
   const [includePlanned, setIncludePlanned] = useState(true);
@@ -490,7 +494,9 @@ export default function DegreePlanPage() {
     setBusy(true);
     try {
       const { data } = await api.post(
-        sample ? "/degree-plan/demo" : "/degree-plan/report",
+        sample
+          ? `/degree-plan/demo?track=${sampleTrack}`
+          : "/degree-plan/report",
         { academic_year: Number(year), semester: Number(semester) },
         {
           signal: controller.signal,
@@ -508,7 +514,9 @@ export default function DegreePlanPage() {
           firstWithRules?.requirements.some(({ code }) => code === row.code),
         );
       setSelected(
-        (exampleSource || firstWithRules || data.courses[0])?.code || "",
+        data.sample_source?.focus ||
+          (exampleSource || firstWithRules || data.courses[0])?.code ||
+          "",
       );
       setKey("");
     } catch (err) {
@@ -660,6 +668,29 @@ export default function DegreePlanPage() {
             }}
           />
         </label>
+        <label>
+          {l(
+            "เดโมวิศวกรรมซอฟต์แวร์และความรู้ (SKE) 2565",
+            "SKE 2565 example curriculum",
+          )}
+          <select
+            value={sampleTrack}
+            onChange={(event) => {
+              clear();
+              setSampleTrack(event.target.value);
+            }}
+          >
+            <option value="coop">
+              {l("แผนสหกิจศึกษา", "Cooperative education")}
+            </option>
+            <option value="exchange">
+              {l(
+                "แผนสำหรับนิสิตแลกเปลี่ยนต่างประเทศ",
+                "International exchange",
+              )}
+            </option>
+          </select>
+        </label>
         <div className="degree-actions">
           <button className="primary" value="report" disabled={busy}>
             {l("ดึงผลการเรียน", "Load my grades")}
@@ -683,7 +714,13 @@ export default function DegreePlanPage() {
         <>
           <div className="degree-report-header">
             <p role="status">
-              <strong>{report.program}</strong>
+              <strong>
+                {report.sample_source && language !== "th"
+                  ? "Software and Knowledge Engineering (International Program)"
+                  : report.program}
+              </strong>
+              {report.sample_source &&
+                ` · ${l("หลักสูตร", "Curriculum")} ${report.sample_source.year} · ${l(report.sample_source.track_th, report.sample_source.track_en)}`}
               {report.campus && ` · ${report.campus}`} ·{" "}
               {l("ข้อมูลก่อนภาคที่เลือก", "Grades before the selected term")}
             </p>
@@ -704,10 +741,15 @@ export default function DegreePlanPage() {
           </div>
           {report.sample && (
             <p className="notice">
-              {l(
-                "ตัวอย่างนี้ใช้เกรด หมวดวิชา และเงื่อนไขสมมติ เวลาเรียนอ้างอิงจากแค็ตตาล็อก",
-                "The sample uses fictional grades, curriculum groups and requirements. Section times come from the catalog.",
-              )}
+              {report.sample_source
+                ? l(
+                    `หลักสูตรและแผนอ้างอิง มคอ. 2 หน้า ${report.sample_source.pages} ตามเลขหน้าที่พิมพ์ในเอกสาร เกรดเป็นข้อมูลสมมติ เวลาเรียนอ้างอิงจากแค็ตตาล็อก`,
+                    `Curriculum and study plan from TQF 2, printed pages ${report.sample_source.pages}. Grades are fictional. Section times come from the catalog.`,
+                  )
+                : l(
+                    "ตัวอย่างนี้ใช้เกรด หมวดวิชา และเงื่อนไขสมมติ เวลาเรียนอ้างอิงจากแค็ตตาล็อก",
+                    "The sample uses fictional grades, curriculum groups and requirements. Section times come from the catalog.",
+                  )}
             </p>
           )}
           <div className="degree-workspace">
@@ -716,6 +758,19 @@ export default function DegreePlanPage() {
                 {l("หน่วยกิตตามหมวด", "Credits by curriculum group")}
               </h2>
               <div className="degree-metrics">
+                {report.sample_source && (
+                  <div>
+                    <span>
+                      {l("หน่วยกิตขั้นต่ำตามหลักสูตร", "Curriculum minimum")}
+                    </span>
+                    <strong>
+                      {report.groups.reduce(
+                        (sum, group) => sum + group.required,
+                        0,
+                      )}
+                    </strong>
+                  </div>
+                )}
                 <div>
                   <span>{l("หน่วยกิตที่นับได้", "Credits counted")}</span>
                   <strong>{report.earned}</strong>
@@ -806,8 +861,12 @@ export default function DegreePlanPage() {
             {report.sample && (
               <p className="degree-sample-note">
                 {l(
-                  "กราฟตัวอย่างใช้เกรดและเงื่อนไขสมมติ",
-                  "The example graph uses fictional grades and requirements.",
+                  report.sample_source
+                    ? "ลูกศรอ้างอิงเงื่อนไขตามแผน SKE เกรดเป็นข้อมูลสมมติ"
+                    : "กราฟตัวอย่างใช้เกรดและเงื่อนไขสมมติ",
+                  report.sample_source
+                    ? "The graph shows SKE curriculum requirements with fictional grades."
+                    : "The example graph uses fictional grades and requirements.",
                 )}
               </p>
             )}
@@ -900,6 +959,7 @@ export default function DegreePlanPage() {
           </section>
           <DegreeTimeline
             courses={report.courses}
+            slots={report.elective_slots}
             onCourse={select}
             courseStates={courseStates}
             assumptions={assumptions}

@@ -3,11 +3,13 @@
 import re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from typing import Literal
 
 from fastapi import Header, HTTPException
 from pydantic import BaseModel, Field
 
 from enrollments import SemesterRequest, UpstreamError
+from ske_demo import demo_rows
 
 PASSING = {"A", "B+", "B", "C+", "C", "D+", "D", "S", "P"}
 KNOWN_NONPASSING = {"F", "W", "U", "I", "N", "NP", "-", ""}
@@ -41,6 +43,9 @@ class PlanSubject(BaseModel):
     group_no: str
     class_year: int
     semester: int
+    demo_name_en: str | None = None
+    demo_credits: int | None = None
+    demo_catalog_code: str | None = None
 
 
 class Relation(BaseModel):
@@ -48,6 +53,7 @@ class Relation(BaseModel):
     preco_code: str
     preco_name: str
     preco_type: str
+    demo_alternative: str | None = None
 
 
 def parse_rows(model, rows):
@@ -226,17 +232,25 @@ def progress_report(catalog, period, inputs, *, sample=False):
             "type": kind,
             "status": status,
         }
+        if sample and relation.demo_alternative:
+            prerequisites[target_code][(resolved, kind)]["alternative"] = relation.demo_alternative
 
     courses = []
     earned_by_group = defaultdict(float)
     uncertain = set()
     for identity, course in subjects.items():
-        catalog_code = match_code(identity, catalog.by_code, catalog_index)
+        catalog_code = (
+            course.demo_catalog_code if sample and course.demo_catalog_code in catalog.by_code
+            else match_code(identity, catalog.by_code, catalog_index)
+        )
         available = catalog.by_code.get(catalog_code, {})
         group = course_group(memberships[identity])
         when, grade = grade_attempt(identity)
         is_registered = identity in registered_in_plan
-        credit = available.get("credits")
+        credit = (
+            course.demo_credits if sample and course.demo_credits is not None
+            else available.get("credits")
+        )
         if grade in PASSING:
             state = "passed"
             if group not in group_map or credit is None:
@@ -257,7 +271,7 @@ def progress_report(catalog, period, inputs, *, sample=False):
             "code": identity,
             "catalog_code": catalog_code,
             "name": course.subject_name,
-            "name_en": available.get("subject_name_en", ""),
+            "name_en": (course.demo_name_en if sample else None) or available.get("subject_name_en", ""),
             "group": group,
             "grade": grade or None,
             "grade_period": {"academic_year": when[0], "semester": when[1]} if when else None,
@@ -353,11 +367,23 @@ def demo_inputs(period):
 
 
 def install_routes(app):
-    def report(period, student=None):
+    def report(period, student=None, track=None):
         catalog = app.state.catalog
         if catalog is None:
             raise HTTPException(503, "The course catalog is temporarily unavailable.")
         try:
+            if track:
+                groups, subjects, relations, grades, slots, source = demo_rows(period, track)
+                inputs = (
+                    "วิศวกรรมซอฟต์แวร์และความรู้ (หลักสูตรนานาชาติ)", "บางเขน",
+                    parse_rows(Grade, grades), parse_rows(Group, groups),
+                    parse_rows(PlanSubject, subjects), parse_rows(Relation, relations), [],
+                )
+                return {
+                    **progress_report(catalog, period, inputs, sample=True),
+                    "sample_source": source,
+                    "elective_slots": slots,
+                }
             inputs = (
                 demo_inputs(period) if student is None
                 else load_inputs(app.state.enrollments, student, period)
@@ -377,5 +403,5 @@ def install_routes(app):
         return report(period, student)
 
     @app.post("/degree-plan/demo", tags=["Degree plan"])
-    def sample_report(period: SemesterRequest):
-        return report(period)
+    def sample_report(period: SemesterRequest, track: Literal["coop", "exchange"] | None = None):
+        return report(period, track=track)

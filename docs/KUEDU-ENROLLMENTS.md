@@ -109,3 +109,12 @@ private chat traces direct and indirect effects on uncompleted courses.
 Assumptions apply to the open report in memory. Future offerings and approvals determine when affected courses can
 actually be taken. The student workflow is inspired by
 [KUEduPlan's visualization and scenario view](https://github.com/KUEduPlan/KUEduPlan-frontend/blob/main/src/pages/Visualization.tsx).
+
+The public example in the degree plan uses the international Software and
+Knowledge Engineering curriculum revised in B.E. 2565. Select the cooperative
+or international-exchange track through `POST /degree-plan/demo?track=coop` or
+`?track=exchange`. The curriculum PDF supplies the 140-credit structure,
+recommended terms, course credits and requirements. Unspecified GE and elective
+choices appear as credit slots. The fictional record uses the SKE prerequisite
+path for options with an equivalent course. Equivalent codes appear in the
+rule text. Section time data comes from the catalog snapshot.
