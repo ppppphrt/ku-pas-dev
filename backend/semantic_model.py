@@ -1,6 +1,8 @@
 """Pinned multilingual SBERT encoder shared by the indexer and the search API."""
 
+import argparse
 import hashlib
+import os
 import shutil
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -22,23 +24,28 @@ ASSETS = {
 }
 
 
+def file_checksum(path):
+    sha = hashlib.sha256()
+    with path.open("rb") as content:
+        for block in iter(lambda: content.read(1024 * 1024), b""):
+            sha.update(block)
+    return sha.hexdigest()
+
+
 def download_assets(directory=MODEL_DIR):
     directory.mkdir(parents=True, exist_ok=True)
     for name, (remote_path, checksum) in ASSETS.items():
         path = directory / name
-        if path.is_file():
-            with path.open("rb") as cached:
-                if hashlib.file_digest(cached, "sha256").hexdigest() == checksum:
-                    continue
+        if path.is_file() and file_checksum(path) == checksum:
+            continue
         url = f"https://huggingface.co/{MODEL_NAME}/resolve/{MODEL_REVISION}/{remote_path}?download=true"
         with NamedTemporaryFile(dir=directory, prefix=f".{name}.", delete=False) as target:
             temporary = Path(target.name)
         try:
             with urlopen(url, timeout=60) as source, temporary.open("wb") as output:
                 shutil.copyfileobj(source, output)
-            with temporary.open("rb") as downloaded:
-                if hashlib.file_digest(downloaded, "sha256").hexdigest() != checksum:
-                    raise ValueError(f"Model checksum mismatch for {name}")
+            if file_checksum(temporary) != checksum:
+                raise ValueError(f"Model checksum mismatch for {name}")
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
@@ -82,4 +89,12 @@ class SbertEncoder:
 
 
 if __name__ == "__main__":
-    download_assets()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--if-configured", action="store_true", help="Download only when pgvector search is enabled")
+    args = parser.parse_args()
+    configured = (
+        bool(os.getenv("KU_SEMANTIC_INDEX_DSN"))
+        or os.getenv("KU_SEMANTIC_ENABLED", "false").lower() == "true"
+    )
+    if configured or not args.if_configured:
+        download_assets()
