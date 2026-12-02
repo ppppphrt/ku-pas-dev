@@ -792,6 +792,8 @@ export const messages = [
   ],
   ["GE records in Bangkhen", "รายวิชาที่มีข้อมูล GE บางเขน"],
   ["Bangkhen", "บางเขน"],
+  ["Registered and planned classes overlap", "เวลาวิชาลงทะเบียนชนกับวิชาในตารางแผน"],
+  ["Registered classes for the selected term", "รายวิชาลงทะเบียนของภาคที่เลือก"],
   ["My registered courses", "รายวิชาที่ลงทะเบียน"],
   ["Degree progress", "แผนหลักสูตร"],
   ["Ask about your degree plan", "ถามแผนการเรียน"],

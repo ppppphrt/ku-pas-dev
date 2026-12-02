@@ -25,6 +25,9 @@ from enrollments import EnrollmentService
 from enrollments import install_routes as install_enrollment_routes
 from feedback import FeedbackService, install_routes
 from ge_progress import GEProgressRequest, lookup_ge_courses
+from ku_student import KUStudentLogin
+from ku_student import available as ku_student_available
+from ku_student import install_routes as install_ku_student_routes
 from schemas import (
     Credentials,
     Filters,
@@ -58,6 +61,7 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
     @asynccontextmanager
     async def lifespan(app):
         app.state.enrollments = EnrollmentService()
+        app.state.ku_student = KUStudentLogin()
         app.state.catalog = None
         app.state.data_error = None
         app.state.ge = None
@@ -102,13 +106,14 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
     app = FastAPI(title="KU-PAS Course and Timetable API", version="2.0.0", lifespan=lifespan)
     install_routes(app)
     install_enrollment_routes(app)
+    install_ku_student_routes(app)
     install_degree_plan_routes(app)
 
     @app.middleware("http")
     async def private_feedback_responses(request, call_next):
         response = await call_next(request)
         route_path = request.url.path.removeprefix(request.scope.get("root_path", ""))
-        if route_path.startswith(("/feedback", "/enrollments", "/degree-plan")):
+        if route_path.startswith(("/feedback", "/enrollments", "/degree-plan", "/ku-student")):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Pragma"] = "no-cache"
         return response
@@ -209,6 +214,7 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
             "semantic_ready": c.embeddings is not None,
             "demo_mode": demo,
             "enrollment_enabled": app.state.enrollments.enabled,
+            "student_login_enabled": ku_student_available(app),
             "min_credits": minimum,
             "max_credits": maximum,
             "credit_rules_note": "Configurable planning thresholds; confirm your program rules.",

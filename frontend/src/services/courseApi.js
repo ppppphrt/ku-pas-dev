@@ -14,7 +14,11 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401 && sessionStorage.getItem("ku-token"))
+    if (
+      error.response?.status === 401 &&
+      error.config?.url !== "/degree-plan/student-report" &&
+      sessionStorage.getItem("ku-token")
+    )
       window.dispatchEvent(new Event("ku-session-expired"));
     return Promise.reject(error);
   },

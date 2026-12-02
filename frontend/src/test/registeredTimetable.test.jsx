@@ -127,3 +127,120 @@ it("sends only occupied times and codes to GE search, without synthetic catalog 
   expect(body.registered_course_codes).toEqual(["00000001-65"]);
   expect(JSON.stringify(body)).not.toMatch(/Private|Teacher|Live-room|kuedu:/);
 });
+
+it("shows the verified student's curriculum and registered times without writing private data to storage", async () => {
+  localStorage.setItem("ku-language", "en");
+  window.history.replaceState({}, "", "/degree-plan");
+  const metadata = {
+    dataset_version: "test",
+    student_login_enabled: true,
+    min_credits: 9,
+    max_credits: 22,
+  };
+  vi.spyOn(api, "get").mockImplementation(async (path) => ({
+    data:
+      path === "/ku-student/session"
+        ? {
+            authenticated: true,
+            expires_at: Math.floor(Date.now() / 1000) + 600,
+          }
+        : metadata,
+  }));
+  const post = vi.spyOn(api, "post").mockImplementation(async (path, body) => ({
+    data:
+      path === "/degree-plan/student-report"
+        ? {
+            sample: false,
+            program: "Synthetic curriculum",
+            campus: "Bangkhen",
+            period: body,
+            earned: 3,
+            remaining: 6,
+            review_codes: [],
+            groups: [
+              {
+                id: "1",
+                name: "General Education",
+                required: 3,
+                earned: 3,
+                remaining: 0,
+                children: [],
+              },
+              {
+                id: "2",
+                name: "Program courses",
+                required: 6,
+                earned: 0,
+                remaining: 6,
+                children: [],
+              },
+            ],
+            courses: [
+              {
+                code: "00000001-65",
+                name: "Registered live class",
+                group: "2",
+                state: "in_progress",
+                credits: 3,
+                requirements: [],
+                sections: [],
+              },
+            ],
+            enrolled: [courses[0]],
+          }
+        : { items: [], conflicts: [], ...body },
+  }));
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Load grades and registered classes",
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Curriculum completion graph" }),
+  ).toBeVisible();
+  expect(screen.getByText("6 credits still needed")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: /General Education/ }));
+  expect(
+    screen.getByText("The counted credits meet this group’s requirements."),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole("link", { name: "Open registered timetable" }),
+  );
+  expect(
+    await screen.findByRole("link", { name: "Registered live class" }),
+  ).toBeVisible();
+  expect(screen.getAllByText("09:00–12:00").length).toBeGreaterThan(0);
+  expect(
+    screen.queryByRole("button", { name: "Remove 00000001-65" }),
+  ).not.toBeInTheDocument();
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(
+    /Registered live class|Live-room|Synthetic curriculum/,
+  );
+  expect(post).toHaveBeenCalledWith(
+    "/degree-plan/student-report",
+    expect.objectContaining({ semester: 1 }),
+    expect.objectContaining({ headers: {} }),
+  );
+  await user.click(
+    screen.getAllByRole("link", { name: "Degree progress", exact: true })[0],
+  );
+  await user.click(
+    await screen.findByRole("button", {
+      name: "Sign out of KU-PAS student session",
+    }),
+  );
+  expect(
+    await screen.findByRole("link", { name: "Sign in with KU ALL-Login" }),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole("link", { name: "Timetable Planner", exact: true }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Timetable Planner" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("link", { name: "Registered live class" }),
+  ).not.toBeInTheDocument();
+});
