@@ -51,21 +51,28 @@ export function simulateSetbacks(courses, assumptions) {
   return [...affected.values()];
 }
 
-export function curriculumTerms(courses) {
+export function curriculumTerms(courses, slots = []) {
   const terms = new Map();
+  function term({ class_year, semester }) {
+    const key = class_year * 10 + semester;
+    if (!terms.has(key))
+      terms.set(key, { key, class_year, semester, courses: [], slots: [] });
+    return terms.get(key);
+  }
+
   const unplaced = [];
   for (const course of courses) {
     if (!course.plan_periods?.length) unplaced.push(course);
-    for (const period of course.plan_periods || []) {
-      const key = period.class_year * 10 + period.semester;
-      if (!terms.has(key)) terms.set(key, { key, ...period, courses: [] });
-      terms.get(key).courses.push(course);
-    }
+    for (const period of course.plan_periods || [])
+      term(period).courses.push(course);
   }
+  for (const slot of slots) term(slot).slots.push(slot);
+
   const result = [...terms.values()].sort(
     (left, right) => left.key - right.key,
   );
-  if (unplaced.length) result.push({ key: "unplaced", courses: unplaced });
+  if (unplaced.length)
+    result.push({ key: "unplaced", courses: unplaced, slots: [] });
   return result;
 }
 

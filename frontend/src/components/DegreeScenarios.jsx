@@ -16,13 +16,14 @@ function CourseLink({ course, onCourse }) {
 
 export function DegreeTimeline({
   courses,
+  slots,
   onCourse,
   courseStates,
   assumptions,
   impact,
   l,
 }) {
-  const terms = curriculumTerms(courses);
+  const terms = curriculumTerms(courses, slots);
   const affected = new Set(impact.map(({ course }) => course.code));
   return (
     <section
@@ -47,10 +48,18 @@ export function DegreeTimeline({
                 ? plannedTerm(term, l)
                 : l("แผนไม่ได้ระบุภาค", "No recommended term")}{" "}
               ·{" "}
-              {l(
-                `${term.courses.length} วิชา`,
-                `${term.courses.length} courses`,
-              )}
+              {slots
+                ? l(
+                    `${term.courses.length + term.slots.length} รายการ`,
+                    `${term.courses.length + term.slots.length} entries`,
+                  )
+                : l(
+                    `${term.courses.length} วิชา`,
+                    `${term.courses.length} courses`,
+                  )}
+              {slots &&
+                term.class_year &&
+                ` · ${[...term.courses, ...term.slots].reduce((sum, row) => sum + row.credits, 0)} ${l("หน่วยกิต", "credits")}`}
             </summary>
             <ul>
               {term.courses.map((course) => (
@@ -58,6 +67,8 @@ export function DegreeTimeline({
                   <CourseLink course={course} onCourse={onCourse} />
                   <span>
                     {l(...courseStates[course.state])}
+                    {slots &&
+                      ` · ${course.credits} ${l("หน่วยกิต", "credits")}`}
                     {course.grade &&
                       course.state !== "failed" &&
                       ` · ${course.grade}`}
@@ -75,6 +86,17 @@ export function DegreeTimeline({
                       </strong>
                     )
                   )}
+                </li>
+              ))}
+              {term.slots.map((slot) => (
+                <li key={slot.id}>
+                  <strong>{l(slot.name, slot.name_en)}</strong>
+                  <span>
+                    {l(
+                      `เลือก ${slot.credits} หน่วยกิต`,
+                      `Choose ${slot.credits} credits`,
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -118,3 +118,40 @@ def test_demo_needs_no_private_grant(client):
     assert response.status_code == 200
     assert response.json()["sample"] is True
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_ske_demo_follows_both_curriculum_plans_without_catalog_credits(client):
+    totals = {
+        "coop": [21, 19, 19, 19, 18, 19, 9, 16],
+        "exchange": [21, 19, 19, 22, 21, 19, 10, 9],
+    }
+    for track, expected in totals.items():
+        response = client.post(f"/degree-plan/demo?track={track}", json=PERIOD)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        report = response.json()
+        assert report["sample"] and report["sample_source"]["year"] == 2565
+        assert report["sample_source"]["track"] == track
+        assert report["enrolled"] == []
+        assert sum(group["required"] for group in report["groups"]) == 140
+        assert (report["earned"], report["remaining"]) == (14, 126)
+        course_by_code = {row["code"]: row for row in report["courses"]}
+        assert course_by_code["01219114"]["grade"] == "F"
+        assert course_by_code["01219118"]["credits"] == 4
+        lab = course_by_code["01219117"]
+        assert {rule["code"]: rule["type"] for rule in lab["requirements"]} == {
+            "01219114": "pre", "01219115": "pre", "01219116": "co",
+        }
+        assert course_by_code["01219335"]["requirements"][0]["alternative"] == "01204113"
+        named = [
+            {**period, "credits": row["credits"]}
+            for row in report["courses"] for period in row["plan_periods"]
+        ]
+        entries = named + report["elective_slots"]
+        assert [
+            sum(row["credits"] for row in entries if (row["class_year"], row["semester"]) == (year, term))
+            for year in range(1, 5) for term in (1, 2)
+        ] == expected
+        assert ("01219490" in course_by_code) == (track == "coop")
+        assert ("01219399" in course_by_code) == (track == "exchange")
+    assert client.post("/degree-plan/demo?track=invalid", json=PERIOD).status_code == 422
