@@ -37,6 +37,7 @@ from schemas import (
     TimetableRequest,
     TimetableResponse,
 )
+from semantic_index import UNAVAILABLE, PostgresSemantic
 
 ROOT = Path(__file__).parent
 MODEL_NAME = os.getenv("MODEL_NAME", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
@@ -44,7 +45,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger(__name__)
 
 
-def create_app(catalog_path=None, database_path=None, semantic=None, demo=False):
+def create_app(
+    catalog_path=None, database_path=None, semantic=None, demo=False, semantic_chat=None,
+):
     db_main_dsn = None if catalog_path else os.getenv("KU_DB_MAIN_DSN")
     catalog_path = catalog_path or os.getenv("CATALOG_PATH", str(ROOT / "data/catalog.json.gz"))
     database_path = database_path or os.getenv(
@@ -53,6 +56,12 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
     semantic = (
         os.getenv("SEMANTIC_ENABLED", "false").lower() == "true" if semantic is None else semantic
     )
+    semantic_db = os.getenv("KU_SEMANTIC_INDEX_DSN")
+    if not semantic_db and os.getenv("KU_SEMANTIC_ENABLED", "false").lower() == "true":
+        semantic_db = db_main_dsn
+    if semantic_chat is None:
+        default_chat = "false" if demo or semantic_db else "true"
+        semantic_chat = os.getenv("KU_SEMANTIC_CHAT_ENABLED", default_chat).lower() == "true"
     minimum = float(os.getenv("MIN_CREDITS", "9"))
     maximum = float(os.getenv("MAX_CREDITS", "22"))
     if not 0 <= minimum <= maximum:
@@ -80,7 +89,13 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
             except (OSError, ValueError, KeyError):
                 app.state.data_error = "Catalog could not be loaded. Check the prepared data."
                 log.exception("Catalog loading failed")
-        if semantic and app.state.catalog:
+        if semantic_db and app.state.catalog:
+            try:
+                app.state.catalog.semantic_index = PostgresSemantic(semantic_db, app.state.catalog)
+            except Exception as error:
+                app.state.catalog.semantic_error = UNAVAILABLE
+                log.warning("Semantic index could not be loaded (%s)", type(error).__name__)
+        elif semantic and app.state.catalog:
             try:
                 app.state.catalog.prepare_semantic(MODEL_NAME, ROOT / ".local/embeddings")
             except Exception:
@@ -198,7 +213,7 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
         return {
             "status": "ok" if c else "degraded",
             "courses_loaded": len(c.courses) if c else 0,
-            "semantic_ready": bool(c and c.embeddings is not None),
+            "semantic_ready": bool(c and c.semantic_ready),
             "detail": app.state.data_error or (c.semantic_error if c else None),
         }
 
@@ -211,7 +226,7 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
                 {s["faculty"] for course in c.courses for s in course["sections"] if s["faculty"]}
                 | {course["faculty"] for course in c.courses if course["faculty"]}
             ),
-            "semantic_ready": c.embeddings is not None,
+            "semantic_ready": c.semantic_ready,
             "demo_mode": demo,
             "enrollment_enabled": app.state.enrollments.enabled,
             "student_login_enabled": ku_student_available(app),
@@ -350,7 +365,7 @@ def create_app(catalog_path=None, database_path=None, semantic=None, demo=False)
         try:
             result = respond(
                 body, c, app.state.ge or GEData.unavailable(c),
-                quick=quick, ge_mode=ge_mode, max_credits=maximum,
+                quick=quick, ge_mode=ge_mode, max_credits=maximum, use_semantic=semantic_chat,
             )
             result["feedback_receipt"] = None
             if app.state.feedback is not None and not result.get("answer_pending"):

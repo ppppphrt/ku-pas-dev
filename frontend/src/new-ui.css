@@ -309,6 +309,9 @@ fieldset {
   white-space: nowrap;
 }
 .search-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin-top: 16px;
   align-items: center;
   background: #eff4f5;
   padding: 4px;

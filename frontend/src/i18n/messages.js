@@ -246,6 +246,13 @@ export const messages = [
   ["Review or clear saved timetable", "ตรวจสอบหรือล้างตารางที่บันทึกไว้"],
   ["Discover your next course", "ค้นหาวิชาที่อยากเรียน"],
   ["Search mode", "รูปแบบการค้นหา"],
+  ["By course code or name", "ตามรหัสหรือชื่อวิชา"],
+  ["By learning interest", "ตามความสนใจ"],
+  ["Switch to course code or name", "กลับไปค้นตามรหัสหรือชื่อวิชา"],
+  [
+    "Interest search is unavailable. You can search by course code or name.",
+    "ค้นตามความสนใจยังไม่พร้อมใช้งาน ลองค้นด้วยรหัสหรือชื่อวิชาได้ครับ",
+  ],
   ["Search", "ค้นหา"],
   ["Ask", "ถามด้วยภาษาธรรมชาติ"],
   ["Course search", "ค้นหารายวิชา"],

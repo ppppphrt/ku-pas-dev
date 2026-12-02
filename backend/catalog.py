@@ -68,6 +68,7 @@ class Catalog:
         self.model = None
         self.embeddings = None
         self.semantic_error = None
+        self.semantic_index = None
         self.names = [
             (c["subject_name_th"].casefold(), c["subject_name_en"].casefold()) for c in self.courses
         ]
@@ -164,7 +165,13 @@ class Catalog:
             found.append((score, self.courses[i]["subject_code"], i))
         return [(i, None) for _, _, i in sorted(found)]
 
+    @property
+    def semantic_ready(self):
+        return self.semantic_index is not None or (self.model is not None and self.embeddings is not None)
+
     def semantic(self, query, indices, threshold):
+        if self.semantic_index is not None:
+            return self.semantic_index.rank(query, indices, threshold)
         if self.model is None or self.embeddings is None:
             raise RuntimeError("Semantic search is not ready. Keyword search remains available.")
         import numpy as np
