@@ -1,5 +1,8 @@
 """Build the catalog and GE index from a consistent, read-only db_main snapshot."""
 
+import re
+from urllib.parse import urlsplit
+
 import psycopg
 from psycopg.rows import dict_row
 
@@ -9,6 +12,27 @@ from ge_master import course_names
 from import_ku_data import normalize_catalog
 
 BANGKHEN = "บางเขน"
+
+
+def catalog_provenance(batch):
+    source_name = batch.get("source_name") or ""
+    try:
+        source_url = urlsplit(source_name)
+    except ValueError:
+        source_url = urlsplit("")
+    host = source_url.hostname or ""
+    official_url = (
+        source_url.scheme == "https" and (host in {"ku.ac.th", "my.ku.th"} or host.endswith(".ku.ac.th"))
+        and not (source_url.username or source_url.password or source_url.fragment or source_url.query)
+        and not any(char.isspace() or char == "\\" for char in source_name)
+    )
+    match = re.fullmatch(r"(\d{4})/([123])", batch.get("academic_term") or "")
+    period = (int(match[1]), int(match[2])) if match and 2500 <= int(match[1]) <= 2700 else (None, None)
+    return {
+        "source_url": source_name if official_url else "",
+        "academic_year": period[0],
+        "semester": period[1],
+    }
 
 
 def load_db_main(dsn, batch_sha=None):
@@ -42,6 +66,18 @@ def load_db_main(dsn, batch_sha=None):
             raise ValueError("No matching Bangkhen catalog batch in db_main")
 
         params = {"sha": batch["sha256"], "campus": BANGKHEN}
+        # Older read-only roles may only have access to the checksum and timestamp.
+        can_read_provenance = connection.execute(
+            """
+            SELECT has_column_privilege('ingestion.batches', 'source_name', 'SELECT')
+               AND has_column_privilege('ingestion.batches', 'academic_term', 'SELECT') AS allowed
+            """
+        ).fetchone()["allowed"]
+        if can_read_provenance:
+            batch.update(connection.execute(
+                "SELECT source_name, academic_term FROM ingestion.batches WHERE sha256 = %(sha)s",
+                {"sha": batch["sha256"]},
+            ).fetchone())
         subjects = connection.execute(
             """
             SELECT subject_code, subject_name_th, subject_name_en, subject_desc_th,
@@ -92,10 +128,8 @@ def load_db_main(dsn, batch_sha=None):
             "dataset_version": version,
             "catalog_backend": "db_main",
             "data_source": "PostgreSQL db_main",
-            "source_url": "",
             "updated_at": batch["completed_at"].isoformat(),
-            "academic_year": None,
-            "semester": None,
+            **catalog_provenance(batch),
             "counts": dict(counts),
         },
         "courses": courses,

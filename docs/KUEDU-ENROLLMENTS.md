@@ -153,3 +153,28 @@ authorized student's grade and registration records against KU-EDU on the
 production domain.
 
 [KU ALL-Login service and app registration](https://ocs.ku.ac.th/ku-all-login/)
+
+### KU-PAS details for the OCS registration form
+
+| Field | Application details |
+| --- | --- |
+| Application | KU-PAS, Kasetsart University Personalized Academic Scheduling System |
+| Scope | Bangkhen student account sign-in for a private degree progress report and personal timetable |
+| Website | `https://ku-pas-dev.vercel.app/` |
+| Authorization callback | `https://ku-pas-dev.vercel.app/api/ku-student/callback` |
+| Landing page after sign-out | `https://ku-pas-dev.vercel.app/degree-plan` |
+| Client | Confidential web application using OAuth authorization code and PKCE S256 |
+| Requested profile data | The authoritative student identity field needed for KU-EDU lookup |
+| KU-EDU data | Student status, academic grades, semester enrollment, curriculum structure, planned courses and prerequisites |
+
+The form asks for the sponsoring unit, technical contacts, IP address and
+authorized signatures. The sponsoring unit can confirm those fields with
+OCS, including the accepted IP configuration for Vercel.
+[OCS registration form](https://ocs.ku.ac.th/new/news/2562/ku-all-login.pdf)
+
+After OCS issues the client, test a successful sign-in and a cancelled
+sign-in in the registered environment. With an authorized student account,
+compare earned and remaining credits against KU-EDU and confirm that the
+browser shows the enrolled timetable for the selected term. Verify that
+sign-out clears the university timetable and that the report API returns
+`401` after sign-out.

@@ -1,0 +1,31 @@
+[
+  {"id": "hydroponics", "cohort": "thai", "query": "อยากลองปลูกผักแบบไม่ใช้ดินและฝึกผสมน้ำธาตุอาหารเอง", "relevant": ["01007522-55", "01007522-60", "01007522-65", "01401533-55", "01401533-60", "01682412-61", "01682412-66"], "relevance_scope": "การปลูกพืชในระบบไร้ดินและเตรียมสารละลายธาตุอาหาร"},
+
+  {"id": "bee-keeping", "cohort": "thai", "query": "สนใจเลี้ยงผึ้งหรือชันโรง อยากรู้วิธีดูแลรังให้แข็งแรง", "relevant": ["01004334-64", "01004334-69"], "relevance_scope": "การเลี้ยงผึ้งและชันโรง รวมถึงการจัดการรัง"},
+
+  {"id": "recycling", "cohort": "thai", "query": "อยากเรียนการลดขยะของชุมชนและการจัดการของเหลือให้กลับมาใช้ประโยชน์ได้", "relevant": ["01210522-55", "01210522-60", "01651464-69", "01662523-64", "01662523-69"], "relevance_scope": "ระบบจัดการขยะมูลฝอยและการใช้ประโยชน์จากของเสีย"},
+
+  {"id": "kitchen-hygiene", "cohort": "thai", "query": "อยากทำร้านอาหารแล้วรู้วิธีรักษาความสะอาดและป้องกันอาหารเป็นพิษ", "relevant": ["01017212-55", "01017212-60", "01017212-61", "01017212-66"], "relevance_scope": "สุขาภิบาลอาหารและการป้องกันความเสี่ยงของอาหาร"},
+
+  {"id": "business-ratios", "cohort": "thai", "query": "อยากอ่านงบกำไรขาดทุนและใช้อัตราส่วนดูสุขภาพของบริษัท", "relevant": ["01130421-64", "01130421-69", "01130515-62", "01137515-63", "01137515-68", "01138312-69"], "relevance_scope": "การวิเคราะห์งบการเงินและประเมินฐานะของกิจการ"},
+
+  {"id": "farm-maps", "cohort": "thai", "query": "อยากทำแผนที่ข้อมูลแปลงที่ดินเพื่อวิเคราะห์ว่าแต่ละพื้นที่เหมาะกับการเพาะปลูกอย่างไร", "relevant": ["01001436-54", "01001436-59", "01009545-54", "01009545-59", "01009545-64", "01009545-69"], "relevance_scope": "การใช้ระบบสารสนเทศภูมิศาสตร์กับข้อมูลเกษตรและดิน"},
+
+  {"id": "animation-rigging", "cohort": "thai", "query": "อยากทำตัวละครสามมิติแล้วใส่กระดูกให้ขยับได้", "relevant": ["01418281-65", "01418381-55", "01418381-60"], "relevance_scope": "พื้นฐานการสร้างโมเดล ใส่โครงกระดูก และทำแอนิเมชัน"},
+
+  {"id": "swimming-beginner", "cohort": "thai", "query": "ว่ายน้ำยังไม่เป็น อยากฝึกหายใจและใช้ท่าพื้นฐานอย่างปลอดภัย", "relevant": ["01175131-55", "01175131-59", "01175131-64", "01175131-67"], "relevance_scope": "ฝึกท่าว่ายน้ำพื้นฐานและความปลอดภัยในน้ำ"},
+
+  {"id": "agri-solar", "cohort": "thai", "query": "อยากใช้พลังงานแสงอาทิตย์กับเครื่องสูบน้ำหรือเครื่องอบผลผลิตในฟาร์ม", "relevant": ["01018562-55", "01018562-60", "01018562-65"], "relevance_scope": "ระบบพลังงานแสงอาทิตย์และการใช้งานในภาคเกษตร"},
+
+  {"id": "court-evidence", "cohort": "english", "query": "I want to learn how medical evidence helps lawyers and courts understand what happened.", "relevant": ["01453483-55", "01453483-60", "01453483-63", "01453483-68"], "relevance_scope": "ความสัมพันธ์ของหลักฐานทางการแพทย์กับกระบวนการกฎหมาย"},
+
+  {"id": "plant-cloning", "cohort": "english", "query": "I want to grow new plants from tiny pieces in sterile containers and preserve useful varieties.", "relevant": ["01007472-54", "01007472-59", "01007472-64", "01007472-69", "01007555-55", "01007555-60", "01007555-65", "01007655-55", "01007655-60", "01007655-65", "01401473-55", "01401473-61", "01401473-66", "01401564-55", "01401564-60", "01401564-65"], "relevance_scope": "เทคนิคเพาะเลี้ยงเนื้อเยื่อและขยายพันธุ์พืช"},
+
+  {"id": "digital-campaigns", "cohort": "english", "query": "I want to promote a brand on social media and learn how to measure the campaign.", "relevant": ["01134322-60", "01134322-65", "01134329-70"], "relevance_scope": "การตลาดออนไลน์และการสื่อสารแคมเปญดิจิทัลทั่วไป"},
+
+  {"id": "beginner-spanish", "cohort": "english", "query": "I have never studied the language of Spain and want to start having simple everyday conversations.", "relevant": ["01364101-00", "01364101-64", "01364101-67"], "relevance_scope": "ภาษาสเปนและการสนทนาระดับเริ่มต้น"},
+
+  {"id": "image-learning", "cohort": "english", "query": "I want to teach computers to recognize patterns in photographs.", "relevant": ["01205484-60", "01205484-65"], "relevance_scope": "การเรียนรู้ของเครื่องสำหรับวิเคราะห์ภาพ"},
+
+  {"id": "leading-at-work", "cohort": "english", "query": "I want to learn how to guide coworkers and influence a team in a business.", "relevant": ["01132324-55", "01132324-65", "01132324-70", "01132424-60"], "relevance_scope": "ทักษะภาวะผู้นำในองค์กรธุรกิจ"}
+]
