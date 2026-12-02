@@ -9,6 +9,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import RequiredCourses from "../components/RequiredCourses";
 import { DAYS } from "../utils/timetable";
+import { findPlanCourse } from "../utils/degreePlan";
+import {
+  scenarioAnswer,
+  scenarioIntent,
+  simulateSetbacks,
+} from "../utils/degreeScenarios";
 import { api, errorMessage } from "../services/courseApi";
 import { useTimetable } from "../hooks/useTimetable";
 const groups = [
@@ -136,6 +142,9 @@ export default function ChatPage() {
       block: "start",
     });
   }
+  const scenarioReports = useRef(new Map());
+  const scenarioRequest = useRef(null);
+  useEffect(() => () => scenarioRequest.current?.abort(), []);
   const transcriptEnd = useRef(null);
   const messageInput = useRef(null);
   useEffect(() => {
@@ -158,12 +167,119 @@ export default function ChatPage() {
     ]);
   }
 
+  async function answerScenario(text, displayText, intent, previous) {
+    const l = (th, en) => (language === "th" ? th : en);
+    const track = /แลกเปลี่ยน|\bexchange\b/i.test(text)
+      ? "exchange"
+      : /สหกิจ|\bco-?op\b/i.test(text)
+        ? "coop"
+        : previous?.track || "coop";
+    const controller = new AbortController();
+    scenarioRequest.current = controller;
+    pending.current = true;
+    setBusy(true);
+    setMessage("");
+    setError("");
+    setNotice("");
+    setResponse(null);
+    setStarter(null);
+    setMessages((old) => [
+      ...old.slice(-18),
+      { role: "user", text: displayText, privatePlan: true },
+    ]);
+    let answer;
+    let scenario;
+    try {
+      let report = scenarioReports.current.get(track);
+      if (!report) {
+        const { data } = await api.post(
+          `/degree-plan/demo?track=${track}`,
+          {
+            academic_year: new Date().getFullYear() + 543,
+            semester: 1,
+          },
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        report = data;
+        scenarioReports.current.set(track, report);
+      }
+      const reference = findPlanCourse(text, report.courses, previous?.code);
+      const explicitCode = /(?<!\d)\d{8}(?:-\d{2})?(?!\d)/.test(text);
+      const course =
+        reference ||
+        (!explicitCode &&
+          previous &&
+          report.courses.find(({ code }) => code === previous.code));
+      const grade = intent.grade || previous?.grade;
+      if (!course || !grade) {
+        answer = l(
+          "ระบุรหัสวิชา SKE 2565 เพื่อจำลองผลกระทบ เช่น “ถ้าถอน 01219114 จะกระทบอะไร” สำหรับหลักสูตรหรือผลการเรียนของคุณ เปิดแผนหลักสูตรส่วนตัวได้ครับ",
+          "Enter an SKE 2565 course code to simulate an outcome, for example “What if I withdraw from 01219114?” Open your degree plan for an assessment based on your own curriculum and grades.",
+        );
+      } else if (course.state === "passed") {
+        answer = l(
+          `ตัวอย่างนี้บันทึกว่า ${course.code} ${course.name} ผ่านแล้ว ลองเลือกวิชาที่ยังไม่ผ่าน หรือเปิดแผนหลักสูตรเพื่อดูผลตามเกรดของคุณครับ`,
+          `In this sample, ${course.code} ${course.name} has already been passed. Choose an uncompleted course or open the degree plan for your own grades.`,
+        );
+      } else {
+        scenario = { track, code: course.code, grade };
+        const assumptions = { [course.code]: grade };
+        const detail = scenarioAnswer(
+          assumptions,
+          simulateSetbacks(report.courses, assumptions),
+          l,
+          { delay: intent.delay },
+        );
+        answer = [
+          l(
+            `เดโม SKE 2565 · ${report.sample_source.track_th} · เกรดสมมติ`,
+            `SKE 2565 demo · ${report.sample_source.track_en} · fictional grades`,
+          ),
+          `${course.code} ${course.name}`,
+          detail,
+        ].join("\n\n");
+      }
+    } catch {
+      if (controller.signal.aborted) return;
+      answer = l(
+        "โหลดแผนตัวอย่าง SKE ไม่สำเร็จ ลองส่งคำถามอีกครั้งได้ครับ",
+        "Could not load the sample SKE plan. Please try the question again.",
+      );
+    } finally {
+      if (!controller.signal.aborted) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+    if (!controller.signal.aborted) {
+      setMessages((old) => [
+        ...old.slice(-18),
+        {
+          role: "assistant",
+          text: answer,
+          privatePlan: true,
+          scenario,
+          scenarioAnswer: true,
+        },
+      ]);
+    }
+  }
+
   async function send(text = message, displayText = text) {
+    if (!text.trim() || pending.current) return;
+    const intent = scenarioIntent(text);
+    const previous = messages.at(-1)?.scenario;
     if (
-      !pending.current &&
+      !geMode &&
+      (intent.grade || (previous && (intent.impact || intent.delay)))
+    ) {
+      return answerScenario(text, displayText, intent, previous);
+    }
+    if (
       !geMode &&
       !/\bge\b|ศึกษาทั่วไป/i.test(text) &&
-      degreeQuestion.test(text)
+      (degreeQuestion.test(text) || intent.delay)
     ) {
       setMessage("");
       setError("");
@@ -175,15 +291,15 @@ export default function ChatPage() {
         { role: "user", text: displayText, privatePlan: true },
         {
           role: "assistant",
-          text: t("Open your private degree plan to answer using your grades and curriculum."),
+          text: t(
+            "Open your private degree plan to answer using your grades and curriculum.",
+          ),
           privatePlan: true,
         },
       ]);
       return;
     }
     if (
-      !text.trim() ||
-      pending.current ||
       !timetable.ready ||
       timetable.registeredItems?.some(
         (item) => !item.section.schedule_complete,
@@ -690,8 +806,26 @@ export default function ChatPage() {
               <div className={`chat-turn ${entry.role}`} key={entry.id || i}>
                 {entry.role === "assistant" && entry.privatePlan ? (
                   <div className="chat-bubble assistant chat-listed-answer">
-                    <p>{entry.text}</p>
-                    <Link to="/degree-plan#degree-chat">{t("Ask about your degree plan")}</Link>
+                    <p
+                      className={
+                        entry.scenarioAnswer
+                          ? "chat-scenario-answer"
+                          : undefined
+                      }
+                    >
+                      {entry.text}
+                    </p>
+                    <Link
+                      to={
+                        entry.scenario
+                          ? "/degree-plan"
+                          : "/degree-plan#degree-chat"
+                      }
+                    >
+                      {entry.scenario
+                        ? t("Open SKE example")
+                        : t("Ask about your degree plan")}
+                    </Link>
                   </div>
                 ) : entry.results?.length ? (
                   <div className="chat-bubble assistant chat-listed-answer">

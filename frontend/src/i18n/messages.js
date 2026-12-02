@@ -799,6 +799,7 @@ export const messages = [
   ["My registered courses", "รายวิชาที่ลงทะเบียน"],
   ["Degree progress", "แผนหลักสูตร"],
   ["Ask about your degree plan", "ถามแผนการเรียน"],
+  ["Open SKE example", "เปิดเดโมแผน SKE"],
   [
     "Open your private degree plan to answer using your grades and curriculum.",
     "เปิดแผนหลักสูตรส่วนตัวเพื่อตอบคำถามจากเกรดและหลักสูตรของคุณ",

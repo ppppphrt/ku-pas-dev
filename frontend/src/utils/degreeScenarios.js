@@ -116,3 +116,85 @@ export function plannedTerm(period, l) {
     `Year ${period.class_year} · ${termName(period.semester, l)}`,
   );
 }
+
+export function scenarioIntent(question) {
+  const delay =
+    /เรียน(?:เพิ่ม|ต่ออีก|เกิน).*ปี|เพิ่ม(?:อีก)?(?:หนึ่ง|1)?ปี|จบ(?:ช้า|ไม่ทัน|ทันไหม|เลื่อน)|เลื่อนจบ|ต้อง.*อีกปี|extra year|graduat.*(?:delay|late)|delay.*graduat/i.test(
+      question,
+    );
+  const impact = /กระทบ|affected courses?|impact|what.*happen/i.test(question);
+  const hypothetical = /ถ้า|สมมติ|จำลอง|what if|suppose/i.test(question);
+  const outcome = /ถอน|ดรอป|withdraw|\bdrop\b/i.test(question)
+    ? "W"
+    : /ได้\s*f\b|ติด\s*f\b|ติดเอฟ|สอบตก|\bfail(?:ed)?\b/i.test(question)
+      ? "F"
+      : null;
+  return {
+    grade: hypothetical || impact || delay ? outcome : null,
+    impact,
+    delay,
+  };
+}
+
+export function scenarioAnswer(
+  assumptions,
+  affected,
+  l,
+  { delay = false } = {},
+) {
+  const items = Object.entries(assumptions)
+    .map(([code, grade]) => `${code} = ${grade}`)
+    .join(", ");
+  const summary = l(
+    `กรณีสมมติ ${items} · อาจกระทบ ${affected.length} วิชา`,
+    `Scenario ${items} · ${affected.length} potentially affected courses`,
+  );
+  const direct = affected.filter(({ reasons }) =>
+    reasons.some(({ source, via }) => source === via),
+  );
+  const later = affected.filter((entry) => !direct.includes(entry));
+  function examples(rows, heading, limit) {
+    return rows.length
+      ? [
+          rows.length > limit
+            ? `${heading} · ${l("ตัวอย่าง", "Examples")}`
+            : heading,
+          ...rows
+            .slice(0, limit)
+            .map(
+              ({ course, reasons }) =>
+                `• ${course.code} ${course.name} · ${reasons.map((reason) => impactText(reason, l)).join(" / ")}`,
+            ),
+        ].join("\n")
+      : "";
+  }
+  const parts = [
+    summary,
+    examples(
+      direct,
+      l(
+        `กระทบโดยตรง ${direct.length} วิชา`,
+        `${direct.length} directly affected courses`,
+      ),
+      6,
+    ),
+    examples(
+      later,
+      l(
+        `อาจกระทบต่ออีก ${later.length} วิชา`,
+        `${later.length} further courses may be affected`,
+      ),
+      4,
+    ),
+    delay
+      ? l(
+          "ยังสรุปไม่ได้ว่าต้องเรียนเพิ่มปี ถ้าลงซ้ำและผ่านทันภาคที่ต้องเรียนวิชาต่อ ก็ยังมีโอกาสจบตามแผน ระยะเวลาขึ้นกับภาคที่เปิดสอนและการจัดวิชาที่เหลือ",
+          "The plan alone cannot tell whether you need an extra year. You may still graduate on time if you can retake and pass before your follow-on courses. The actual delay depends on offerings and the rest of your schedule.",
+        )
+      : l(
+          "ภาคที่ลงได้จริงขึ้นกับการเปิดสอนและการอนุมัติ",
+          "Actual timing depends on offerings and approvals.",
+        ),
+  ];
+  return parts.filter(Boolean).join("\n\n");
+}
