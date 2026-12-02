@@ -445,6 +445,7 @@ def test_llm_uses_history_and_grounded_context(chat_client, monkeypatch):
     assert data["answer_sources"] == ["002-61"]
     assert calls[0][1:3] == history
     context = json.loads(calls[1][-1]["content"])["retrieved_context"]
+    assert "total_results" not in context
     assert [c["code"] for c in context["courses"]] == ["002-61"]
     assert context["courses"][0]["classification"]["status"] == "mock"
     section_context = json.dumps(context["courses"][0]["sections"])
@@ -526,7 +527,8 @@ def test_search_restates_retained_filters_before_results(chat_client):
     recap, response = data["message"].split("\n\n", 1)
     assert all(term in recap for term in ["programming", "จันทร์", "10:00–11:00", "3 หน่วยกิต"])
     assert "พิมพ์แก้ได้เลย" in recap
-    assert "พบ 1 รายวิชา" in response
+    assert "ดูรายวิชาที่ตรงเงื่อนไขด้านล่าง" in response
+    assert "พบ 1 รายวิชา" not in response
     assert data["results"][0]["course"]["subject_code"] == "002-61"
 
 
@@ -551,7 +553,7 @@ def test_english_recap_uses_resolved_filters(chat_client):
     recap, response = data["message"].split("\n\n", 1)
     assert "Monday" in recap and "ending no later than 11:00" in recap
     assert "Is that right?" in recap and "please correct me" in recap
-    assert "I found" in response
+    assert "Here are the recommended courses" in response
 
 
 def test_recap_distinguishes_ge_and_snapshot_filters(chat_client):
