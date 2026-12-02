@@ -1,13 +1,7 @@
 import { LanguageProvider } from "./context/LanguageContext";
 import { useLanguage } from "./hooks/useLanguage";
 import { lazy, Suspense, useEffect, useState } from "react";
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Link,
-  useLocation,
-} from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { TimetableProvider } from "./context/TimetableContext";
 import { useAuth } from "./hooks/useAuth";
@@ -42,7 +36,6 @@ function TimetableNotice() {
   );
 }
 function Workspace() {
-  const { pathname } = useLocation();
   const { t } = useLanguage();
   const { ready, user, notice, demoStudent } = useAuth();
   const [metadata, setMetadata] = useState(null);
@@ -91,13 +84,6 @@ function Workspace() {
           {DEMO_MODE && (
             <div className="notice" role="status">
               {t("Demo timetables are saved in this browser.")}
-            </div>
-          )}
-          {pathname !== "/enrollments" && (
-            <div className="notice dataset-notice">
-              {t(
-                "KU Drive course snapshot. Academic year and semester are unconfirmed. Sections with missing or invalid schedules cannot be added.",
-              )}
             </div>
           )}
           <TimetableProvider

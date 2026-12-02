@@ -243,10 +243,6 @@ export const messages = [
   ["Unable to load the catalog", "ไม่สามารถโหลดข้อมูลรายวิชาได้"],
   ["Retry connection", "เชื่อมต่ออีกครั้ง"],
   ["Loading the course catalog…", "กำลังโหลดข้อมูลรายวิชา…"],
-  [
-    "KU Drive course snapshot. Academic year and semester are unconfirmed. Sections with missing or invalid schedules cannot be added.",
-    "ข้อมูลรายวิชาจาก KU Drive ยังไม่ยืนยันปีการศึกษาและภาคเรียน หมู่เรียนที่เวลาเรียนไม่ครบหรือไม่ถูกต้องจะเพิ่มลงตารางไม่ได้",
-  ],
   ["Review or clear saved timetable", "ตรวจสอบหรือล้างตารางที่บันทึกไว้"],
   ["Discover your next course", "ค้นหาวิชาที่อยากเรียน"],
   ["Search mode", "รูปแบบการค้นหา"],

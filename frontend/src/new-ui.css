@@ -207,10 +207,6 @@ fieldset {
   padding: 10px 4.5%;
   font-size: 0.76rem;
 }
-.dataset-notice {
-  border-bottom: none;
-  text-align: center;
-}
 .page-header {
   background: transparent;
   padding: 14px 4.5% 28px;
@@ -849,11 +845,6 @@ html[lang="th"] h1 {
   .nav-links .icon {
     width: 18px;
     height: 18px;
-  }
-  .dataset-notice {
-    font-size: 0.65rem;
-    padding: 9px 18px;
-    text-align: left;
   }
   .page-header {
     padding: 14px 18px 24px;
