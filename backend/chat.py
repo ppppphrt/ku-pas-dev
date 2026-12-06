@@ -19,6 +19,7 @@ from chat_guidance import (
     course_reference,
     normalized_title,
 )
+from chat_references import displayed_positions, referenced_codes
 from ge_master import course_names, exact_master_codes
 from schemas import Filters, StrictModel, TimeSlot, TimetableRef
 from search_diagnosis import section_blocker, summarize_blockers
@@ -88,6 +89,11 @@ GE_DEGREE_STATUS = re.compile(
     r"ครบ(?:ตาม|แล้ว|หรือ|ไหม|มั้ย|$)|ขาด|เหลือ(?:อีก)?\s*(?:กี่\s*(?:หน่วยกิต|วิชา)|หน่วยกิต|วิชา|อะไร|เท่าไหร่)"
     r"|พอ(?:หรือ|ไหม|มั้ย)|complete|enough|credits?\s+(?:short|left|remaining)"
     r"|(?:progress|requirements?).*(?:my|met)", re.I
+)
+GE_PROGRESS_FOLLOWUP = re.compile(
+    r"(?:(?:แล้ว|ส่วน)\s*(?:ge|gen[\s-]?ed|วิชาศึกษาทั่วไป|ศึกษาทั่วไป)\s*(?:ล่ะ|ละ)?"
+    r"|(?:what|how) about (?:my )?(?:ge|general education))\s*[\s?.!？]*",
+    re.I,
 )
 CREDIT_FILTER = re.compile(
     r"(?:(?P<qualifier>ไม่เกิน|สูงสุด|อย่างน้อย|ขั้นต่ำ|at most|up to|no more than|at least)\s*)?"
@@ -216,6 +222,7 @@ class ChatRequest(StrictModel):
     registered_course_codes: list[str] = Field(default_factory=list, max_length=100)
     dataset_version: str
     history: list[ChatTurn] = Field(default_factory=list, max_length=12)
+    recent_result_codes: list[str] = Field(default_factory=list, max_length=8)
     language: Literal["th", "en"] = "th"
 
 
@@ -1104,6 +1111,12 @@ def requested_course_codes(message):
     ))
 
 
+def is_degree_progress(message):
+    return bool(DEGREE_PROGRESS.search(message) or (
+        GE_DEGREE_TOPIC.search(message) and GE_DEGREE_STATUS.search(message)
+    ))
+
+
 def code_lookup_message(codes, results, language, master):
     found = {row["course"]["subject_code"] for row in results}
     absent = [code for code in codes if code not in found]
@@ -1175,8 +1188,9 @@ def respond_with_budget(
         return reply_without_search(GREETING_MESSAGE[body.language])
     if VAGUE_HELP.fullmatch(message):
         return reply_without_search(clarify_search, clarify=True)
-    if DEGREE_PROGRESS.search(message) or (
-        GE_DEGREE_TOPIC.search(message) and GE_DEGREE_STATUS.search(message)
+    previous_question = next((turn.content for turn in reversed(body.history) if turn.role == "user"), "")
+    if is_degree_progress(message) or (
+        GE_PROGRESS_FOLLOWUP.fullmatch(message) and is_degree_progress(previous_question)
     ):
         return {
             **reply_without_search(
@@ -1189,6 +1203,21 @@ def respond_with_budget(
 
     fields = question_fields(message)
     fact_codes, choices = fact_references(message, body.state.interest, catalog) if fields else ([], [])
+    explicit_codes = requested_course_codes(message)
+    positions = (
+        displayed_positions(message)
+        if not (explicit_codes or fact_codes or choices or RESET.search(message)) else []
+    )
+    contextual_codes = referenced_codes(positions, body.recent_result_codes, catalog.by_code)
+    if positions and not contextual_codes:
+        return reply_without_search(
+            "ขอชื่อวิชาเต็ม ๆ หรือรหัสวิชาได้ไหมครับ ผมยังจับคู่กับลำดับในผลค้นหาก่อนหน้าไม่ได้"
+            if thai else
+            "Could you give me the full course name or code? I couldn't match that position to the previous results.",
+            clarify=True,
+        )
+    if contextual_codes and fields:
+        fact_codes = contextual_codes
     if choices:
         versions = ", ".join(choices[:8])
         return reply_without_search(
@@ -1197,11 +1226,15 @@ def respond_with_budget(
             clarify=True,
         )
     if fields and not fact_codes and FOLLOWUP.fullmatch(message):
-        return reply_without_search(
-            "หมายถึงวิชาไหนครับ? ส่งชื่อหรือรหัสวิชามาได้เลย" if thai else "Which course do you mean? Send its name or code.",
-            clarify=True,
-        )
-    codes = fact_codes or requested_course_codes(message)
+        if len(body.recent_result_codes) == 1 and not explicit_codes:
+            fact_codes = referenced_codes([1], body.recent_result_codes, catalog.by_code)
+        if not fact_codes and not explicit_codes:
+            return reply_without_search(
+                "หมายถึงวิชาไหนครับ? ส่งชื่อเต็มหรือรหัสวิชามาได้เลย"
+                if thai else "Which course do you mean? Send the full name or code.",
+                clarify=True,
+            )
+    codes = fact_codes or explicit_codes or contextual_codes
     master = ge.master_names if ge.master_names is not None else course_names()
     if not codes:
         matches = exact_master_codes(body.message, master)
@@ -1520,6 +1553,8 @@ def respond_with_budget(
         if fact_codes:
             payload["retrieval"] = "course-facts"
             payload["answer_sources"] = [row["course"]["subject_code"] for row in results[:8]]
+        elif contextual_codes:
+            payload["retrieval"] = "course-reference"
         payload["state"] = (
             body.state.model_copy(update={"interest": codes[0]})
             if len(codes) == 1 and results else body.state

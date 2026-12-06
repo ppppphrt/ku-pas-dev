@@ -634,11 +634,49 @@ it("routes personal degree questions from general chat without calling course se
   await waitFor(() => expect(log.getAllByRole("link", progressLink)).toHaveLength(2));
   await user.type(input, "ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง{enter}");
   await waitFor(() => expect(log.getAllByRole("link", progressLink)).toHaveLength(3));
+  await user.type(input, "แล้ว GE ล่ะ{enter}");
+  await waitFor(() => expect(log.getAllByRole("link", progressLink)).toHaveLength(4));
   const link = log.getAllByRole("link", progressLink).at(-1);
   expect(requests).toEqual([]);
   await user.click(link);
   await screen.findByRole("heading", { name: "Degree progress" });
   expect(window.location.hash).toBe("#degree-chat");
+});
+
+it("sends the previous displayed courses in order when a user refers to a result", async () => {
+  window.history.replaceState({}, "", "/chat");
+  const requests = [];
+  const displayed = [courses[1], courses[0]];
+  server.use(
+    http.post(root + "/chat", async ({ request }) => {
+      const body = await request.json();
+      requests.push(body.recent_result_codes);
+      const isSearch = requests.length === 1;
+      return HttpResponse.json({
+        state: body.state,
+        retrieval: isSearch ? "hybrid" : "course-facts",
+        message: isSearch ? "Here are the options." : "Details for that course.",
+        search_context: {
+          scope: "catalog", interest: "", days: [], start_time: null, end_time: null,
+        },
+        results: (isSearch ? displayed : [displayed[1]]).map((course) => ({
+          course,
+          classification: { status: "unknown", groups: [], competencies: [] },
+          sections: [],
+        })),
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByRole("textbox", { name: "Ask about GE courses" });
+  await user.type(input, "Find programming courses{enter}");
+  await screen.findByText("Here are the options.");
+  await user.type(input, "Is the second one GE?{enter}");
+  await screen.findByText("Details for that course.");
+  await user.type(input, "What about the first one?{enter}");
+  const expected = displayed.map((row) => row.subject_code);
+  await waitFor(() => expect(requests).toEqual([[], expected, expected]));
 });
 
 it("answers SKE questions by informal course name in general chat", async () => {

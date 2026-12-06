@@ -321,6 +321,14 @@
       "title": "History",
       "type": "array"
     },
+    "recent_result_codes": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Recent Result Codes",
+      "type": "array"
+    },
     "language": {
       "default": "th",
       "enum": [

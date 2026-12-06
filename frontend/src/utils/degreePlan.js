@@ -159,6 +159,17 @@ export function degreeProgressIntent(question) {
   return degreeProgress.test(question) ? "total" : null;
 }
 
+export function contextualDegreeQuestion(question, previousQuestion, language) {
+  const geFollowup =
+    /^(?:(?:แล้ว|ส่วน)\s*(?:ge|gen[\s-]?ed|วิชาศึกษาทั่วไป|ศึกษาทั่วไป)\s*(?:ล่ะ|ละ)?|(?:what|how) about (?:my )?(?:ge|general education))\s*[\s?.!？]*$/i;
+  if (previousQuestion && degreeProgressIntent(previousQuestion) && geFollowup.test(question.trim())) {
+    return language === "th"
+      ? "GE ครบตามหลักสูตรหรือยัง"
+      : "Have I completed my GE requirements?";
+  }
+  return question;
+}
+
 export function curriculumProgressAnswer(question, report, l) {
   const intent = degreeProgressIntent(question) || "total";
   const groups = report.groups || [];

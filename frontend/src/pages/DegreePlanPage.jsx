@@ -17,6 +17,7 @@ import { api, errorMessage } from "../services/courseApi";
 import {
   assessCourse,
   confirmCourseChoice,
+  contextualDegreeQuestion,
   curriculumProgressAnswer,
   degreeProgressIntent,
   findPlanCourse,
@@ -514,6 +515,11 @@ export default function DegreePlanPage() {
   function ask(value) {
     const text = value.trim();
     if (!text || !report) return;
+    const contextualText = contextualDegreeQuestion(
+      text,
+      messages.at(-1)?.contextualText,
+      language,
+    );
     const previous = lastCourse.current || selected;
     const intent = scenarioIntent(text);
     const pending = pendingScenario.current;
@@ -522,7 +528,7 @@ export default function DegreePlanPage() {
         ? confirmCourseChoice(text, pending.choices)
         : null;
     const continuing = choice || (
-      pending && !pending.choices.length && !degreeProgressIntent(text) && scenarioNameReply(text)
+      pending && !pending.choices.length && !degreeProgressIntent(contextualText) && scenarioNameReply(text)
     );
     const outcome = intent.grade || (continuing && pending.grade);
     const delay = intent.delay || Boolean(continuing && pending.delay);
@@ -559,10 +565,13 @@ export default function DegreePlanPage() {
     } else if ((intent.impact || delay) && Object.keys(assumptions).length) {
       answer = scenarioAnswer(assumptions, impact, l, { delay });
     } else {
-      [answer, code] = planAnswer(text, report, availability, previous, l);
+      [answer, code] = planAnswer(contextualText, report, availability, previous, l);
     }
     if (code && code !== selected) select(code);
-    setMessages((old) => [...old.slice(-38), { question: text, answer }]);
+    setMessages((old) => [
+      ...old.slice(-38),
+      { question: text, contextualText, answer },
+    ]);
     setQuestion("");
   }
 
