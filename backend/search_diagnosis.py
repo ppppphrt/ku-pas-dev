@@ -10,6 +10,10 @@ REASONS = {
         "เจอรายวิชาที่เกี่ยวข้องในแค็ตตาล็อกบางเขน แต่ยังไม่พบวิชาที่ตรงเกณฑ์ GE หรือสมรรถนะที่เลือกในชุดข้อมูลนี้ครับ",
         "Related courses are in the Bangkhen catalog, but none match the selected GE or competency criteria in this snapshot.",
     ),
+    "english": (
+        "ยังไม่พบวิชาที่ตรงเงื่อนไขเมื่อเว้นวิชาภาษาอังกฤษครับ ลองปรับเงื่อนไขการค้นหาได้เลย",
+        "No courses matched after excluding English courses. Try adjusting your search filters.",
+    ),
     "faculty": (
         "เจอรายวิชาที่เกี่ยวข้อง แต่ไม่พบวิชาหรือหมู่เรียนที่ผ่านตัวกรองคณะครับ",
         "I found related courses, but no course or section matched the faculty filter.",

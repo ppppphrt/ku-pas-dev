@@ -94,6 +94,11 @@
       "title": "Interest",
       "type": "string"
     },
+    "exclude_english": {
+      "default": false,
+      "title": "Exclude English",
+      "type": "boolean"
+    },
     "verified_ge_only": {
       "default": false,
       "title": "Verified Ge Only",

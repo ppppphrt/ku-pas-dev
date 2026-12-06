@@ -41,6 +41,7 @@ const degreeQuestion =
 const initial = {
   interest: "",
   exclude_languages: false,
+  exclude_english: false,
   verified_ge_only: false,
   curriculum: null,
   group: null,
@@ -559,6 +560,14 @@ export default function ChatPage() {
             />
             {t("Exclude language courses")}
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={Boolean(state.exclude_english)}
+              onChange={(e) => update("exclude_english", e.target.checked)}
+            />
+            {t("Exclude English courses")}
+          </label>
           <p className="hint">
             {t(
               "ค้นหาทุกรายวิชาใน catalog บางเขนเป็นค่าเริ่มต้น สถานะ GE แสดงแยกในแต่ละวิชา",
@@ -780,6 +789,13 @@ export default function ChatPage() {
                     {t("Exclude language courses")}
                   </>
                 )}
+                {response.search_context.exclude_english &&
+                  !response.search_context.exclude_languages && (
+                    <>
+                      {" · "}
+                      {t("Exclude English courses")}
+                    </>
+                  )}
               </p>
             )}
           {hasSearchResultsPanel && (
