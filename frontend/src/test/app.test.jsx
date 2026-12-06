@@ -790,6 +790,41 @@ it("shows catalog courses with unknown GE and asks about reversed times before s
   expect(requests[1].state.interest).toBe("ญี่ปุ่น");
 });
 
+it("renders source links for an answer from the knowledge base", async () => {
+  localStorage.setItem("ku-language", "th");
+  server.use(
+    http.post(`${root}/chat`, async ({ request }) => {
+      const body = await request.json();
+      return HttpResponse.json({
+        state: body.state,
+        engine: "knowledge-base",
+        retrieval: "not-run",
+        message: "วิชาบังคับก่อนคือวิชาที่ต้องผ่านก่อน",
+        results: [],
+        knowledge_sources: [
+          {
+            label: "ข้อบังคับปริญญาตรี มก.",
+            url: "https://registrar.ku.ac.th/edu-rules",
+          },
+        ],
+      });
+    }),
+  );
+  window.history.replaceState({}, "", "/chat");
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByLabelText("ถามเรื่องรายวิชา GE");
+  const send = screen.getByRole("button", { name: "ส่งข้อความ" });
+  await user.type(input, "วิชาบังคับก่อนคืออะไร");
+  await waitFor(() => expect(send).toBeEnabled());
+  await user.click(send);
+
+  expect(
+    await screen.findByRole("link", { name: "ข้อบังคับปริญญาตรี มก." }),
+  ).toHaveAttribute("href", "https://registrar.ku.ac.th/edu-rules");
+  expect(screen.queryByRole("button", { name: "ดูผลลัพธ์" })).toBeNull();
+});
+
 it.each([
   ["หาวิชาที่ตรงใจ", /บอกความสนใจมาได้เลย/, "ถ่ายรูป", "สนใจ ถ่ายรูป"],
   [

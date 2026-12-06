@@ -1,0 +1,66 @@
+{
+  "prerequisite-retake": {
+    "title": {"th": "ลงเรียนซ้ำพร้อมวิชาต่อเนื่อง", "en": "Retaking a prerequisite alongside its follow-on course"},
+    "answer": {
+      "th": "ตามข้อบังคับปริญญาตรี มก. พ.ศ. 2566 ข้อ 11.2 ถ้าได้ F ในวิชาบังคับก่อนเมื่อภาคเรียนก่อน สามารถขอลงเรียนซ้ำควบคู่กับวิชาต่อเนื่องได้เมื่ออาจารย์ประจำวิชาให้ความเห็นชอบ ถ้าลงคู่กันแล้วถอนวิชาบังคับก่อน ต้องถอนวิชาต่อเนื่องพร้อมกันตามข้อ 11.3 ให้ตรวจว่าข้อบังคับฉบับนี้ใช้กับรุ่นและหลักสูตรของคุณด้วยครับ",
+      "en": "Under KU’s 2023 undergraduate regulations, clause 11.2 allows students who earned an F in the prerequisite in the preceding semester to request concurrent enrollment in both courses with instructor approval. Clause 11.3 requires withdrawing both courses together if you withdraw the prerequisite. Check which regulations apply to your cohort and program."
+    },
+    "sources": [
+      {"th": "ข้อบังคับปริญญาตรี มก. พ.ศ. 2566 ข้อ 11", "en": "KU undergraduate regulations, 2023, clause 11", "url": "https://registrar.ku.ac.th/wp-content/uploads/2023/07/Kasetsart-University-Regulations-2566-sign.pdf#page=5"}
+    ]
+  },
+  "prerequisite": {
+    "title": {"th": "วิชาบังคับก่อน", "en": "Prerequisites"},
+    "answer": {
+      "th": "วิชาบังคับก่อนคือรายวิชาที่ต้องผ่านก่อนลงวิชาต่อเนื่อง ตามเงื่อนไขของรายวิชา ส่วน GE หรือวิชาศึกษาทั่วไปคือหมวดที่ใช้จัดประเภทและนับหน่วยกิตในหลักสูตร ให้ดูช่องวิชาบังคับก่อนสำหรับลำดับการเรียน และดูหมวด GE สำหรับการนับหน่วยกิตครับ",
+      "en": "A prerequisite is a course you must pass before enrolling in the follow-on course. General Education (GE) is a curriculum category used to classify courses and count credits. Check prerequisites to plan the order of your courses, and check the GE category to see how the credits count."
+    },
+    "sources": [
+      {"th": "ข้อบังคับปริญญาตรี มก. พ.ศ. 2566 ข้อ 11.1", "en": "KU undergraduate regulations, 2023, clause 11.1", "url": "https://registrar.ku.ac.th/wp-content/uploads/2023/07/Kasetsart-University-Regulations-2566-sign.pdf#page=5"},
+      {"th": "หมวดวิชาศึกษาทั่วไป มก.", "en": "KU General Education", "url": "https://registrar.ku.ac.th/ge-nisit"}
+    ]
+  },
+  "credit-limit": {
+    "title": {"th": "เพดานหน่วยกิตต่อภาคเรียน", "en": "Credit limits per semester"},
+    "answer": {
+      "th": "ตามข้อบังคับปริญญาตรี มก. พ.ศ. 2566 ข้อ 9.3 ภาคปกติลงได้ไม่เกิน 22 หน่วยกิต ภาคปกติสุดท้ายก่อนจบอาจลงได้ถึง 25 หน่วยกิตตามเงื่อนไข ภาคฤดูร้อนมีเพดาน 9 หน่วยกิต โดยสำนักบริหารการศึกษาระบุขั้นตอนยื่นคำร้องสำหรับกรณีเกิน 7 หน่วยกิต ให้ตรวจแผนและข้อบังคับที่ใช้กับรุ่นของคุณครับ",
+      "en": "Under KU’s 2023 undergraduate regulations, clause 9.3 generally caps regular semesters at 22 credits. The last regular semester before graduation may allow up to 25 credits under the stated conditions. The summer cap is 9 credits, and the registrar publishes a petition procedure for taking more than 7. Check the study plan and regulations for your program and cohort."
+    },
+    "sources": [
+      {"th": "ข้อบังคับปริญญาตรี มก. พ.ศ. 2566 ข้อ 9.3", "en": "KU undergraduate regulations, 2023, clause 9.3", "url": "https://registrar.ku.ac.th/wp-content/uploads/2023/07/Kasetsart-University-Regulations-2566-sign.pdf#page=4"},
+      {"th": "ขั้นตอนยื่นคำร้องลงทะเบียน", "en": "KU registration petitions", "url": "https://registrar.ku.ac.th/regis"}
+    ]
+  },
+  "registration": {
+    "title": {"th": "เงื่อนไขก่อนลงทะเบียนเรียน", "en": "Before registering for courses"},
+    "answer": {
+      "th": "ก่อนลงทะเบียนใน MyKU ให้ตรวจสถานภาพและสิทธิ์ลงทะเบียน ค่าธรรมเนียมหรือผลการขอผ่อนผัน และรอบลงทะเบียนของตัวเอง สำหรับแต่ละวิชาให้เช็กหมู่ที่เปิดในเทอมนี้ ที่นั่ง เงื่อนไขของหมู่ วิชาบังคับก่อน เวลาเรียนที่อาจชน และหน่วยกิตรวมครับ",
+      "en": "Before registering in MyKU, check your student status and eligibility, tuition payment or approved deferment, and registration window. For each course, check current sections and seats, section restrictions, prerequisites, timetable overlaps, and your total credits."
+    },
+    "sources": [
+      {"th": "ขั้นตอนลงทะเบียนเรียน มก.", "en": "KU registration procedure", "url": "https://registrar.ku.ac.th/regis"},
+      {"th": "ตารางเรียนทางการ", "en": "Official KU class schedule", "url": "https://registrar.ku.ac.th/class"},
+      {"th": "ระบบ MyKU", "en": "MyKU", "url": "https://my.ku.th/"}
+    ]
+  },
+  "general-education": {
+    "title": {"th": "หมวดวิชาศึกษาทั่วไป", "en": "General Education"},
+    "answer": {
+      "th": "GE ย่อมาจาก General Education หรือหมวดวิชาศึกษาทั่วไป หน่วยกิตหมวดนี้นับตามเกณฑ์ GE ของหลักสูตร ส่วนวิชาภาคหรือวิชาเฉพาะนับตามโครงสร้างของสาขา ให้ตรวจปีหลักสูตรด้วย เพราะเกณฑ์และการจัดหมวดอาจต่างกันครับ",
+      "en": "GE stands for General Education. Its credits count toward the GE requirements of your curriculum. Program-specific courses count toward the requirements set by your major. Check your curriculum year because the requirements and categories can vary."
+    },
+    "sources": [
+      {"th": "หมวดวิชาศึกษาทั่วไป มก.", "en": "KU General Education", "url": "https://registrar.ku.ac.th/ge-nisit"}
+    ]
+  },
+  "degree-progress": {
+    "title": {"th": "อ่านกราฟแผนหลักสูตรใน KU-PAS", "en": "Reading the KU-PAS degree plan"},
+    "answer": {
+      "th": "ในหน้าแผนหลักสูตร ให้เริ่มจากดูหน่วยกิตที่ผ่านแล้วและที่ยังขาดแยกตามหมวด จากนั้นเลือกวิชาในกราฟเพื่อดูวิชาที่ต้องเรียนก่อนและวิชาต่อเนื่อง แผนตัวอย่างใช้หลักสูตร SKE พ.ศ. 2565 ผลของนิสิตแต่ละคนขึ้นกับหลักสูตรและผลการเรียนของตนเองครับ",
+      "en": "On the degree plan page, start with earned and remaining credits by category. Then select a course in the graph to see its prerequisites and follow-on courses. The sample uses the 2022 SKE curriculum. Individual progress depends on your own curriculum and grades."
+    },
+    "sources": [
+      {"th": "หน้าแผนหลักสูตรและแผนตัวอย่าง SKE", "en": "Degree plan and SKE example", "url": "/degree-plan"}
+    ]
+  }
+}

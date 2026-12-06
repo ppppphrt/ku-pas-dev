@@ -114,6 +114,7 @@ export const messages = [
   ["Current topic:", "คำค้นปัจจุบัน:"],
   ["Exclude language courses", "เว้นวิชาภาษา"],
   ["Exclude English courses", "เว้นวิชาภาษาอังกฤษ"],
+  ["Answer sources", "แหล่งอ้างอิงคำตอบ"],
   ["Any time", "ทุกช่วงเวลา"],
   ["Any interest", "ทุกความสนใจ"],
   ["Bangkhen catalog", "catalog บางเขน"],

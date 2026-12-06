@@ -20,6 +20,7 @@ from chat_guidance import (
     normalized_title,
 )
 from ge_master import course_names, exact_master_codes
+from knowledge_base import article_sources, find_article
 from schemas import Filters, StrictModel, TimeSlot, TimetableRef
 from search_diagnosis import section_blocker, summarize_blockers
 from timetable_alternatives import section_available, suggest_switches
@@ -1157,6 +1158,13 @@ def respond_with_budget(
         return reply_without_search(GREETING_MESSAGE[body.language])
     if VAGUE_HELP.fullmatch(message):
         return reply_without_search(clarify_search, clarify=True)
+    if article := find_article(message):
+        return {
+            **reply_without_search(article["answer"][body.language]),
+            "engine": "knowledge-base",
+            "understanding_engine": "knowledge-base",
+            "knowledge_sources": article_sources(article, body.language),
+        }
 
     fields = question_fields(message)
     fact_codes, choices = fact_references(message, body.state.interest, catalog) if fields else ([], [])

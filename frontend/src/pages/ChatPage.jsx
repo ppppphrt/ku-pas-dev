@@ -423,6 +423,7 @@ export default function ChatPage() {
           id: assistantId,
           text: data.message,
           feedbackReceipt: data.feedback_receipt,
+          knowledgeSources: data.knowledge_sources,
           results: data.needs_clarification ? [] : data.results,
         },
       ]);
@@ -445,6 +446,7 @@ export default function ChatPage() {
                   ...entry,
                   text: finalAnswer.message,
                   feedbackReceipt: finalAnswer.feedback_receipt,
+                  knowledgeSources: finalAnswer.knowledge_sources,
                   results: finalAnswer.needs_clarification
                     ? []
                     : finalAnswer.results,
@@ -852,10 +854,27 @@ export default function ChatPage() {
                         : t("Ask about your degree plan")}
                     </Link>
                   </div>
-                ) : entry.results?.length ? (
+                ) : entry.results?.length || entry.knowledgeSources?.length ? (
                   <div className="chat-bubble assistant chat-listed-answer">
                     <p>{entry.text}</p>
-                    <ChatCourseList results={entry.results} />
+                    {entry.results?.length > 0 && (
+                      <ChatCourseList results={entry.results} />
+                    )}
+                    {entry.knowledgeSources?.length > 0 && (
+                      <ul aria-label={t("Answer sources")}>
+                        {entry.knowledgeSources.map(({ label, url }) => (
+                          <li key={url}>
+                            {url.startsWith("/") ? (
+                              <Link to={url}>{label}</Link>
+                            ) : (
+                              <a href={url} target="_blank" rel="noreferrer">
+                                {label}
+                              </a>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                 ) : (
                   <p className={`chat-bubble ${entry.role}`}>{entry.text}</p>
