@@ -11,6 +11,7 @@ import RequiredCourses from "../components/RequiredCourses";
 import { DAYS } from "../utils/timetable";
 import {
   confirmCourseChoice,
+  contextualDegreeQuestion,
   degreeProgressIntent,
   resolvePlanCourse,
 } from "../utils/degreePlan";
@@ -41,6 +42,17 @@ const days = {
 };
 const greeting =
   /^(?:(?:สวัสดี|หวัดดี)(?:\s*(?:ครับ|ค่ะ|คะ|จ้า|จ้ะ))?|(?:hi|hello|hey)(?:\s+there)?)[\s.!?…！？]*$/i;
+
+function resultReferenceCodes(response) {
+  if (
+    response.search_context &&
+    !response.needs_clarification &&
+    !["course-facts", "course-reference"].includes(response.retrieval)
+  ) {
+    return response.results.slice(0, 8).map(({ course }) => course.subject_code);
+  }
+}
+
 const initial = {
   interest: "",
   exclude_languages: false,
@@ -287,9 +299,15 @@ export default function ChatPage() {
 
   async function send(text = message, displayText = text) {
     if (!text.trim() || pending.current) return;
+    const lastAnswer = messages.at(-1);
+    const planQuestion = contextualDegreeQuestion(
+      text,
+      lastAnswer?.planQuestion,
+      language,
+    );
     const intent = scenarioIntent(text);
-    const progress = degreeProgressIntent(text);
-    const previous = messages.at(-1)?.scenario;
+    const progress = degreeProgressIntent(planQuestion);
+    const previous = lastAnswer?.scenario;
     const choosing =
       previous?.choices && confirmCourseChoice(text, previous.choices);
     if (
@@ -319,7 +337,7 @@ export default function ChatPage() {
             "This question needs your grades and curriculum. Open your degree plan to check the credits and courses you still need.",
           ),
           privatePlan: true,
-          planQuestion: text,
+          planQuestion,
         },
       ]);
       return;
@@ -382,6 +400,10 @@ export default function ChatPage() {
         message: searchText.length <= 1000 ? searchText : text,
         conversation_id: conversationId,
         language,
+        recent_result_codes:
+          messages.findLast(
+            (entry) => entry.privatePlan || Array.isArray(entry.referenceCodes),
+          )?.referenceCodes || [],
         history: messages
           .filter((entry) => !entry.failed && !entry.privatePlan)
           .slice(-12)
@@ -427,6 +449,7 @@ export default function ChatPage() {
           text: data.message,
           feedbackReceipt: data.feedback_receipt,
           results: data.needs_clarification ? [] : data.results,
+          referenceCodes: resultReferenceCodes(data),
         },
       ]);
       setResponse(data);
@@ -448,6 +471,7 @@ export default function ChatPage() {
                   ...entry,
                   text: finalAnswer.message,
                   feedbackReceipt: finalAnswer.feedback_receipt,
+                  referenceCodes: resultReferenceCodes(finalAnswer),
                   results: finalAnswer.needs_clarification
                     ? []
                     : finalAnswer.results,

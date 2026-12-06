@@ -51,19 +51,68 @@ def ask(client, message, **kwargs):
 @pytest.mark.parametrize("message", [
     "ตอนนี้เราขาดวิชาอะไรอีกบ้าง ถึงจะยื่นจบได้",
     "ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง",
+    "แล้ว GE ล่ะ",
 ])
 def test_progress_questions_never_reuse_course_search(chat_client, monkeypatch, message):
     import chat
 
     monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("Progress requires a plan"))
     state = {"interest": "อังกฤษ", "exclude_english": True, "verified_ge_only": True}
-    response = ask(chat_client, message, state=state)
+    response = ask(chat_client, message, state=state, history=[
+        {"role": "user", "content": "เหลืออีกกี่หน่วยกิตถึงจะจบ"},
+        {"role": "assistant", "content": "เปิดแผนหลักสูตรเพื่อดูผลการเรียน"},
+    ])
     response.raise_for_status()
     data = response.json()
     assert data["degree_plan_required"]
     assert data["retrieval"] == "not-run"
     assert data["results"] == []
     assert data["state"]["interest"] == "อังกฤษ"
+
+
+@pytest.mark.parametrize(("message", "expected"), [
+    ("ตัวที่สองมีวิชาบังคับก่อนอะไรไหม", "001-61"),
+    ("วิชาที่ ๑ มีเวลาเรียนวันไหน", "003-61"),
+    ("ขอดูตัวสุดท้าย", "002-61"),
+    ("Is the second one GE?", "001-61"),
+])
+def test_chat_resolves_a_reference_against_display_order(chat_client, monkeypatch, message, expected):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("A card identifies the course"))
+    data = ask(
+        chat_client, message, recent_result_codes=["003-61", "001-61", "002-61"],
+        state={"interest": "อังกฤษ", "exclude_english": True, "verified_ge_only": True},
+    ).json()
+    assert [row["course"]["subject_code"] for row in data["results"]] == [expected]
+    assert data["retrieval"] in {"course-reference", "course-facts"}
+    assert data["state"]["verified_ge_only"]
+
+
+@pytest.mark.parametrize(("message", "codes"), [
+    ("ตัวที่สองมีวิชาบังคับก่อนอะไรไหม", []),
+    ("วิชาที่ 4 เป็น GE ไหม", ["003-61", "001-61"]),
+    ("อันที่สองเวลาเรียนกี่โมง", ["003-61", "missing"]),
+    ("วิชานี้มีวิชาบังคับก่อนไหม", ["003-61", "001-61"]),
+])
+def test_uncertain_course_context_asks_for_full_name(chat_client, monkeypatch, message, codes):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("Ambiguous course context"))
+    data = ask(chat_client, message, recent_result_codes=codes).json()
+    assert data["needs_clarification"]
+    assert not data["results"]
+    assert "ชื่อ" in data["message"]
+
+
+@pytest.mark.parametrize("message", [
+    "หารายวิชา 3 หน่วยกิต", "สัปดาห์ที่สอง", "find a course 3 credits",
+    "ดูวิชา 01219366-65", "เลือกคณะวิทยาศาสตร์", "หาวิชา 2–3 หน่วยกิต",
+])
+def test_unrelated_numbers_are_not_card_positions(message):
+    from chat_references import displayed_positions
+
+    assert not displayed_positions(message)
 
 
 def test_followup_and_reset():
