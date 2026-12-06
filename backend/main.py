@@ -25,6 +25,7 @@ from enrollments import EnrollmentService
 from enrollments import install_routes as install_enrollment_routes
 from feedback import FeedbackService, install_routes
 from ge_progress import GEProgressRequest, lookup_ge_courses
+from knowledge_base import article_sources, articles
 from ku_student import KUStudentLogin
 from ku_student import available as ku_student_available
 from ku_student import install_routes as install_ku_student_routes
@@ -354,6 +355,18 @@ def create_app(
     def ge_courses(body: GEProgressRequest):
         c = catalog()
         return lookup_ge_courses(c, app.state.ge or GEData.unavailable(c), body.codes)
+
+    @app.get("/knowledge", tags=["Chat"])
+    def knowledge(language: Literal["th", "en"] = "th"):
+        return [
+            {
+                "id": key,
+                "title": article["title"][language],
+                "answer": article["answer"][language],
+                "sources": article_sources(article, language),
+            }
+            for key, article in articles().items()
+        ]
 
     @app.post("/chat", tags=["Chat"])
     def chat(body: ChatRequest, quick: bool = False, ge_mode: Literal["browse", "fit"] | None = None):
