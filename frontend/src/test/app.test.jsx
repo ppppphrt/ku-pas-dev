@@ -627,9 +627,14 @@ it("routes personal degree questions from general chat without calling course se
   render(<App />);
   const input = await screen.findByRole("textbox", { name: "Ask about GE courses" });
   await user.type(input, "เหลืออีกกี่หน่วยกิตถึงจบ{enter}");
-  const link = await within(screen.getByRole("log")).findByRole("link", {
-    name: "Ask about your degree plan",
-  });
+  const log = within(screen.getByRole("log"));
+  const progressLink = { name: "Ask about your degree plan" };
+  await log.findByRole("link", progressLink);
+  await user.type(input, "ตอนนี้เราขาดวิชาอะไรอีกบ้าง ถึงจะยื่นจบได้{enter}");
+  await waitFor(() => expect(log.getAllByRole("link", progressLink)).toHaveLength(2));
+  await user.type(input, "ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง{enter}");
+  await waitFor(() => expect(log.getAllByRole("link", progressLink)).toHaveLength(3));
+  const link = log.getAllByRole("link", progressLink).at(-1);
   expect(requests).toEqual([]);
   await user.click(link);
   await screen.findByRole("heading", { name: "Degree progress" });
@@ -657,6 +662,7 @@ it("answers SKE questions by informal course name in general chat", async () => 
           { code: "01219115", name: "ปฏิบัติการการโปรแกรมคอมพิวเตอร์ I", state: "passed", requirements: [] },
           { code: "01219241", name: "กระบวนการพัฒนาซอฟต์แวร์เชิงเดี่ยว", state: "pending",
             requirements: [{ code: "01219116", type: "pre", status: "blocked" }] },
+          { code: "01219366", name: "วิศวกรรมความรู้", name_en: "Knowledge Engineering", state: "pending", requirements: [] },
         ],
       });
     }),
@@ -679,6 +685,14 @@ it("answers SKE questions by informal course name in general chat", async () => 
   expect(options).not.toHaveTextContent("01219115");
   await user.type(input, "โปรแกรมมิ่ง 2{enter}");
   expect(await log.findByText(/กรณีสมมติ 01219116 = W/)).toBeVisible();
+  await user.type(input, "แล้วถ้าถอน ke ล่ะ ต้องเรียนเพิ่มปีมั้ย{enter}");
+  expect(await log.findByText(/วิศวกรรมความรู้ \(01219366\)/)).toBeVisible();
+  await user.type(input, "knowledge engineer อะ ถ้าถอนออกต้องเรียนเพิ่มอีกปีมั้ย{enter}");
+  await waitFor(() => expect(log.getAllByText(/วิศวกรรมความรู้ \(01219366\)/)).toHaveLength(2));
+  await user.type(input, "ถ้าถอน xyz จะกระทบอะไร{enter}");
+  expect(await log.findByText(/ขอชื่อวิชาเต็ม ๆ ได้ไหมครับ/)).toBeVisible();
+  await user.type(input, "วิศวกรรมความรู้{enter}");
+  await waitFor(() => expect(log.getAllByText(/วิศวกรรมความรู้ \(01219366\)/)).toHaveLength(3));
   expect(calls).toEqual(["coop"]);
 });
 

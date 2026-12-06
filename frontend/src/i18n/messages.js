@@ -807,8 +807,8 @@ export const messages = [
   ["Ask about your degree plan", "ถามแผนการเรียน"],
   ["Open SKE example", "เปิดเดโมแผน SKE"],
   [
-    "Open your private degree plan to answer using your grades and curriculum.",
-    "เปิดแผนหลักสูตรส่วนตัวเพื่อตอบคำถามจากเกรดและหลักสูตรของคุณ",
+    "This question needs your grades and curriculum. Open your degree plan to check the credits and courses you still need.",
+    "คำถามนี้ต้องใช้ผลการเรียนและหลักสูตรของคุณครับ เปิดแผนหลักสูตรเพื่อเช็กว่ายังขาดวิชาและหน่วยกิตอะไรบ้าง",
   ],
   [
     "Use the private access code issued to you for the pilot. Each code can retrieve only its assigned student's courses.",

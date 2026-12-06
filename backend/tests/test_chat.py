@@ -48,6 +48,24 @@ def ask(client, message, **kwargs):
     return client.post("/chat", json={"message": message, "dataset_version": "test-v1", **kwargs})
 
 
+@pytest.mark.parametrize("message", [
+    "ตอนนี้เราขาดวิชาอะไรอีกบ้าง ถึงจะยื่นจบได้",
+    "ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง",
+])
+def test_progress_questions_never_reuse_course_search(chat_client, monkeypatch, message):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("Progress requires a plan"))
+    state = {"interest": "อังกฤษ", "exclude_english": True, "verified_ge_only": True}
+    response = ask(chat_client, message, state=state)
+    response.raise_for_status()
+    data = response.json()
+    assert data["degree_plan_required"]
+    assert data["retrieval"] == "not-run"
+    assert data["results"] == []
+    assert data["state"]["interest"] == "อังกฤษ"
+
+
 def test_followup_and_reset():
     state = local_parse("สนใจภาษา", ChatState())
     state = local_parse("เฉพาะวันศุกร์ 09:00-16:00", state)

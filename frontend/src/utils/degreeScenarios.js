@@ -139,8 +139,8 @@ export function scenarioIntent(question) {
 export function scenarioCoursePrompt(candidates, l) {
   if (candidates.length < 2) {
     return l(
-      "ขอชื่อวิชาที่อยากจำลองหน่อยครับ เช่น “ถ้าถอนโปรแกรมมิ่ง 1 จะกระทบอะไร”",
-      "Which course are you asking about? For example, “What if I drop Programming 1?”",
+      "ขอชื่อวิชาเต็ม ๆ ได้ไหมครับ ผมยังจับคู่กับรายวิชาในแผนไม่ได้ พิมพ์ชื่อเต็มหรือรหัสวิชามา แล้วผมจะช่วยเช็กผลกระทบต่อให้ครับ",
+      "Could you give me the full course name? I couldn't match it to a course in the plan. Reply with the name or code and I'll continue checking the impact.",
     );
   }
   return [
@@ -155,6 +155,15 @@ export function scenarioCoursePrompt(candidates, l) {
           `${index + 1}. ${l(course.name, course.name_en || course.name)} (${course.code})`,
       ),
   ].join("\n");
+}
+
+export function scenarioNameReply(question) {
+  return (
+    question.trim().length <= 100 &&
+    !/[?？]|^(?:อยาก(?:หา|เรียน|ได้)|หา(?:ราย)?วิชา|แนะนำ|สนใจ|วันไหน|สวัสดี|เริ่มใหม่|find\b|search\b|recommend\b|hi\b|hello\b)/i.test(
+      question.trim(),
+    )
+  );
 }
 
 export function scenarioAnswer(

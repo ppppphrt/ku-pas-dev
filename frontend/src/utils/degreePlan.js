@@ -144,10 +144,135 @@ const localDigits = (text) =>
 
 const romanLevels = { i: "1", ii: "2", iii: "3", iv: "4" };
 const thaiLevels = { หนึ่ง: "1", สอง: "2", สาม: "3", สี่: "4" };
+const geName =
+  /ศึกษาทั่วไป|เจนเอด|(?<![a-z])(?:ge|gen[\s-]?ed|general education)(?![a-z])/i;
+const geProgress =
+  /ครบ(?:ตาม|แล้ว|หรือ|ไหม|มั้ย|$)|ขาด|เหลือ(?:อีก)?\s*(?:กี่\s*(?:หน่วยกิต|วิชา)|หน่วยกิต|วิชา|อะไร|เท่าไหร่)|พอ(?:หรือ|ไหม|มั้ย)|complete|enough|credits?\s+(?:short|left|remaining)|(?:progress|requirements?).*(?:my|met)/i;
+const missingCourses =
+  /(?:ขาด|เหลือ)\s*(?:ราย)?วิชา\s*(?:อะไร|ไหน|ใด|อีก)|ต้องเรียน\s*(?:(?:ราย)?วิชา\s*)?อะไร(?:อีก|.*(?:จบ|ขาด))|(?:what|which) courses?.*(?:left|still need|missing|graduate)/i;
+const degreeProgress =
+  /เหลือ(?:อีก)?\s*กี่\s*หน่วยกิต|เหลือ\s*หน่วยกิตเท่า(?:ไหร่|ไร)|หน่วยกิต.*(?:พอจบ|จะจบ)|ครบ\s*(?:ตาม\s*)?หลักสูตร|ความครบถ้วนของหลักสูตร|ยื่นจบ(?:ได้|หรือยัง|ไหม|มั้ย)|ดู(?:ผลการเรียน|เกรด)(?:ของ)?(?:ฉัน|ผม|เรา)|my degree progress|credits? (?:do i have )?(?:left|to graduate)|how many credits.*graduat|can i (?:apply to )?graduate/i;
+
+export function degreeProgressIntent(question) {
+  if (geName.test(question) && geProgress.test(question)) return "ge";
+  if (missingCourses.test(question)) return "courses";
+  return degreeProgress.test(question) ? "total" : null;
+}
+
+export function curriculumProgressAnswer(question, report, l) {
+  const intent = degreeProgressIntent(question) || "total";
+  const groups = report.groups || [];
+  const ge =
+    intent === "ge" ? groups.find(({ name }) => geName.test(name)) : null;
+  if (intent === "ge" && !ge) {
+    return l(
+      "รายงานนี้ยังไม่ระบุหมวด GE จึงยังสรุปความครบถ้วนของหมวดนี้ไม่ได้ครับ",
+      "This report does not identify a GE group, so its completion cannot be confirmed.",
+    );
+  }
+  const missing = (ge ? ge.children || [] : groups).filter(
+    ({ remaining }) => remaining > 0,
+  );
+  const summary = ge
+    ? l(
+        ge.remaining > 0
+          ? "ตามรายงานนี้ GE ยังไม่ครบ"
+          : "ตามรายงานนี้ หน่วยกิต GE ที่นับได้ครบตามเกณฑ์",
+        ge.remaining > 0
+          ? "GE is incomplete in this report."
+          : "Counted GE credits meet the requirements in this report.",
+      ) +
+      "\n" +
+      l(
+        "นับได้ " +
+          ge.earned +
+          "/" +
+          ge.required +
+          " หน่วยกิต · ยังขาด " +
+          ge.remaining +
+          " หน่วยกิต",
+        ge.earned +
+          "/" +
+          ge.required +
+          " credits counted · " +
+          ge.remaining +
+          " still needed",
+      )
+    : l(
+        "นับได้ " +
+          report.earned +
+          " หน่วยกิต · ยังขาดตามรายงาน " +
+          report.remaining +
+          " หน่วยกิต",
+        report.earned +
+          " credits counted · " +
+          report.remaining +
+          " still needed in this report",
+      );
+  const byGroup = missing.map(({ name, remaining }) =>
+    l(
+      name + " · ขาด " + remaining + " หน่วยกิต",
+      name + " · " + remaining + " credits short",
+    ),
+  );
+  if (intent === "courses") {
+    const candidates = report.courses.filter(
+      (row) =>
+        row.state !== "passed" &&
+        row.group &&
+        missing.some(
+          ({ id }) => row.group === id || row.group.startsWith(id + "."),
+        ),
+    );
+    if (candidates.length) {
+      byGroup.push(
+        l(
+          "รายวิชาที่ยังไม่ผ่านในหมวดที่ขาด (ตัวอย่างจากแผน)",
+          "Examples of courses not yet passed in the incomplete groups",
+        ),
+        ...candidates
+          .slice(0, 8)
+          .map((row) =>
+            [
+              row.code,
+              row.name,
+              row.state === "in_progress"
+                ? l("(กำลังเรียน)", "(In progress)")
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          ),
+      );
+    }
+  }
+  return [
+    report.sample &&
+      l("อ้างอิงข้อมูลตัวอย่างในแผน", "Based on the sample plan."),
+    summary,
+    ...byGroup,
+    Boolean(report.review_codes?.length) &&
+      l(
+        "ยังมีรายวิชาที่ต้องตรวจการนับหน่วยกิตเพิ่มเติม",
+        "Some courses still need a credit review.",
+      ),
+    /ยื่นจบ|(?:apply to )?graduate/i.test(question) &&
+      l(
+        "ให้ตรวจเงื่อนไขการยื่นจบกับหลักสูตรและทะเบียนอีกครั้งครับ",
+        "Confirm graduation application requirements with your program and registrar.",
+      ),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 function normalizeName(text) {
   return localDigits(text)
     .toLowerCase()
+    .replace(
+      /วิศวกรรมความรู้|(?<![a-z\d])(?:knowledge\s+engineer(?:ing)?|k\.?\s*e\.?)(?![a-z\d])/g,
+      " knowledgeengineering ",
+    )
     .replace(
       /(?:การ\s*)?(?:เขียน\s*)?โปรแกรม(?:มิ่ง|มิง|คอมพิวเตอร์)?|\b(?:computer\s+)?programming\b|\bprog\b/g,
       " programming ",
