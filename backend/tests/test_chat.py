@@ -956,6 +956,44 @@ def test_language_exclusion_can_be_carried_or_cleared():
     assert not local_parse("เริ่มใหม่", state).exclude_languages
 
 
+def test_thai_ge_search_excludes_english_only(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    monkeypatch.setattr(chat.chat_llm, "structured", lambda *args: pytest.fail("Unexpected LLM call"))
+    catalog, ge = chat_client.app.state.catalog, chat_client.app.state.ge
+    for code, title in [
+        ("001-61", "Evolution of English Literature"),
+        ("002-61", "Japanese I"),
+        ("003-61", "Statistics"),
+    ]:
+        catalog.by_code[code]["subject_name_en"] = title
+        ge.courses[code]["status"] = "verified"
+
+    data = ask(
+        chat_client,
+        "อยากหาวิชาศึกษาทั่วไปที่ไม่ใช่ภาษาอังกฤษ วันไหนก็ได้ พอจะมีไหม",
+        state={"interest": "อังกฤษ", "days": ["Fri"]},
+    ).json()
+
+    assert data["engine"] == "local-rules-fast"
+    assert data["state"]["interest"] == ""
+    assert data["state"]["days"] == []
+    assert data["search_context"]["scope"] == "verified-ge"
+    assert data["search_context"]["exclude_english"]
+    assert {row["course"]["subject_code"] for row in data["results"]} == {"002-61", "003-61"}
+    assert "เว้นวิชาภาษาอังกฤษ" in data["message"]
+
+
+def test_english_exclusion_persists_until_reincluded():
+    state = local_parse("หา GE ไม่เอาภาษา อังกฤษ", ChatState())
+    assert state.exclude_english and not state.exclude_languages
+    assert local_parse("เฉพาะวันพฤหัสบดี", state).exclude_english
+    assert not local_parse("รวมภาษาอังกฤษด้วย", state).exclude_english
+    assert not local_parse("อยากเรียนภาษาอังกฤษ", state).exclude_english
+    assert not local_parse("เริ่มใหม่", state).exclude_english
+
+
 def test_ge_fit_suggests_switching_a_planned_section_only(chat_client):
     catalog = chat_client.app.state.catalog
     planned = catalog.by_code["001-61"]
