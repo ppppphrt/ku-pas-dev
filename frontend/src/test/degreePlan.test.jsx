@@ -7,6 +7,7 @@ import DegreePlanPage from "../pages/DegreePlanPage";
 import { api } from "../services/courseApi";
 import {
   assessCourse,
+  curriculumProgressAnswer,
   freeWindows,
   planAvailability,
   resolvePlanCourse,
@@ -88,6 +89,27 @@ afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
   sessionStorage.clear();
+});
+
+it("answers GE completion from its own credits and lists the incomplete GE subgroups", () => {
+  const ge = {
+    id: "1",
+    name: "ศึกษาทั่วไป (GE)",
+    earned: 12,
+    required: 30,
+    remaining: 18,
+    children: [{ id: "1.1", name: "อยู่ดีมีสุข", earned: 1, required: 7, remaining: 6 }],
+  };
+  const answer = curriculumProgressAnswer(
+    "ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง",
+    { ...report, sample: true, groups: [ge, { ...report.groups[0], id: "2" }] },
+    (th) => th,
+  );
+  expect(answer).toContain("อ้างอิงข้อมูลตัวอย่าง");
+  expect(answer).toContain("GE ยังไม่ครบ");
+  expect(answer).toContain("12/30 หน่วยกิต");
+  expect(answer).toContain("อยู่ดีมีสุข · ขาด 6 หน่วยกิต");
+  expect(answer).not.toContain("Program courses");
 });
 
 it("checks every meeting and both courses, and leaves unknown occupied times unresolved", () => {

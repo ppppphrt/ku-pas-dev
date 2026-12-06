@@ -9,11 +9,16 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import RequiredCourses from "../components/RequiredCourses";
 import { DAYS } from "../utils/timetable";
-import { confirmCourseChoice, resolvePlanCourse } from "../utils/degreePlan";
+import {
+  confirmCourseChoice,
+  degreeProgressIntent,
+  resolvePlanCourse,
+} from "../utils/degreePlan";
 import {
   scenarioAnswer,
   scenarioCoursePrompt,
   scenarioIntent,
+  scenarioNameReply,
   simulateSetbacks,
 } from "../utils/degreeScenarios";
 import { api, errorMessage } from "../services/courseApi";
@@ -36,8 +41,6 @@ const days = {
 };
 const greeting =
   /^(?:(?:สวัสดี|หวัดดี)(?:\s*(?:ครับ|ค่ะ|คะ|จ้า|จ้ะ))?|(?:hi|hello|hey)(?:\s+there)?)[\s.!?…！？]*$/i;
-const degreeQuestion =
-  /เหลือ(?:อีก)?\s*กี่หน่วยกิต|เหลือ\s*หน่วยกิตเท่าไหร่|หน่วยกิต.*(?:พอจบ|จะจบ)|ครบหลักสูตรหรือยัง|ความครบถ้วนของหลักสูตร|ดู(?:ผลการเรียน|เกรด)(?:ของ)?(?:ฉัน|ผม|เรา)|(?:my degree progress|credits? (?:do i have )?(?:left|to graduate)|how many credits.*graduat)/i;
 const initial = {
   interest: "",
   exclude_languages: false,
@@ -220,20 +223,18 @@ export default function ChatPage() {
         named ||
         (!intent.grade &&
           !candidates.length &&
-          !/(?<!\d)\d{8}(?:-\d{2})?(?!\d)/.test(text) &&
+          /^(?:แล้ว\s*)?(?:ต้อง\s*เรียนเพิ่ม|จะ\s*จบช้า|จะ\s*กระทบอะไร|will i graduate late)/i.test(text.trim()) &&
           previous?.code &&
           report.courses.find(({ code }) => code === previous.code));
       const grade = intent.grade || previous?.grade;
-      const delay = intent.delay || Boolean(choice && previous.delay);
+      const delay =
+        intent.delay || Boolean(!intent.grade && previous?.choices && previous.delay);
       if (!course || !grade) {
         const choices =
           candidates.length > 1
             ? candidates.slice(0, 6)
             : previous?.choices || [];
-        scenario =
-          choices.length > 1 && grade
-            ? { track, grade, choices, delay }
-            : undefined;
+        if (grade) scenario = { track, grade, choices, delay };
         answer = scenarioCoursePrompt(choices, l);
       } else if (course.state === "passed") {
         answer = l(
@@ -287,6 +288,7 @@ export default function ChatPage() {
   async function send(text = message, displayText = text) {
     if (!text.trim() || pending.current) return;
     const intent = scenarioIntent(text);
+    const progress = degreeProgressIntent(text);
     const previous = messages.at(-1)?.scenario;
     const choosing =
       previous?.choices && confirmCourseChoice(text, previous.choices);
@@ -294,15 +296,15 @@ export default function ChatPage() {
       !geMode &&
       (intent.grade ||
         choosing ||
-        (previous && (intent.impact || intent.delay)))
+        (!progress &&
+          previous &&
+          (intent.impact ||
+            intent.delay ||
+            (previous.choices && scenarioNameReply(text)))))
     ) {
       return answerScenario(text, displayText, intent, previous);
     }
-    if (
-      !geMode &&
-      !/\bge\b|ศึกษาทั่วไป/i.test(text) &&
-      (degreeQuestion.test(text) || intent.delay)
-    ) {
+    if (progress || (!geMode && intent.delay)) {
       setMessage("");
       setError("");
       setNotice("");
@@ -314,9 +316,10 @@ export default function ChatPage() {
         {
           role: "assistant",
           text: t(
-            "Open your private degree plan to answer using your grades and curriculum.",
+            "This question needs your grades and curriculum. Open your degree plan to check the credits and courses you still need.",
           ),
           privatePlan: true,
+          planQuestion: text,
         },
       ]);
       return;
@@ -842,12 +845,17 @@ export default function ChatPage() {
                     </p>
                     <Link
                       to={
-                        entry.scenario
+                        entry.scenario?.code
                           ? "/degree-plan"
                           : "/degree-plan#degree-chat"
                       }
+                      state={
+                        entry.planQuestion
+                          ? { planQuestion: entry.planQuestion }
+                          : undefined
+                      }
                     >
-                      {entry.scenario
+                      {entry.scenario?.code
                         ? t("Open SKE example")
                         : t("Ask about your degree plan")}
                     </Link>

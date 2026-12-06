@@ -7,6 +7,7 @@ import {
   scenarioAnswer,
   scenarioCoursePrompt,
   scenarioIntent,
+  scenarioNameReply,
   plannedTerm,
   simulateSetbacks,
 } from "../utils/degreeScenarios";
@@ -16,6 +17,8 @@ import { api, errorMessage } from "../services/courseApi";
 import {
   assessCourse,
   confirmCourseChoice,
+  curriculumProgressAnswer,
+  degreeProgressIntent,
   findPlanCourse,
   freeWindows,
   planAvailability,
@@ -156,6 +159,9 @@ const meetingsText = (section, l) =>
     .join(", ");
 
 function planAnswer(question, report, availability, previous, l) {
+  if (degreeProgressIntent(question)) {
+    return [curriculumProgressAnswer(question, report, l), previous];
+  }
   const course = findPlanCourse(question, report.courses, previous);
   if (course) {
     const title = `${course.code} ${course.name}`;
@@ -310,47 +316,7 @@ function planAnswer(question, report, availability, previous, l) {
       question,
     )
   ) {
-    const summary = l(
-      `นับได้ ${report.earned} หน่วยกิต เหลือตามข้อมูลที่นับได้ ${report.remaining} หน่วยกิต`,
-      `${report.earned} credits counted. ${report.remaining} credits remain based on the matched records.`,
-    );
-    const missing = report.groups.filter((group) => group.remaining > 0);
-    const byGroup = missing.map(
-      (group) =>
-        `${group.name} · ${group.remaining} ${l("หน่วยกิต", "credits")}`,
-    );
-    if (
-      /เหลือ.*วิชา|ต้องเรียนอะไร|courses? (?:are )?(?:left|remaining)/i.test(
-        question,
-      )
-    ) {
-      const candidates = report.courses.filter(
-        (row) =>
-          !["passed", "in_progress"].includes(row.state) &&
-          row.group &&
-          missing.some(
-            ({ id }) => row.group === id || row.group.startsWith(id + "."),
-          ),
-      );
-      if (candidates.length) {
-        byGroup.push(
-          l(
-            "ตัวอย่างวิชาที่ยังไม่ผ่านในหมวดที่ขาด",
-            "Examples of uncompleted courses in those groups",
-          ),
-        );
-        byGroup.push(
-          ...candidates.slice(0, 8).map((row) => `${row.code} ${row.name}`),
-        );
-      }
-    }
-    const review = report.review_codes.length
-      ? l(
-          `ต้องตรวจการนับเพิ่ม ${report.review_codes.length} รายวิชา`,
-          `${report.review_codes.length} courses need a credit review.`,
-        )
-      : "";
-    return [[summary, ...byGroup, review].filter(Boolean).join("\n"), previous];
+    return [curriculumProgressAnswer(question, report, l), previous];
   }
   return [
     l(
@@ -365,7 +331,7 @@ export default function DegreePlanPage() {
   const { language } = useLanguage();
   const l = (th, en) => (language === "th" ? th : en);
   const timetable = useTimetable();
-  const { hash, search } = useLocation();
+  const { hash, search, state: locationState } = useLocation();
   const student = timetable.student;
   const studentLoginEnabled = Boolean(student?.enabled);
   const failedStudentLogin =
@@ -388,6 +354,7 @@ export default function DegreePlanPage() {
   const lastCourse = useRef("");
   const pendingScenario = useRef(null);
   const request = useRef(null);
+  const forwardedQuestion = useRef(locationState?.planQuestion || "");
   const chatEnd = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
@@ -482,6 +449,10 @@ export default function DegreePlanPage() {
         setStudentReport(true);
       }
       setReport(data);
+      if (forwardedQuestion.current) {
+        setQuestion(forwardedQuestion.current.slice(0, 300));
+        forwardedQuestion.current = "";
+      }
       const firstWithRules = data.courses.find(
         (row) => row.requirements.length,
       );
@@ -550,23 +521,24 @@ export default function DegreePlanPage() {
       pending && !intent.grade
         ? confirmCourseChoice(text, pending.choices)
         : null;
-    const outcome = intent.grade || (choice && pending.grade);
-    const delay = intent.delay || Boolean(choice && pending.delay);
+    const continuing = choice || (
+      pending && !pending.choices.length && !degreeProgressIntent(text) && scenarioNameReply(text)
+    );
+    const outcome = intent.grade || (continuing && pending.grade);
+    const delay = intent.delay || Boolean(continuing && pending.delay);
     pendingScenario.current = null;
     let answer, code;
     if (outcome) {
       const resolved = choice
         ? { course: choice, candidates: [] }
-        : resolvePlanCourse(text, report.courses, previous);
+        : resolvePlanCourse(text, report.courses, continuing ? undefined : previous);
       const source = resolved.course;
       if (!source) {
-        if (resolved.candidates.length > 1) {
-          pendingScenario.current = {
-            grade: outcome,
-            delay,
-            choices: resolved.candidates.slice(0, 6),
-          };
-        }
+        pendingScenario.current = {
+          grade: outcome,
+          delay,
+          choices: resolved.candidates.slice(0, 6),
+        };
         answer = scenarioCoursePrompt(resolved.candidates, l);
       } else if (source.state === "passed") {
         answer = l(
@@ -1016,6 +988,7 @@ export default function DegreePlanPage() {
             <div className="degree-actions degree-chat-starters">
               {[
                 l("เหลือกี่หน่วยกิต", "How many credits are left?"),
+                l("GE ครบหรือยัง", "Have I completed GE?"),
                 l("วันไหนยังว่าง", "Which days are free?"),
                 l("วิชานี้ลงได้ไหม", "Can I take this course?"),
                 l("ถ้าวิชานี้ได้ F จะกระทบอะไร", "What if I fail this course?"),

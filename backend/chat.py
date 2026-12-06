@@ -73,6 +73,22 @@ VAGUE_HELP = re.compile(
     r"|(?:can|could) you help(?: me)?|help(?: me)?(?: please)?)"
     r"\s*(?:ครับ|ค่ะ|คะ)?[\s?.!]*", re.I,
 )
+DEGREE_PROGRESS = re.compile(
+    r"(?:ขาด|เหลือ)\s*(?:ราย)?วิชา\s*(?:อะไร|ไหน|ใด|อีก)|ต้องเรียน\s*(?:(?:ราย)?วิชา\s*)?อะไรอีก"
+    r"|เหลือ(?:อีก)?\s*กี่\s*หน่วยกิต|เหลือ\s*หน่วยกิตเท่า(?:ไหร่|ไร)|หน่วยกิต.*(?:พอจบ|จะจบ)"
+    r"|ครบ\s*(?:ตาม\s*)?หลักสูตร|ความครบถ้วนของหลักสูตร|ยื่นจบ(?:ได้|หรือยัง|ไหม|มั้ย)|my degree progress"
+    r"|(?:what|which) courses?.*(?:left|still need|missing|graduate)|how many credits.*graduat"
+    r"|credits? (?:do i have )?(?:left|to graduate)|can i (?:apply to )?graduate",
+    re.I,
+)
+GE_DEGREE_TOPIC = re.compile(
+    r"ศึกษาทั่วไป|เจนเอด|(?<![a-z])(?:ge|gen[\s-]?ed|general education)(?![a-z])", re.I
+)
+GE_DEGREE_STATUS = re.compile(
+    r"ครบ(?:ตาม|แล้ว|หรือ|ไหม|มั้ย|$)|ขาด|เหลือ(?:อีก)?\s*(?:กี่\s*(?:หน่วยกิต|วิชา)|หน่วยกิต|วิชา|อะไร|เท่าไหร่)"
+    r"|พอ(?:หรือ|ไหม|มั้ย)|complete|enough|credits?\s+(?:short|left|remaining)"
+    r"|(?:progress|requirements?).*(?:my|met)", re.I
+)
 CREDIT_FILTER = re.compile(
     r"(?:(?P<qualifier>ไม่เกิน|สูงสุด|อย่างน้อย|ขั้นต่ำ|at most|up to|no more than|at least)\s*)?"
     r"(?<![\d.])(?P<first>\d+(?:\.\d+)?)"
@@ -933,8 +949,10 @@ def answer(body, payload, saved):
         "the user to confirm it; continue directly with the answer. "
         "Ground ALL course facts in the supplied retrieved context, never history or your "
         "own knowledge. If evidence is missing, say so. Do not invent difficulty, reviews, "
-        "teachers, current seats, eligibility or registration success. Mock classifications "
-        "and offerings are NOT verified. NEVER state seat counts or claim there are enough seats; "
+        "teachers, current seats, eligibility or registration success. Catalog results "
+        "cannot establish a student's earned credits or graduation progress. Refer questions "
+        "about personal curriculum completion to the degree plan and omit course recommendations. "
+        "Mock classifications and offerings are NOT verified. NEVER state seat counts or claim there are enough seats; "
         "seat details belong only in the source-data cards. Never claim current availability, "
         "that courses are currently offered, or generalize skills across all courses. "
         "Snapshot seats are NOT live. Never claim an action "
@@ -1157,6 +1175,17 @@ def respond_with_budget(
         return reply_without_search(GREETING_MESSAGE[body.language])
     if VAGUE_HELP.fullmatch(message):
         return reply_without_search(clarify_search, clarify=True)
+    if DEGREE_PROGRESS.search(message) or (
+        GE_DEGREE_TOPIC.search(message) and GE_DEGREE_STATUS.search(message)
+    ):
+        return {
+            **reply_without_search(
+                "คำถามนี้ต้องใช้ผลการเรียนและหลักสูตรของคุณครับ เปิดแผนหลักสูตรเพื่อเช็กว่ายังขาดวิชาและหน่วยกิตอะไรบ้าง"
+                if thai else
+                "This question needs your grades and curriculum. Open your degree plan to check the credits and courses you still need."
+            ),
+            "degree_plan_required": True,
+        }
 
     fields = question_fields(message)
     fact_codes, choices = fact_references(message, body.state.interest, catalog) if fields else ([], [])
