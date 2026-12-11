@@ -106,7 +106,15 @@ EXCLUDE_DAY = re.compile(
     r"(?:mon|tues|wednes|thurs|fri|satur|sun)day\b",
     re.I,
 )
+PRESENTATION = "การพูดในที่สาธารณะ"
+PRESENTATION_GOAL = re.compile(
+    r"(?:อยากกล้าพูด|อยากฝึกพูด|ฝึกทักษะการพูด).{0,30}(?:ต่อหน้า|หน้าห้อง|ในที่สาธารณะ)"
+    r"|(?:ฝึก|พัฒนา)(?:ทักษะ)?(?:การ)?นำเสนอ(?:ต่อหน้า|หน้าห้อง)"
+    r"|\b(?:public speaking|oral presentation)\b",
+    re.I,
+)
 TOPICS = {
+    PRESENTATION: [PRESENTATION, "พูดในที่สาธารณะ", "การนำเสนอข้อมูลด้วยวาจา", "public speaking", "oral presentation"],
     "ภาษา": ["ภาษา", "language", "english", "communication"],
     "อังกฤษ": ["อังกฤษ", "english"],
     "ญี่ปุ่น": ["ภาษาญี่ปุ่น", "japanese"],
@@ -614,12 +622,14 @@ def semantic_interest(interest):
 
 
 def interest_terms(interest):
-    """Resolve common conversational English-learning phrases without widening to all languages."""
+    """Resolve conversational interests to catalog terms while retaining the original goal."""
     text = interest.casefold().strip()
     if "ญี่ปุ่น" in text or re.search(r"\bjapanese\b", text):
         return TOPICS["ญี่ปุ่น"]
     if "อังกฤษ" in text or re.search(r"\benglish\b", text):
         return [text, *TOPICS["อังกฤษ"]]
+    if PRESENTATION_GOAL.search(text):
+        return TOPICS[PRESENTATION]
     path = career_path(text)
     return [text, *path[1]] if path else TOPICS.get(text, [text])
 
@@ -936,17 +946,15 @@ def answer(body, payload, saved):
         "For course-to-career questions name plausible roles and explain the link to the supplied "
         "course content. Label these as suggestions, never promise hiring or qualifications. "
         "If the course description lacks evidence, ask about skills or projects. "
-        "Respond to what the person actually asked, acknowledge changes, explain relevant "
-        "courses and ask at most one useful follow-up. Greetings/thanks need no course list. "
-        "Keep the answer to 2-3 short sentences. The chat displays a bulleted course list "
-        "with names, codes and schedule summaries derived from the search results. "
-        "For ordinary course searches, lead into that list with a concise summary without a result count. Do not "
-        "string course names together in prose or enumerate sections. For course-specific "
-        "explanations or comparisons, mention at most 2 relevant course codes and refer to "
-        "the result cards for details. "
-        "For search/explanation replies, the application already prefixes a summary of the "
-        "resolved search filters and invites corrections. Do not repeat that summary or ask "
-        "the user to confirm it; continue directly with the answer. "
+        "Answer the person's question directly in natural conversational language. Start with "
+        "a useful answer, without restating their question, listing search filters or giving "
+        "a generic introduction. For a goal or skill, recommend up to two retrieved courses "
+        "and explain what each can help the student practice, using its title or description "
+        "as evidence. A brief question at the end is useful only if its answer would change "
+        "the recommendation. For an actionable follow-up, acknowledge the change and give the "
+        "updated answer. Greetings/thanks need no course list. Use two to four short sentences "
+        "as needed. The course cards show the full list and schedules. Omit result counts and "
+        "avoid repeating the cards or enumerating sections. "
         "Ground ALL course facts in the supplied retrieved context, never history or your "
         "own knowledge. If evidence is missing, say so. Do not invent difficulty, reviews, "
         "teachers, current seats, eligibility or registration success. Catalog results "
@@ -1279,6 +1287,9 @@ def respond_with_budget(
     elif direct_competency_request(body.message):
         state = local_parse(body.message, body.state.model_copy(update={"interest": ""}))
         fast_plan = ChatPlan(state=state.model_copy(update={"interest": ""}))
+    elif PRESENTATION_GOAL.search(message):
+        state = local_parse(message, body.state)
+        fast_plan = ChatPlan(state=state.model_copy(update={"interest": semantic_interest(message)[:200]}))
     elif from_course or (career and not body.history and re.search(r"งานนี้|อาชีพนี้|this job", body.message, re.I)):
         fast_plan = ChatPlan(state=body.state, intent="clarify")
     elif provider or credit or ADD_DAY.search(body.message) or any(
@@ -1453,7 +1464,8 @@ def respond_with_budget(
         title_matches = [item for item in results if item["retrieval_score"] >= 2]
         if title_matches:
             results = title_matches
-    prefer_relevance = bool(semantic_scores) and not (
+    presentation = state.interest == PRESENTATION or PRESENTATION_GOAL.search(state.interest)
+    prefer_relevance = (semantic_scores or presentation) and not (
         ge_mode or state.verified_ge_only or state.competency
     )
     if not codes:
@@ -1587,6 +1599,7 @@ def respond_with_budget(
             payload["message"] + " " + diagnosis["message"]
             if exact_in_catalog else diagnosis["message"]
         )
+    answer_written = False
     if not results and plan.intent in {"search", "explain"} and not alternatives:
         if fast_plan is not None:
             payload["engine"] = "local-rules-fast"
@@ -1614,12 +1627,13 @@ def respond_with_budget(
                     "registration eligibility in MyKU."
                 )
             payload["answer_sources"] = reply.course_codes
+            answer_written = True
         except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
             payload["llm_failure"] = chat_llm.failure_details(error, "answer")
             payload["engine"] = "local-rules-fallback"
     if from_course:
         payload["state"] = body.state.model_copy(update={"interest": reference or body.state.interest})
-    if plan.intent in {"search", "explain"} and not from_course:
+    if plan.intent in {"search", "explain"} and not from_course and not answer_written:
         payload["message"] = (
             restate_understanding(state, body.language, plan.intent) + "\n\n" + payload["message"]
         )

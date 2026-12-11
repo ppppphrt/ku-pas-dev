@@ -158,6 +158,41 @@ def test_cloud_key_is_not_sent_over_plain_http(monkeypatch):
         chat_llm.complete([])
 
 
+def test_openai_compatible_loopback_uses_direct_transport_and_json_mode(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "local-test-key")
+    monkeypatch.setenv("LLM_MODEL", "typhoon-local")
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:8189/v1")
+
+    def direct(request, timeout):
+        assert request.full_url == "http://127.0.0.1:8189/v1/chat/completions"
+        assert request.get_header("Authorization") == "Bearer local-test-key"
+        payload = json.loads(request.data)
+        assert payload["model"] == "typhoon-local"
+        assert payload["response_format"] == {
+            "type": "json_schema", "json_schema": {"name": "kupas_reply", "schema": {"type": "object"}},
+        }
+        return io.BytesIO(b'{"choices":[{"message":{"content":"{}"}}]}')
+
+    monkeypatch.setattr(chat_llm._loopback_opener, "open", direct)
+    monkeypatch.setattr(chat_llm, "urlopen", lambda *a, **k: pytest.fail("Used proxy-aware transport"))
+    assert chat_llm.structured([], {"type": "object"}) == {}
+
+
+def test_self_hosted_https_can_opt_in_to_schema(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "typhoon-local")
+    monkeypatch.setenv("LLM_BASE_URL", "https://llm.example.test/v1")
+    monkeypatch.setenv("LLM_RESPONSE_FORMAT", "json_schema")
+
+    def transport(request, timeout):
+        assert request.full_url == "https://llm.example.test/v1/chat/completions"
+        assert json.loads(request.data)["response_format"]["json_schema"]["schema"] == {"type": "object"}
+        return io.BytesIO(b'{"choices":[{"message":{"content":"{}"}}]}')
+
+    monkeypatch.setattr(chat_llm, "urlopen", transport)
+    assert chat_llm.structured([], {"type": "object"}) == {}
+
+
 def test_local_config_and_environment_precedence(monkeypatch, tmp_path):
     path = tmp_path / "chat.local.toml"
     path.write_text('api_key = "local-test-key"\nmodel = "local-model"\n')

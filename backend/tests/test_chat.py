@@ -457,9 +457,9 @@ def test_llm_uses_history_and_grounded_context(chat_client, monkeypatch):
     data = ask(chat_client, "จันทร์พอมีไหม", history=history).json()
     assert data["engine"] == "llm-api"
     assert data["llm_failure"] is None
-    recap, response = data["message"].split("\n\n", 1)
-    assert "Programming" in recap and "จันทร์" in recap and "ใช่ไหมครับ" in recap
-    assert "002-61" in response
+    assert data["message"].startswith("ลอง Programming II รหัส 002-61 ครับ")
+    assert data["search_context"]["interest"] == "Programming"
+    assert data["search_context"]["days"] == ["Mon"]
     assert data["answer_sources"] == ["002-61"]
     assert calls[0][1:3] == history
     context = json.loads(calls[1][-1]["content"])["retrieved_context"]
@@ -494,6 +494,26 @@ def test_ungrounded_or_empty_llm_reply_falls_back(chat_client, monkeypatch, repl
     assert data["message"].startswith("ผมเข้าใจว่าคุณต้องการค้นหา")
     assert data["total_results"] == 2
     assert "99999999" not in data["message"]
+
+
+def test_presentation_goal_retrieves_course_before_model_explains_it(chat_client, monkeypatch):
+    import chat
+
+    course = chat_client.app.state.catalog.by_code["002-61"]
+    course["subject_name_th"] = "การนำเสนอข้อมูลด้วยวาจา"
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "typhoon-local")
+
+    def reply(messages, schema):
+        assert "state" not in schema["properties"]
+        context = json.loads(messages[-1]["content"])["retrieved_context"]
+        assert [row["code"] for row in context["courses"]] == ["002-61"]
+        return {"message": "ลอง 002-61 การนำเสนอข้อมูลด้วยวาจาครับ", "course_codes": ["002-61"]}
+
+    monkeypatch.setattr(chat.chat_llm, "structured", reply)
+    data = ask(chat_client, "อยากกล้าพูดนำเสนอต่อหน้าคนเยอะ ๆ ควรเรียนวิชาไหน").json()
+    assert data["message"].startswith("ลอง 002-61")
+    assert data["answer_sources"] == ["002-61"]
 
 
 def test_history_roles_and_size_are_validated(chat_client):

@@ -49,6 +49,6 @@ def client(tmp_path):
 @pytest.fixture(autouse=True)
 def isolated_llm(monkeypatch, tmp_path):
     # Tests must never spend tokens or send fixture conversations to a real provider.
-    for name in ("LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL", "CHAT_OLLAMA_MODEL"):
+    for name in ("LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL", "LLM_RESPONSE_FORMAT", "CHAT_OLLAMA_MODEL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(chat_llm, "CONFIG_PATH", tmp_path / "no-local-credentials.toml")

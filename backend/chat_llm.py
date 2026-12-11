@@ -10,13 +10,21 @@ from pathlib import Path
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, urlopen
 
 CONFIG_PATH = Path(__file__).with_name("chat.local.toml")
 log = logging.getLogger(__name__)
 TURN_BUDGET_SECONDS = 48
 REQUEST_TIMEOUT_SECONDS = 30
 _turn_deadline = ContextVar("llm_turn_deadline", default=None)
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_loopback_opener = build_opener(ProxyHandler({}), NoRedirect())
 
 
 @contextmanager
@@ -47,14 +55,15 @@ def transient(error):
     return isinstance(error, (TimeoutError, URLError, ConnectionError))
 
 
-def request_json(request, deadline):
+def request_json(request, deadline, *, loopback=False):
     """Retry once for transient failures, only within the original stage/turn budget."""
+    open_request = _loopback_opener.open if loopback else urlopen
     for attempt in range(2):
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise TimeoutError("LLM time budget exhausted")
         try:
-            with urlopen(request, timeout=min(REQUEST_TIMEOUT_SECONDS, remaining)) as response:
+            with open_request(request, timeout=min(REQUEST_TIMEOUT_SECONDS, remaining)) as response:
                 raw = response.read(256_001)
             if monotonic() >= deadline:
                 raise TimeoutError("LLM time budget exhausted")
@@ -133,6 +142,7 @@ def complete(messages, schema=None):
     if engine is None:
         raise ValueError("No LLM configured")
     headers = {"Content-Type": "application/json"}
+    loopback = False
     planning = "state" in (schema or {}).get("properties", {})
     max_tokens = 512 if planning else 450
     # Leave at least 18 seconds for answering when understanding uses its full allowance.
@@ -154,8 +164,12 @@ def complete(messages, schema=None):
         config = settings()
         base = (config["base_url"] or "https://api.opentyphoon.ai/v1").rstrip("/")
         url = urlsplit(base)
-        if url.scheme != "https" or not url.hostname or url.username or url.password:
-            raise ValueError("LLM_BASE_URL must be an HTTPS API base URL")
+        loopback = url.scheme == "http" and url.hostname in {"127.0.0.1", "::1"}
+        if (
+            (url.scheme != "https" and not loopback) or not url.hostname
+            or "@" in url.netloc or url.query or url.fragment
+        ):
+            raise ValueError("LLM_BASE_URL requires HTTPS or an HTTP loopback address")
         endpoint = base + "/chat/completions"
         headers["Authorization"] = "Bearer " + config["api_key"]
         payload = {
@@ -165,8 +179,13 @@ def complete(messages, schema=None):
             "temperature": 0.2,
             "max_tokens": max_tokens,
         }
+        if schema and (loopback or os.getenv("LLM_RESPONSE_FORMAT") == "json_schema"):
+            payload["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {"name": "kupas_reply", "schema": compact_schema(schema)},
+            }
     request = Request(endpoint, data=json.dumps(payload).encode(), headers=headers)
-    result = request_json(request, deadline)
+    result = request_json(request, deadline, loopback=loopback)
     if engine == "ollama":
         content = result["message"]["content"]
     else:
