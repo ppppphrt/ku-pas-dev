@@ -63,7 +63,7 @@ def request_json(request, deadline, *, loopback=False):
         if remaining <= 0:
             raise TimeoutError("LLM time budget exhausted")
         try:
-            with open_request(request, timeout=min(REQUEST_TIMEOUT_SECONDS, remaining)) as response:
+            with open_request(request, timeout=remaining) as response:
                 raw = response.read(256_001)
             if monotonic() >= deadline:
                 raise TimeoutError("LLM time budget exhausted")
@@ -145,10 +145,16 @@ def complete(messages, schema=None):
     loopback = False
     planning = "state" in (schema or {}).get("properties", {})
     max_tokens = 512 if planning else 450
-    # Leave at least 18 seconds for answering when understanding uses its full allowance.
+    stage_timeout = REQUEST_TIMEOUT_SECONDS
+    if not planning:
+        configured_timeout = os.getenv("LLM_ANSWER_TIMEOUT_SECONDS", "")
+        if len(configured_timeout) == 2 and configured_timeout.isdecimal():
+            stage_timeout = max(
+                REQUEST_TIMEOUT_SECONDS, min(int(configured_timeout), TURN_BUDGET_SECONDS)
+            )
     deadline = min(
         _turn_deadline.get() or monotonic() + TURN_BUDGET_SECONDS,
-        monotonic() + REQUEST_TIMEOUT_SECONDS,
+        monotonic() + stage_timeout,
     )
     if engine == "ollama":
         endpoint = "http://127.0.0.1:11434/api/chat"

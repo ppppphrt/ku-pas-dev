@@ -83,6 +83,26 @@ def test_plan_has_smaller_output_and_turn_deadline_is_shared(monkeypatch):
     assert chat_llm._turn_deadline.get() is None
 
 
+def test_extended_answer_timeout_stays_within_turn_budget(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("LLM_ANSWER_TIMEOUT_SECONDS", "48")
+    clock, timeouts = [0], []
+    monkeypatch.setattr(chat_llm, "monotonic", lambda: clock[0])
+
+    def transport(request, timeout):
+        timeouts.append(timeout)
+        return io.BytesIO(b'{"choices":[{"message":{"content":"{}"}}]}')
+
+    monkeypatch.setattr(chat_llm, "urlopen", transport)
+    with chat_llm.turn_budget():
+        chat_llm.structured([], {"properties": {"state": {}}})
+        clock[0] += 9
+        chat_llm.structured([], {"properties": {"message": {}}})
+    chat_llm.structured([], {"properties": {"message": {}}})
+    assert timeouts == [30, 39, 48]
+
+
 @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
 def test_transient_http_failure_retries_once(monkeypatch, status):
     calls, delays = [], []

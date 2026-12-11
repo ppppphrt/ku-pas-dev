@@ -949,8 +949,8 @@ def answer(body, payload, saved):
         "Answer the person's question directly in natural conversational language. Start with "
         "a useful answer, without restating their question, listing search filters or giving "
         "a generic introduction. For a goal or skill, recommend up to two retrieved courses "
-        "and explain what each can help the student practice, using its title or description "
-        "as evidence. A brief question at the end is useful only if its answer would change "
+        "and use one short sentence per course to connect the student's goal to its title or "
+        "description. A brief question at the end is useful only if its answer would change "
         "the recommendation. For an actionable follow-up, acknowledge the change and give the "
         "updated answer. Greetings/thanks need no course list. Use two to four short sentences "
         "as needed. The course cards show the full list and schedules. Omit result counts and "
@@ -983,6 +983,7 @@ def answer(body, payload, saved):
                             "retrieved_context": context,
                         },
                         ensure_ascii=False,
+                        separators=(",", ":"),
                     ),
                 },
             ],
