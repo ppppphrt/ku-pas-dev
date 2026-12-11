@@ -48,6 +48,56 @@ def ask(client, message, **kwargs):
     return client.post("/chat", json={"message": message, "dataset_version": "test-v1", **kwargs})
 
 
+def test_chat_keeps_spoken_time_and_english_exclusion_on_day_change(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    monkeypatch.setattr(chat.chat_llm, "structured", lambda *_: pytest.fail("Explicit filters do not need planning"))
+    catalog = chat_client.app.state.catalog
+    catalog.by_code["001-61"]["sections"][0]["time_slots"] = [
+        {"day": "Fri", "start": "13:00", "end": "14:00"},
+    ]
+    catalog.by_code["002-61"]["sections"][0]["time_slots"] = [
+        {"day": "Wed", "start": "14:00", "end": "15:00"},
+    ]
+    english = catalog.by_code["003-61"]
+    english["subject_name_en"] = "English"
+    english["sections"][0]["time_slots"] = [{"day": "Fri", "start": "14:00", "end": "15:00"}]
+
+    response = ask(chat_client, "อยากเรียนอะไรก็ได้ที่ไม่ใช่ภาษาอังกฤษ วันศุกร์หลังบ่ายโมง")
+    response.raise_for_status()
+    first = response.json()
+    assert first["state"]["interest"] == ""
+    assert first["state"]["days"] == ["Fri"]
+    assert first["state"]["start_time"] == "13:00"
+    assert first["state"]["end_time"] is None
+    assert first["state"]["exclude_english"] is True
+    assert [row["course"]["subject_code"] for row in first["results"]] == ["001-61"]
+    assert "วันศุกร์" in first["message"] and "13:00" in first["message"]
+
+    response = chat_client.post(
+        "/chat",
+        params={"quick": True},
+        json={"message": "แล้ววันพุธล่ะ", "dataset_version": "test-v1", "state": first["state"]},
+    )
+    response.raise_for_status()
+    follow_up = response.json()
+    assert follow_up["state"]["days"] == ["Wed"]
+    assert follow_up["state"]["start_time"] == "13:00"
+    assert follow_up["state"]["exclude_english"] is True
+    assert [row["course"]["subject_code"] for row in follow_up["results"]] == ["002-61"]
+
+
+@pytest.mark.parametrize(("text", "start", "end"), [
+    ("ก่อนเที่ยง", None, "12:00"),
+    ("ตั้งแต่บ่ายสองโมงครึ่ง", "14:30", None),
+    ("หลัง 13:00", "13:00", None),
+])
+def test_local_parse_understands_spoken_time_boundaries(text, start, end):
+    state = local_parse(text, ChatState())
+    assert (state.start_time, state.end_time) == (start, end)
+
+
 @pytest.mark.parametrize("message", [
     "ตอนนี้เราขาดวิชาอะไรอีกบ้าง ถึงจะยื่นจบได้",
     "ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง",

@@ -36,7 +36,9 @@ def test_public_demo_api_and_spa(monkeypatch):
         )
         assert chat.status_code == 200
         for path in ("/api/auth/me", "/api/timetable"):
-            assert client.get(path).status_code == 403
+            private = client.get(path)
+            assert private.status_code == 403
+            assert private.headers["cache-control"] == "no-store"
         assert (
             client.post(
                 "/api/auth/login", json={"username": "demo", "password": "test-password"}

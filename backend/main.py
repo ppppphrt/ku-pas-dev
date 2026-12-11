@@ -125,10 +125,11 @@ def create_app(
     install_degree_plan_routes(app)
 
     @app.middleware("http")
-    async def private_feedback_responses(request, call_next):
+    async def private_responses(request, call_next):
         response = await call_next(request)
         route_path = request.url.path.removeprefix(request.scope.get("root_path", ""))
-        if route_path.startswith(("/feedback", "/enrollments", "/degree-plan", "/ku-student")):
+        private_prefixes = ("/auth/", "/feedback", "/enrollments", "/degree-plan", "/ku-student")
+        if route_path.startswith(private_prefixes) or route_path == "/timetable":
             response.headers["Cache-Control"] = "no-store"
             response.headers["Pragma"] = "no-cache"
         return response

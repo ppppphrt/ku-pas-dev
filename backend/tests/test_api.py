@@ -189,6 +189,18 @@ def test_validation_never_echoes_password(client):
     assert "private" not in json.dumps(response.json())
 
 
+def test_account_and_saved_timetable_responses_are_not_cached(client):
+    headers = account(client, "privacy-check")
+    for path in ("/auth/me", "/timetable"):
+        response = client.get(path, headers=headers)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        denied = client.get(path)
+        assert denied.status_code == 401
+        assert denied.headers["cache-control"] == "no-store"
+    assert client.post("/timetable/validate", json=payload("001-61")).status_code == 200
+
+
 def test_local_cors(client):
     response = client.options(
         "/courses",

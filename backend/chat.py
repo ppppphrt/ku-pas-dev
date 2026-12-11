@@ -53,7 +53,8 @@ ENGLISH_DAYS = dict(zip(
     DAYS.values(), strict=True,
 ))
 CLEAR_TOPIC = re.compile(
-    r"ทุกวิชา|(?:ราย)?วิชาทั้งหมด|วิชาอะไรก็ได้|ไม่จำกัดความสนใจ|all (?:courses|subjects)|any subject", re.I
+    r"ทุกวิชา|(?:ราย)?วิชาทั้งหมด|(?:วิชา|อยากเรียน|อยากหา)\s*อะไรก็ได้"
+    r"|ไม่จำกัดความสนใจ|all (?:courses|subjects)|any subject", re.I
 )
 ANY_DAY = re.compile(
     r"ทุกวัน|วันไหน(?:ก็ได้|(?=\s*(?:เวลาไหน|กี่โมง)))|ไม่จำกัดวัน|\b(?:any day|every day|all days)\b", re.I
@@ -173,6 +174,13 @@ ANY_TIME = re.compile(
     r"กี่โมงก็ได้|เวลาไหนก็ได้|ช่วงไหนก็ได้|ทุกเวลา|ไม่จำกัดเวลา(?!\s*(?:เริ่ม|สิ้นสุด))"
     r"|\bany\s*time\b", re.I
 )
+THAI_TIME_BOUNDARY = re.compile(
+    r"(?P<bound>ตั้งแต่|ไม่ก่อน|หลัง|ไม่เกิน|ก่อน)\s*(?:เวลา\s*)?"
+    r"(?:(?P<clock>(?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)"
+    r"|(?P<noon>เที่ยง(?:วัน)?)(?!คืน)"
+    r"|บ่าย\s*(?P<hour>หนึ่ง|สอง|สาม|สี่|ห้า|[1-5])?\s*โมง(?P<half>\s*ครึ่ง)?)"
+)
+AFTERNOON_HOURS = dict(zip(("หนึ่ง", "สอง", "สาม", "สี่", "ห้า"), range(1, 6), strict=True))
 PROGRAMMING_LANGUAGE = re.compile(
     r"ภาษา(?:โปรแกรม|คอมพิวเตอร์|เครื่อง|ธรรมชาติ)|\b(?:programming|computer|machine|natural) languages?\b",
     re.I,
@@ -514,8 +522,11 @@ def fast_search_plan(message, previous, history=()):
     credit = CREDIT_FILTER.search(text)
     text = CREDIT_FILTER.sub(" ", text, count=1)
     text = ANY_DAY.sub(" ", GE_REQUEST.sub(" ", text))
-    for pattern in (EXCLUDE_ENGLISH, EXCLUDE_LANGUAGES, INCLUDE_ENGLISH, INCLUDE_LANGUAGES, ANY_TIME):
+    for pattern in (EXCLUDE_ENGLISH, EXCLUDE_LANGUAGES, INCLUDE_ENGLISH, INCLUDE_LANGUAGES, ANY_TIME, CLEAR_TOPIC):
         text = pattern.sub(" ", text)
+    time_boundary = thai_time_boundary(text)
+    if time_boundary:
+        text = THAI_TIME_BOUNDARY.sub(" ", text)
     # Keep other negations and ambiguous time expressions with the LLM.
     if re.search(r"ไม่|ยกเว้น|ก่อน|หลัง|\b(?:not|no|except|before|after)\b", text):
         return None
@@ -527,7 +538,7 @@ def fast_search_plan(message, previous, history=()):
     if len(topics) > 1:
         return None
     has_day = bool(mentioned_days(text))
-    has_time = bool(re.search(r"\d{1,2}[:.]\d{2}", text))
+    has_time = bool(time_boundary or re.search(r"\d{1,2}[:.]\d{2}", text))
     if not (topics or has_day or has_time or any_time or exclude or include or credit):
         return None
     remainder = re.sub(r"\d{1,2}[:.]\d{2}", " ", text)
@@ -561,6 +572,7 @@ def fast_search_plan(message, previous, history=()):
         "แล้วถ้าเป็น",
         "เปลี่ยนเป็น",
         "แล้วถ้า",
+        "แล้ว",
         "ถ้า",
         "เพิ่ม",
         "เพิ่มด้วย",
@@ -715,6 +727,8 @@ def resolve_state(message, previous, proposed):
         data.update(start_time=explicit[0], end_time=explicit[1])
     elif ANY_TIME.search(text):
         data.update(start_time=None, end_time=None)
+    elif boundary := thai_time_boundary(text):
+        data.update(start_time=boundary[0], end_time=boundary[1])
     return ChatState.model_validate(data)
 
 
@@ -779,6 +793,23 @@ def explicit_time_range(message):
     if not match:
         return None
     return tuple(f"{int(t.split(':')[0]):02d}:{t.split(':')[1]}" for t in match.groups())
+
+
+def thai_time_boundary(message):
+    matches = list(THAI_TIME_BOUNDARY.finditer(message))
+    if len(matches) != 1:
+        return None
+    match = matches[0]
+    if match["clock"]:
+        hour, minute = map(int, match["clock"].split(":"))
+    elif match["noon"]:
+        hour, minute = 12, 0
+    else:
+        spoken_hour = match["hour"] or "หนึ่ง"
+        hour = 12 + (int(spoken_hour) if spoken_hour.isdecimal() else AFTERNOON_HOURS[spoken_hour])
+        minute = 30 if match["half"] else 0
+    time = f"{hour:02d}:{minute:02d}"
+    return (None, time) if match["bound"] in {"ก่อน", "ไม่เกิน"} else (time, None)
 
 
 def topic_is_grounded(topic, text):
@@ -1282,7 +1313,7 @@ def respond_with_budget(
             fast_plan = ChatPlan(state=state.model_copy(update={"interest": interest}))
     elif body.message == "แนะนำวิชาตามเงื่อนไข":
         fast_plan = ChatPlan(state=body.state)
-    elif CLEAR_TOPIC.search(body.message):
+    elif CLEAR_TOPIC.fullmatch(message):
         fast_plan = ChatPlan(state=local_parse(body.message, body.state))
     elif direct_competency_request(body.message):
         state = local_parse(body.message, body.state.model_copy(update={"interest": ""}))
@@ -1292,7 +1323,7 @@ def respond_with_budget(
         fast_plan = ChatPlan(state=state.model_copy(update={"interest": semantic_interest(message)[:200]}))
     elif from_course or (career and not body.history and re.search(r"งานนี้|อาชีพนี้|this job", body.message, re.I)):
         fast_plan = ChatPlan(state=body.state, intent="clarify")
-    elif provider or credit or ADD_DAY.search(body.message) or any(
+    elif provider or credit or ADD_DAY.search(body.message) or CLEAR_TOPIC.search(message) or any(
         pattern.search(body.message)
         for pattern in (EXCLUDE_LANGUAGES, EXCLUDE_ENGLISH, INCLUDE_LANGUAGES, INCLUDE_ENGLISH)
     ):
@@ -1541,6 +1572,7 @@ def respond_with_budget(
     if fast_plan is not None and (
         (state.exclude_languages and EXCLUDE_LANGUAGES.search(body.message))
         or (state.exclude_english and EXCLUDE_ENGLISH.search(body.message))
+        or (not state.interest and (state.exclude_languages or state.exclude_english))
     ):
         payload["engine"] = "local-rules-fast"
         if results:
@@ -1552,6 +1584,16 @@ def respond_with_budget(
                 f"นี่คือ{scope}ที่ตรงเงื่อนไขครับ โดยเว้น{excluded}"
                 if thai else f"Here are matching {scope_en}, excluding {excluded_en}."
             )
+            if thai and (state.days or state.start_time or state.end_time):
+                days = " หรือ ".join("วัน" + name for name, day in DAYS.items() if day in state.days)
+                if state.start_time and state.end_time:
+                    window = f"ช่วง {state.start_time}–{state.end_time}"
+                elif state.start_time:
+                    window = f"เริ่มตั้งแต่ {state.start_time}"
+                else:
+                    window = f"เรียนเสร็จไม่เกิน {state.end_time}" if state.end_time else ""
+                when = " ".join(part for part in (days, window) if part)
+                payload["message"] = f"ผมเจอ{scope}ที่เรียน{when} โดยเว้น{excluded}ครับ"
         elif diagnosis:
             payload["message"] = diagnosis["message"]
         elif body.language == "en":

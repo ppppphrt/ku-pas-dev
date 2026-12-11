@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "qa": "playwright test --config playwright.config.js",
     "format": "prettier --write src vite.config.js",
     "format:check": "prettier --check src vite.config.js"
   },
@@ -16,7 +17,7 @@
     "axios": "^1.16.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
-    "react-router-dom": "^7.15.0"
+    "react-router-dom": "^7.18.5"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
