@@ -1,0 +1,35 @@
+version: 1.3.19
+cache: false
+interface:
+  agents: false
+  endpointsMenu: false
+  parameters: false
+  presets: false
+  prompts: false
+  webSearch: false
+modelSpecs:
+  list:
+    - name: typhoon-course-demo
+      label: Typhoon 2.5 4B (local)
+      default: true
+      preset:
+        endpoint: Typhoon Local
+        model: typhoon-local
+        temperature: 0.0
+        maxOutputTokens: 450
+        promptPrefix: >-
+          คุณคือผู้ช่วยวางแผนการเรียนที่ตอบเป็นภาษาไทย
+          ใช้ข้อมูลอ้างอิงที่ได้รับประกอบคำตอบ ถ้าขาดข้อมูลให้บอกตรง ๆ หรือถามเพื่อขอรายละเอียด
+          ห้ามแต่งชื่อหรือรหัสวิชา วิชาที่นักศึกษายังขาด หรือสิทธิ์ลงทะเบียน
+endpoints:
+  custom:
+    - name: Typhoon Local
+      apiKey: "${LOCAL_TYPHOON_KEY}"
+      baseURL: http://192.168.5.2:8189/v1
+      models:
+        default: [typhoon-local]
+        fetch: false
+      titleConvo: false
+      summarize: false
+      forcePrompt: false
+      modelDisplayLabel: Typhoon 2.5 4B (local)

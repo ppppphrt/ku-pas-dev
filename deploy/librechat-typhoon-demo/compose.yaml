@@ -1,0 +1,40 @@
+services:
+  librechat:
+    image: ghcr.io/librechat-ai/librechat:v0.8.9@sha256:4a3967a47031c1fdba8302a6a341be7671101e40b617f7934ba25aac69fcea2b
+    depends_on:
+      store:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3180:3080"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3080"
+      APP_TITLE: "KU-PAS · LibreChat + Typhoon demo"
+      DOMAIN_CLIENT: http://localhost:3180
+      DOMAIN_SERVER: http://localhost:3180
+      ENDPOINTS: custom
+      SEARCH: "false"
+      ALLOW_REGISTRATION: "true"
+      ALLOW_EMAIL_LOGIN: "true"
+      ALLOW_UNVERIFIED_EMAIL_LOGIN: "true"
+      ALLOW_SOCIAL_LOGIN: "false"
+      ALLOW_SOCIAL_REGISTRATION: "false"
+      MONGO_URI: "${MONGO_URI:?Run setup-secrets.py}"
+      JWT_SECRET: "${JWT_SECRET:?Run setup-secrets.py}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?Run setup-secrets.py}"
+      CREDS_KEY: "${CREDS_KEY:?Run setup-secrets.py}"
+      CREDS_IV: "${CREDS_IV:?Run setup-secrets.py}"
+      LOCAL_TYPHOON_KEY: "${LOCAL_TYPHOON_KEY:?Run setup-secrets.py}"
+    volumes:
+      - ./librechat.yaml:/app/librechat.yaml:ro
+      - librechat-data:/app/data
+  store:
+    image: ghcr.io/ferretdb/ferretdb-eval:2.7.0@sha256:1bf47a449dd65839aabfc1a535d1370c98326f8a90de20437eda0aeb30bd8dd5
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?Run setup-secrets.py}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Run setup-secrets.py}"
+      POSTGRES_DB: "${POSTGRES_DB:?Run setup-secrets.py}"
+      FERRETDB_TELEMETRY: disable
+
+volumes:
+  librechat-data:
