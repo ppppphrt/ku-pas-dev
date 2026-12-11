@@ -883,10 +883,9 @@ def parse(message, previous, history=(), diagnostics=None):
 def answer(body, payload, saved):
     """Generate only after retrieval and all timetable checks have completed."""
     schema = ChatAnswer.model_json_schema()
+    candidates = payload["results"][:4]
     context = {
         "state": payload["state"].model_dump(),
-        "sources": payload["sources"],
-        "notice": payload["notice"],
         "saved_timetable": [
             {"code": item["course"]["subject_code"], "section": item["section"]}
             for item in saved[:12]
@@ -927,7 +926,7 @@ def answer(body, payload, saved):
                     }
                 ),
             }
-            for row in payload["results"]
+            for row in candidates
         ],
     }
     system = (
@@ -990,7 +989,7 @@ def answer(body, payload, saved):
             schema,
         )
     )
-    allowed = {row["course"]["subject_code"] for row in payload["results"]}
+    allowed = {row["course"]["subject_code"] for row in candidates}
     if not set(reply.course_codes) <= allowed:
         raise ValueError("Model cited an unretrieved course")
     # Catch common fabricated KU codes even when omitted from the citation array.
