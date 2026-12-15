@@ -431,10 +431,8 @@ it.each(["success", "failure"])(
     await waitFor(() => expect(send).toBeEnabled());
     await user.click(send);
     try {
-      await screen.findByText("ผลค้นหาพร้อมแล้ว");
-      expect(
-        screen.getByText("ผลค้นหาพร้อมแล้ว กำลังเรียบเรียงคำอธิบายเพิ่มเติม"),
-      ).toBeInTheDocument();
+      await screen.findByText("ผลค้นหาพร้อมแล้ว กำลังเรียบเรียงคำอธิบายเพิ่มเติม");
+      expect(screen.queryByText("ผลค้นหาพร้อมแล้ว")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "ดูผลลัพธ์" })).toBeEnabled();
       expect(input).toHaveValue("");
     } finally {

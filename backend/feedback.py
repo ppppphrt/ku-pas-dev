@@ -19,7 +19,7 @@ from pydantic import Field, model_validator
 import chat_llm
 from schemas import StrictModel
 
-PROMPT_VERSION = "chat-ge-catalog-v2"
+PROMPT_VERSION = "chat-ge-catalog-v3"
 
 
 class FeedbackInput(StrictModel):
@@ -337,6 +337,11 @@ class FeedbackService:
             "answer": result["message"],
             "dataset_version": body.dataset_version,
             "engine": result["engine"],
+            "understanding_engine": result.get("understanding_engine"),
+            "answer_engine": result.get("answer_engine"),
+            "llm_answer_attempted": result.get("llm_answer_attempted"),
+            "skip_reason": result.get("skip_reason"),
+            "llm_failure": result.get("llm_failure"),
             "model": chat_llm.settings()["model"] or os.getenv("CHAT_OLLAMA_MODEL"),
             "sources": result.get("sources"),
             "retrieval": result.get("retrieval"),

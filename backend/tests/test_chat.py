@@ -95,12 +95,20 @@ def test_explicit_credit_comparisons_replace_previous_bounds(message, low, high)
 def test_vague_help_and_reversed_credit_range_ask_before_search(chat_client, monkeypatch):
     import chat
 
-    monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("Unexpected provider call"))
+    monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
+    calls = []
+
+    def clarify(messages, schema):
+        calls.append(messages)
+        return {"message": "สนใจเรื่องไหนครับ"}
+
+    monkeypatch.setattr(chat.chat_llm, "structured", clarify)
     for question in ("ช่วยหน่อยได้ไหม", "Can you help me?", "หา GE 4–2 หน่วยกิต"):
         data = ask(chat_client, question).json()
         assert data["needs_clarification"]
         assert data["retrieval"] == "not-run"
         assert data["results"] == []
+    assert len(calls) == 2
 
 
 def test_language_search_and_followup_use_one_llm_call_each(chat_client, monkeypatch):
@@ -157,12 +165,14 @@ def test_fast_no_matches_does_not_claim_llm_failed(chat_client, monkeypatch):
 
     monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
 
-    def unexpected(*args):
-        raise AssertionError("No LLM needed for a clear search with zero matches")
+    def no_match(messages, schema):
+        context = json.loads(messages[-1]["content"])["retrieved_context"]
+        assert not context["courses"] and context["state"]["interest"] == "สเปน"
+        return {"message": "ยังไม่เจอวิชาภาษาสเปนครับ"}
 
-    monkeypatch.setattr(chat.chat_llm, "structured", unexpected)
+    monkeypatch.setattr(chat.chat_llm, "structured", no_match)
     data = ask(chat_client, "อยากเรียนภาษาสเปน").json()
-    assert data["engine"] == "local-rules-fast" and data["llm_failure"] is None
+    assert data["engine"] == "ollama" and data["llm_failure"] is None
     assert data["total_results"] == 0 and "สเปน" in data["message"]
 
 
@@ -183,7 +193,7 @@ def test_quick_search_returns_before_llm_then_generates_grounded_answer(chat_cli
     quick = chat_client.post("/chat?quick=true", json=body).json()
     assert quick["answer_pending"] and quick["total_results"] == 1
     assert quick["feedback_receipt"] is None and quick["engine"] == "local-rules-fast"
-    assert quick["message"].startswith("ผมเข้าใจ") and not calls
+    assert quick["answer_engine"] == "pending" and not calls
     final = chat_client.post("/chat", json=body).json()
     assert final["engine"] == "ollama" and not final.get("answer_pending")
     assert final["answer_sources"] == ["005-61"] and len(calls) == 1
@@ -457,9 +467,8 @@ def test_llm_uses_history_and_grounded_context(chat_client, monkeypatch):
     data = ask(chat_client, "จันทร์พอมีไหม", history=history).json()
     assert data["engine"] == "llm-api"
     assert data["llm_failure"] is None
-    recap, response = data["message"].split("\n\n", 1)
-    assert "Programming" in recap and "จันทร์" in recap and "ใช่ไหมครับ" in recap
-    assert "002-61" in response
+    assert data["message"] == "ลอง Programming II รหัส 002-61 ครับ"
+    assert data["answer_engine"] == "llm-api" and data["llm_answer_attempted"]
     assert data["answer_sources"] == ["002-61"]
     assert calls[0][1:3] == history
     context = json.loads(calls[1][-1]["content"])["retrieved_context"]
@@ -470,7 +479,7 @@ def test_llm_uses_history_and_grounded_context(chat_client, monkeypatch):
     assert "snapshot_remaining" not in section_context
     assert "total_seat" not in section_context
     assert "remaining" not in section_context
-    assert "หมายเหตุ" in data["message"]
+    assert "MyKU" in data["notice"]
     assert data["results"][0]["sections"][0]["can_plan"]
 
 
@@ -514,7 +523,15 @@ def test_history_roles_and_size_are_validated(chat_client):
 def test_greeting_skips_interpretation_and_retrieval(chat_client, monkeypatch, message, language, quick):
     import chat
 
-    monkeypatch.setattr(chat.chat_llm, "provider", lambda: pytest.fail("Greeting called provider"))
+    monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
+
+    def greet(messages, schema):
+        assert "message" in schema["properties"]
+        context = json.loads(messages[-1]["content"])["retrieved_context"]
+        assert context["intent"] == "greeting" and "courses" not in context
+        return {"message": "สวัสดีครับ" if language == "th" else "Hi!"}
+
+    monkeypatch.setattr(chat.chat_llm, "structured", greet)
     data = chat_client.post(
         "/chat",
         params={"quick": quick, "ge_mode": "browse"},
@@ -529,6 +546,7 @@ def test_greeting_skips_interpretation_and_retrieval(chat_client, monkeypatch, m
     assert data["total_results"] == 0 and data["results"] == []
     assert data["state"]["interest"] == "programming"
     assert data["state"]["days"] == ["Mon"]
+    assert data["answer_engine"] == "ollama"
     assert data["message"].startswith("สวัสดี" if language == "th" else "Hi!")
 
 
@@ -697,13 +715,15 @@ def test_no_matches_does_not_generate_unsupported_alternatives(chat_client, monk
     monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
     calls = []
 
-    def plan_only(*a):
+    def plan_and_reply(*a):
         calls.append(a)
+        if len(calls) == 2:
+            return {"message": "ไม่พบภาษาญี่ปุ่น ลองเริ่มใหม่ได้ครับ"}
         return {"state": {"interest": "ญี่ปุ่น", "days": ["Fri"]}, "intent": "search"}
 
-    monkeypatch.setattr(chat.chat_llm, "structured", plan_only)
+    monkeypatch.setattr(chat.chat_llm, "structured", plan_and_reply)
     data = ask(chat_client, "วันศุกร์มีอะไรบ้าง", state={"interest": "ญี่ปุ่น"}).json()
-    assert len(calls) == 1
+    assert len(calls) == 2 and data["answer_engine"] == "ollama"
     assert data["total_results"] == 0
     assert "ญี่ปุ่น" in data["message"]
     assert "เริ่มใหม่" in data["message"]
@@ -865,6 +885,7 @@ def test_pasted_course_title_bypasses_interpretation_and_explains_filters(chat_c
     direct = chat_client.post("/chat?quick=true", json=payload).json()
     assert direct["results"][0]["course"]["subject_code"] == "001-61"
     assert direct["answer_pending"]
+    monkeypatch.delenv("CHAT_OLLAMA_MODEL")
     filtered = ask(chat_client, payload["message"], state={"days": ["Fri"]}).json()
     assert not filtered["results"]
     assert "พบวิชานี้ในแค็ตตาล็อกบางเขน" in filtered["message"]
@@ -929,15 +950,16 @@ def test_registered_busy_slots_filter_ge_without_fake_catalog_refs(chat_client):
     assert invalid.status_code == 422
 
 
-def test_excluding_languages_by_day_needs_no_llm_and_clears_stale_search(chat_client, monkeypatch):
+def test_excluding_languages_by_day_uses_answer_only_and_clears_stale_search(chat_client, monkeypatch):
     import chat
 
     monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
 
-    def unexpected(*args):
-        raise AssertionError("The explicit day and language exclusion should not use the LLM")
+    def reply(messages, schema):
+        assert "message" in schema["properties"]
+        return {"message": "ลองดูตัวเลือกที่ตรงกับวันว่างได้เลยครับ"}
 
-    monkeypatch.setattr(chat.chat_llm, "structured", unexpected)
+    monkeypatch.setattr(chat.chat_llm, "structured", reply)
     catalog = chat_client.app.state.catalog
     for code, title in [
         ("001-61", "Programming Languages"),
@@ -954,7 +976,7 @@ def test_excluding_languages_by_day_needs_no_llm_and_clears_stale_search(chat_cl
         "อยากได้วิชาที่อยู่วันพฤหัสหรืออังคาร ไม่เอาภาษานะ กี่โมงก็ได้",
         state={"interest": "หายนามบันเอ็น", "days": ["Fri"], "start_time": "20:00"},
     ).json()
-    assert data["engine"] == "local-rules-fast"
+    assert data["engine"] == "llm-api" and data["understanding_engine"] == "local-rules-fast"
     assert data["search_context"]["exclude_languages"]
     assert set(data["state"]["days"]) == {"Tue", "Thu"}
     assert data["state"]["interest"] == ""
@@ -978,7 +1000,7 @@ def test_thai_ge_search_excludes_english_only(chat_client, monkeypatch):
     import chat
 
     monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
-    monkeypatch.setattr(chat.chat_llm, "structured", lambda *args: pytest.fail("Unexpected LLM call"))
+    monkeypatch.setattr(chat.chat_llm, "structured", lambda *args: {"message": "เว้นวิชาภาษาอังกฤษให้แล้วครับ"})
     catalog, ge = chat_client.app.state.catalog, chat_client.app.state.ge
     for code, title in [
         ("001-61", "Evolution of English Literature"),
@@ -994,7 +1016,7 @@ def test_thai_ge_search_excludes_english_only(chat_client, monkeypatch):
         state={"interest": "อังกฤษ", "days": ["Fri"]},
     ).json()
 
-    assert data["engine"] == "local-rules-fast"
+    assert data["engine"] == "llm-api" and data["understanding_engine"] == "local-rules-fast"
     assert data["state"]["interest"] == ""
     assert data["state"]["days"] == []
     assert data["search_context"]["scope"] == "verified-ge"
@@ -1165,3 +1187,38 @@ def test_private_master_environment(monkeypatch, master_names):
     packed = base64.b64encode(gzip.compress(csv_data.encode())).decode()
     monkeypatch.setenv("KU_GE_MASTER_NAMES_GZIP_B64", packed)
     assert course_names() == {"00000001-67": ("ตัวอย่าง", "Example")}
+
+
+def test_empty_state_retains_understanding_error(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
+
+    def timeout(*args):
+        raise TimeoutError()
+
+    monkeypatch.setattr(chat.chat_llm, "structured", timeout)
+    data = ask(chat_client, "แนะนำอะไรดีนะ").json()
+    assert data["needs_clarification"]
+    assert data["llm_failure"] == {"stage": "understanding", "reason": "timeout"}
+    assert data["skip_reason"] == "understanding_failed"
+    assert not data["llm_answer_attempted"]
+
+
+def test_lookup_preserves_exact_result_with_generated_intro(chat_client, monkeypatch):
+    import chat
+
+    message = "01355101-66"
+    baseline = ask(chat_client, message).json()
+    monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
+
+    def reply(messages, schema):
+        context = json.loads(messages[-1]["content"])["retrieved_context"]
+        assert context["intent"] == "lookup"
+        assert context["result_summary"] == baseline["message"]
+        return {"message": "ตรวจให้แล้วครับ"}
+
+    monkeypatch.setattr(chat.chat_llm, "structured", reply)
+    data = ask(chat_client, message).json()
+    assert data["message"] == "ตรวจให้แล้วครับ\n\n" + baseline["message"]
+    assert data["answer_engine"] == "ollama"

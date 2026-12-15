@@ -79,6 +79,7 @@ def test_plan_has_smaller_output_and_turn_deadline_is_shared(monkeypatch):
         chat_llm.structured([], {"properties": {"state": {}}})
         chat_llm.structured([], {"properties": {"message": {}}})
     assert [call[0]["max_tokens"] for call in calls] == [512, 450]
+    assert [call[0]["temperature"] for call in calls] == [0.2, 0.5]
     assert [call[1] for call in calls] == [30, 23]
     assert chat_llm._turn_deadline.get() is None
 

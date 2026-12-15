@@ -113,3 +113,33 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
     with TestClient(create_app(semantic=False, demo=True)) as client:
         assert client.get("/health").json()["status"] == "degraded"
         assert client.get("/metadata").status_code == 503
+
+
+def test_catalog_recovers_after_transient_startup_failure(monkeypatch):
+    from types import SimpleNamespace
+
+    import main
+
+    clock = [0]
+    calls = []
+    ge = object()
+
+    def load(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise psycopg.OperationalError("unavailable")
+        return SimpleNamespace(metadata={}, courses=[], semantic_ready=False, semantic_error=None), ge
+
+    monkeypatch.setenv("KU_DB_MAIN_DSN", "test-only")
+    monkeypatch.delenv("KU_SEMANTIC_INDEX_DSN", raising=False)
+    monkeypatch.setenv("KU_SEMANTIC_ENABLED", "false")
+    monkeypatch.setattr(main, "load_db_main", load)
+    monkeypatch.setattr(main, "monotonic", lambda: clock[0])
+    with TestClient(create_app(semantic=False, demo=True)) as client:
+        assert client.get("/metadata").status_code == 503
+        assert len(calls) == 1
+        clock[0] = 16
+        assert client.get("/metadata").status_code == 200
+        assert client.app.state.ge is ge
+        assert client.get("/health").json()["status"] == "ok"
+        assert len(calls) == 2

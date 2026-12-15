@@ -4,7 +4,8 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
-from time import perf_counter
+from threading import Lock
+from time import monotonic, perf_counter
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -67,6 +68,47 @@ def create_app(
     if not 0 <= minimum <= maximum:
         raise ValueError("Invalid configured credit limits")
 
+    def prepare_semantic(loaded):
+        if semantic_db and loaded:
+            try:
+                loaded.semantic_index = PostgresSemantic(semantic_db, loaded)
+            except Exception as error:
+                loaded.semantic_error = UNAVAILABLE
+                log.warning("Semantic index could not be loaded (%s)", type(error).__name__)
+        elif semantic and loaded:
+            try:
+                loaded.prepare_semantic(MODEL_NAME, ROOT / ".local/embeddings")
+            except Exception:
+                loaded.semantic_error = (
+                    "Semantic model could not be loaded; keyword search is available."
+                )
+                log.exception("Semantic loading failed")
+
+    reload_lock = Lock()
+    retry_after = 0.0
+
+    def reload_database():
+        # A transient startup failure should not disable a warm instance forever.
+        nonlocal retry_after
+        if not reload_lock.acquire(blocking=False):
+            return
+        try:
+            if app.state.catalog is not None or monotonic() < retry_after:
+                return
+            try:
+                loaded, ge = load_db_main(db_main_dsn, os.getenv("KU_DB_MAIN_BATCH_SHA256"))
+            except (PostgresError, ValueError) as error:
+                retry_after = monotonic() + 15
+                app.state.data_error = "The PostgreSQL db_main catalog could not be loaded."
+                log.error("db_main load failed (%s)", type(error).__name__)
+                return
+            prepare_semantic(loaded)
+            app.state.ge = ge
+            app.state.data_error = None
+            app.state.catalog = loaded
+        finally:
+            reload_lock.release()
+
     @asynccontextmanager
     async def lifespan(app):
         app.state.enrollments = EnrollmentService()
@@ -76,33 +118,15 @@ def create_app(
         app.state.ge = None
         app.state.accounts = None if demo else Accounts(database_path, os.getenv("JWT_SECRET"))
         if db_main_dsn:
-            try:
-                app.state.catalog, app.state.ge = load_db_main(
-                    db_main_dsn, os.getenv("KU_DB_MAIN_BATCH_SHA256")
-                )
-            except (PostgresError, ValueError) as error:
-                app.state.data_error = "The PostgreSQL db_main catalog could not be loaded."
-                log.error("db_main load failed (%s)", type(error).__name__)
+            reload_database()
         else:
             try:
                 app.state.catalog = Catalog(catalog_path)
             except (OSError, ValueError, KeyError):
                 app.state.data_error = "Catalog could not be loaded. Check the prepared data."
                 log.exception("Catalog loading failed")
-        if semantic_db and app.state.catalog:
-            try:
-                app.state.catalog.semantic_index = PostgresSemantic(semantic_db, app.state.catalog)
-            except Exception as error:
-                app.state.catalog.semantic_error = UNAVAILABLE
-                log.warning("Semantic index could not be loaded (%s)", type(error).__name__)
-        elif semantic and app.state.catalog:
-            try:
-                app.state.catalog.prepare_semantic(MODEL_NAME, ROOT / ".local/embeddings")
-            except Exception:
-                app.state.catalog.semantic_error = (
-                    "Semantic model could not be loaded; keyword search is available."
-                )
-                log.exception("Semantic loading failed")
+            if app.state.catalog:
+                prepare_semantic(app.state.catalog)
         if app.state.catalog and not db_main_dsn:
             try:
                 app.state.ge = GEData(
@@ -191,6 +215,8 @@ def create_app(
         return response
 
     def catalog():
+        if db_main_dsn and app.state.catalog is None:
+            reload_database()
         if app.state.catalog is None:
             raise HTTPException(503, app.state.data_error)
         return app.state.catalog
@@ -366,6 +392,11 @@ def create_app(
             result = respond(
                 body, c, app.state.ge or GEData.unavailable(c),
                 quick=quick, ge_mode=ge_mode, max_credits=maximum, use_semantic=semantic_chat,
+            )
+            log.info(
+                "Chat routing understanding=%s answer=%s attempted=%s skip=%s",
+                result["understanding_engine"], result["answer_engine"],
+                result["llm_answer_attempted"], result.get("skip_reason"),
             )
             result["feedback_receipt"] = None
             if app.state.feedback is not None and not result.get("answer_pending"):

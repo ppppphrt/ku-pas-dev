@@ -748,19 +748,26 @@ export default function ChatPage() {
               </button>
             </div>
           )}
-          {response && (hasSearchResultsPanel || response.needs_clarification) && !busy && (
+          {response && (hasSearchResultsPanel || response.needs_clarification || response.llm_failure) && !busy && (
             <p className="hint" role="status">
-              {response.needs_clarification
-                ? t("ขอรายละเอียดเพิ่มเติม")
-                : response.engine === "ollama"
-                  ? t("AI บนเครื่อง · Ollama")
-                  : response.engine === "llm-api"
-                    ? t("ผู้ช่วยแนะนำรายวิชา")
-                    : response.engine === "local-rules-fast"
-                      ? t("ค้นหาจากข้อมูลรายวิชา")
-                      : response.engine === "local-rules-fallback"
-                        ? t("LLM ไม่พร้อม · ใช้การค้นหาสำรอง")
+              {response.llm_failure || response.engine === "local-rules-fallback"
+                ? t("LLM ไม่พร้อม · ใช้การค้นหาสำรอง")
+                : response.needs_clarification
+                  ? t("ขอรายละเอียดเพิ่มเติม")
+                  : response.engine === "ollama"
+                    ? t("AI บนเครื่อง · Ollama")
+                    : response.engine === "llm-api"
+                      ? t("ผู้ช่วยแนะนำรายวิชา")
+                      : response.engine === "local-rules-fast"
+                        ? t("ค้นหาจากข้อมูลรายวิชา")
                         : t("โหมดค้นหาตามกฎ · ยังไม่ได้เปิด LLM")}
+            </p>
+          )}
+          {response?.results?.length > 0 && !busy && (
+            <p className="hint">
+              {language === "th"
+                ? "ก่อนลงทะเบียน โปรดตรวจหมู่เรียน ที่นั่งว่าง และสิทธิ์ของเทอมนี้ใน MyKU"
+                : "Check this term’s sections, seats and registration eligibility in MyKU."}
             </p>
           )}
           {response?.search_context &&
@@ -862,7 +869,9 @@ export default function ChatPage() {
                   </div>
                 ) : entry.results?.length ? (
                   <div className="chat-bubble assistant chat-listed-answer">
-                    <p>{entry.text}</p>
+                    {!(response?.answer_pending && i === messages.length - 1) && (
+                      <p>{entry.text}</p>
+                    )}
                     <ChatCourseList results={entry.results} />
                   </div>
                 ) : (

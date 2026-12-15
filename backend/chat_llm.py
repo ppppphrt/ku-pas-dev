@@ -135,6 +135,7 @@ def complete(messages, schema=None):
     headers = {"Content-Type": "application/json"}
     planning = "state" in (schema or {}).get("properties", {})
     max_tokens = 512 if planning else 450
+    temperature = 0.2 if planning else 0.5
     # Leave at least 18 seconds for answering when understanding uses its full allowance.
     deadline = min(
         _turn_deadline.get() or monotonic() + TURN_BUDGET_SECONDS,
@@ -146,7 +147,7 @@ def complete(messages, schema=None):
             "model": os.environ["CHAT_OLLAMA_MODEL"],
             "messages": messages,
             "stream": False,
-            "options": {"temperature": 0.2, "num_predict": max_tokens},
+            "options": {"temperature": temperature, "num_predict": max_tokens},
         }
         if schema:
             payload["format"] = schema
@@ -162,7 +163,7 @@ def complete(messages, schema=None):
             "model": config["model"],
             "messages": messages,
             "stream": False,
-            "temperature": 0.2,
+            "temperature": temperature,
             "max_tokens": max_tokens,
         }
     request = Request(endpoint, data=json.dumps(payload).encode(), headers=headers)
