@@ -1191,7 +1191,7 @@ function ChatCourseList({ results }) {
             </Link>
             <span className="chat-answer-course-time">
               {options.size > 1
-                ? t("Multiple schedules · see course details")
+                ? [firstTimes, t("Multiple schedules · see course details")].join(" · ")
                 : firstTimes || t("No complete schedule in the snapshot")}
             </span>
           </li>

@@ -47,14 +47,14 @@ def transient(error):
     return isinstance(error, (TimeoutError, URLError, ConnectionError))
 
 
-def request_json(request, deadline):
+def request_json(request, deadline, *, timeout_limit=REQUEST_TIMEOUT_SECONDS):
     """Retry once for transient failures, only within the original stage/turn budget."""
     for attempt in range(2):
         remaining = deadline - monotonic()
         if remaining <= 0:
             raise TimeoutError("LLM time budget exhausted")
         try:
-            with urlopen(request, timeout=min(REQUEST_TIMEOUT_SECONDS, remaining)) as response:
+            with urlopen(request, timeout=min(timeout_limit, remaining)) as response:
                 raw = response.read(256_001)
             if monotonic() >= deadline:
                 raise TimeoutError("LLM time budget exhausted")
@@ -136,10 +136,12 @@ def complete(messages, schema=None, *, brief=False):
     planning = "state" in (schema or {}).get("properties", {})
     max_tokens = 160 if brief else 512 if planning else 450
     temperature = 0.2 if planning else 0.5
-    # Leave at least 18 seconds for answering when understanding uses its full allowance.
+    # A card introduction has no planning stage. Allow more time while users read
+    # their results, without extending the 48-second turn budget.
+    timeout_limit = 42 if brief else REQUEST_TIMEOUT_SECONDS
     deadline = min(
         _turn_deadline.get() or monotonic() + TURN_BUDGET_SECONDS,
-        monotonic() + REQUEST_TIMEOUT_SECONDS,
+        monotonic() + timeout_limit,
     )
     if engine == "ollama":
         endpoint = "http://127.0.0.1:11434/api/chat"
@@ -167,7 +169,7 @@ def complete(messages, schema=None, *, brief=False):
             "max_tokens": max_tokens,
         }
     request = Request(endpoint, data=json.dumps(payload).encode(), headers=headers)
-    result = request_json(request, deadline)
+    result = request_json(request, deadline, timeout_limit=timeout_limit)
     if engine == "ollama":
         content = result["message"]["content"]
     else:

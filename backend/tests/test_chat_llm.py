@@ -180,7 +180,8 @@ def test_brief_answer_limits_tokens_and_rejects_partial_response(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("LLM_MODEL", "test-model")
 
-    def transport(request, deadline):
+    def transport(request, deadline, *, timeout_limit):
+        assert timeout_limit == 42
         assert json.loads(request.data)["max_tokens"] == 160
         return {"choices": [{"message": {"content": "partial"}, "finish_reason": "length"}]}
 
