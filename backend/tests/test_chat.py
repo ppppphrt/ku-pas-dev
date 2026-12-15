@@ -955,11 +955,14 @@ def test_excluding_languages_by_day_uses_answer_only_and_clears_stale_search(cha
 
     monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
 
-    def reply(messages, schema):
-        assert "message" in schema["properties"]
-        return {"message": "ลองดูตัวเลือกที่ตรงกับวันว่างได้เลยครับ"}
+    def reply(messages, *, brief):
+        assert brief
+        context = json.loads(messages[-1]["content"])
+        assert context["filters"]["exclude_languages"]
+        assert "saved_timetable" not in context and "courses" not in context
+        return "ลองดูตัวเลือกที่ตรงกับวันว่างได้เลยครับ"
 
-    monkeypatch.setattr(chat.chat_llm, "structured", reply)
+    monkeypatch.setattr(chat.chat_llm, "complete", reply)
     catalog = chat_client.app.state.catalog
     for code, title in [
         ("001-61", "Programming Languages"),
@@ -1000,7 +1003,7 @@ def test_thai_ge_search_excludes_english_only(chat_client, monkeypatch):
     import chat
 
     monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
-    monkeypatch.setattr(chat.chat_llm, "structured", lambda *args: {"message": "เว้นวิชาภาษาอังกฤษให้แล้วครับ"})
+    monkeypatch.setattr(chat.chat_llm, "complete", lambda *args, **kwargs: "เว้นวิชาภาษาอังกฤษให้แล้วครับ")
     catalog, ge = chat_client.app.state.catalog, chat_client.app.state.ge
     for code, title in [
         ("001-61", "Evolution of English Literature"),
@@ -1222,3 +1225,14 @@ def test_lookup_preserves_exact_result_with_generated_intro(chat_client, monkeyp
     data = ask(chat_client, message).json()
     assert data["message"] == "ตรวจให้แล้วครับ\n\n" + baseline["message"]
     assert data["answer_engine"] == "ollama"
+
+
+@pytest.mark.parametrize("unsafe", ["ลองวิชา99999999-99ครับ", '{"message":', "   "])
+def test_short_intro_rejects_codes_and_malformed_output(chat_client, monkeypatch, unsafe):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    monkeypatch.setattr(chat.chat_llm, "complete", lambda *args, **kwargs: unsafe)
+    data = ask(chat_client, "แนะนำวิชาตามเงื่อนไข").json()
+    assert data["llm_failure"] == {"stage": "answer", "reason": "invalid_response"}
+    assert data["results"] and data["answer_engine"] == "local-template"

@@ -174,3 +174,16 @@ def test_invalid_local_config_falls_back_without_exposing_it(monkeypatch, tmp_pa
     path.write_text("api_key = invalid-toml")
     monkeypatch.setattr(chat_llm, "CONFIG_PATH", path)
     assert chat_llm.provider() is None
+
+
+def test_brief_answer_limits_tokens_and_rejects_partial_response(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+
+    def transport(request, deadline):
+        assert json.loads(request.data)["max_tokens"] == 160
+        return {"choices": [{"message": {"content": "partial"}, "finish_reason": "length"}]}
+
+    monkeypatch.setattr(chat_llm, "request_json", transport)
+    with pytest.raises(ValueError, match="Incomplete"):
+        chat_llm.complete([], brief=True)

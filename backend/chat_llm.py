@@ -128,13 +128,13 @@ def provider():
     return None
 
 
-def complete(messages, schema=None):
+def complete(messages, schema=None, *, brief=False):
     engine = provider()
     if engine is None:
         raise ValueError("No LLM configured")
     headers = {"Content-Type": "application/json"}
     planning = "state" in (schema or {}).get("properties", {})
-    max_tokens = 512 if planning else 450
+    max_tokens = 160 if brief else 512 if planning else 450
     temperature = 0.2 if planning else 0.5
     # Leave at least 18 seconds for answering when understanding uses its full allowance.
     deadline = min(
@@ -171,7 +171,12 @@ def complete(messages, schema=None):
     if engine == "ollama":
         content = result["message"]["content"]
     else:
-        content = result["choices"][0]["message"]["content"]
+        choice = result["choices"][0]
+        if not isinstance(choice, dict):
+            raise ValueError("Invalid provider choice")
+        if brief and choice.get("finish_reason") == "length":
+            raise ValueError("Incomplete course introduction")
+        content = choice["message"]["content"]
     if not isinstance(content, str) or not content.strip() or len(content) > 12000:
         raise ValueError("Empty or oversized model reply")
     return content.strip()
