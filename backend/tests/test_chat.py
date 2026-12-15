@@ -1291,6 +1291,7 @@ def test_friday_exclusion_invites_new_interest_instead_of_confirmation(chat_clie
     def intro(messages, *, brief):
         context = json.loads(messages[-1]["content"])
         assert brief and context["ask_topic"]
+        assert "sample_titles" not in context and "วันศุกร์" in context["guide"]
         if mode == "timeout":
             raise TimeoutError()
         if mode == "confirmation":
