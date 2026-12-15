@@ -1273,3 +1273,45 @@ def test_practice_english_without_mornings(chat_client, monkeypatch, outcome):
         assert "ภาษาอังกฤษในชีวิตประจำวัน" in data["message"]
         assert "ใช่ไหม" not in data["message"] and "?" not in data["message"]
     assert (data["answer_engine"] == "llm-api") == (outcome == "success")
+
+
+@pytest.mark.parametrize("mode", ["model", "offline", "timeout", "confirmation"])
+def test_friday_exclusion_invites_new_interest_instead_of_confirmation(chat_client, monkeypatch, mode):
+    import chat
+
+    for course in chat_client.app.state.catalog.courses:
+        for section in course["sections"]:
+            for slot in section["time_slots"]:
+                slot["day"] = "Fri"
+    chat_client.app.state.catalog.by_code["001-61"]["subject_name_th"] = "ภาษาอังกฤษ"
+    if mode != "offline":
+        monkeypatch.setenv("LLM_API_KEY", "test")
+        monkeypatch.setenv("LLM_MODEL", "test")
+
+    def intro(messages, *, brief):
+        context = json.loads(messages[-1]["content"])
+        assert brief and context["ask_topic"]
+        if mode == "timeout":
+            raise TimeoutError()
+        if mode == "confirmation":
+            return "อยากเรียนวันศุกร์ใช่ไหมครับ?"
+        return "กรองภาษาอังกฤษออกจากวิชาวันศุกร์แล้วครับ สนใจแนวไหนเป็นพิเศษไหมครับ?"
+
+    monkeypatch.setattr(chat.chat_llm, "complete", intro)
+    data = ask(chat_client, "อยากได้วิชาวันศุกร์ ไม่เอาภาษาอังกฤษ").json()
+    assert data["state"]["exclude_english"] and data["state"]["days"] == ["Fri"]
+    assert all(row["course"]["subject_code"] != "001-61" for row in data["results"])
+    assert "ภาษาอังกฤษ" in data["message"] and "วันศุกร์" in data["message"]
+    assert "ใช่ไหม" not in data["message"] and data["message"].count("?") == 1
+    assert "สนใจ" in data["message"]
+    assert (data["answer_engine"] == "llm-api") == (mode == "model")
+
+
+def test_interest_after_prompt_retains_day_and_exclusion():
+    from chat import fast_search_plan
+
+    friday = fast_search_plan("อยากได้วิชาวันศุกร์ ไม่เอาภาษาอังกฤษ", ChatState()).state
+    for topic in ["ศิลปะ", "เทคโนโลยี"]:
+        state = fast_search_plan("สนใจแนว" + topic, friday).state
+        assert state.days == ["Fri"] and state.exclude_english
+        assert state.interest == topic
