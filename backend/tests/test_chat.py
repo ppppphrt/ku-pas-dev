@@ -151,7 +151,7 @@ def test_language_search_and_followup_use_one_llm_call_each(chat_client, monkeyp
         "ภาษาอังกฤษกับภาษาจีน",
         "ภาษาจีนต้องมีพื้นฐานไหม",
         "ภาษาสเปนง่ายกว่าอังกฤษมั้ย",
-        "วันศุกร์ยกเว้นตอนเช้า",
+        "วันศุกร์ยกเว้นช่วงสอบ",
     ],
 )
 def test_complex_questions_still_use_full_llm_understanding(message):
@@ -500,7 +500,7 @@ def test_ungrounded_or_empty_llm_reply_falls_back(chat_client, monkeypatch, repl
     data = ask(chat_client, "เขียนโค้ด").json()
     assert data["engine"] == "local-rules-fallback"
     assert data["llm_failure"] == {"stage": "answer", "reason": "invalid_response"}
-    assert data["message"].startswith("ผมเข้าใจว่าคุณต้องการค้นหา")
+    assert "ใช่ไหม" not in data["message"] and "ผมเข้าใจ" not in data["message"]
     assert data["total_results"] == 2
     assert "99999999" not in data["message"]
 
@@ -557,42 +557,37 @@ def test_greeting_with_search_still_finds_courses(chat_client):
     )
 
 
-def test_search_restates_retained_filters_before_results(chat_client):
+def test_search_keeps_filters_without_asking_for_confirmation(chat_client):
     first = ask(chat_client, "ค้นหา Programming").json()
     data = ask(chat_client, "วันจันทร์ 10:00-11:00 3 หน่วยกิต", state=first["state"]).json()
-    recap, response = data["message"].split("\n\n", 1)
-    assert all(term in recap for term in ["programming", "จันทร์", "10:00–11:00", "3 หน่วยกิต"])
-    assert "พิมพ์แก้ได้เลย" in recap
-    assert "ดูรายวิชาที่ตรงเงื่อนไขด้านล่าง" in response
-    assert "พบ 1 รายวิชา" not in response
+    state = data["state"]
+    assert state["interest"].lower() == "programming" and state["days"] == ["Mon"]
+    assert state["min_credits"] == state["max_credits"] == 3
+    assert (state["start_time"], state["end_time"]) == ("10:00", "11:00")
+    assert "10:00" in data["message"] and "?" not in data["message"]
     assert data["results"][0]["course"]["subject_code"] == "002-61"
 
 
-def test_no_matches_still_restates_understanding(chat_client):
+def test_no_matches_keeps_topic_without_confirmation(chat_client):
     data = ask(chat_client, "วันศุกร์", state={"interest": "Programming"}).json()
-    recap, response = data["message"].split("\n\n", 1)
-    assert "Programming" in recap and "ศุกร์" in recap
-    assert "ยังไม่พบ" in response
+    assert data["state"]["interest"] == "Programming" and data["state"]["days"] == ["Fri"]
+    assert "ยังไม่พบ" in data["message"] and "ใช่ไหม" not in data["message"]
     assert data["results"] == []
 
 
-def test_reset_recap_drops_previous_filters(chat_client):
+def test_reset_drops_previous_filters(chat_client):
     data = ask(chat_client, "เริ่มใหม่", state={"interest": "ญี่ปุ่น", "days": ["Fri"]}).json()
-    recap = data["message"].split("\n\n", 1)[0]
-    assert "บางเขน" in recap
-    assert "ญี่ปุ่น" not in recap and "ศุกร์" not in recap
+    assert "ญี่ปุ่น" not in data["message"] and "ศุกร์" not in data["message"]
     assert data["state"] == ChatState().model_dump()
 
 
-def test_english_recap_uses_resolved_filters(chat_client):
+def test_english_search_answers_directly(chat_client):
     data = ask(chat_client, "Monday before 11:00", language="en").json()
-    recap, response = data["message"].split("\n\n", 1)
-    assert "Monday" in recap and "ending no later than 11:00" in recap
-    assert "Is that right?" in recap and "please correct me" in recap
-    assert "Here are the recommended courses" in response
+    assert data["state"]["days"] == ["Mon"] and data["state"]["end_time"] == "11:00"
+    assert "Mon" in data["message"] and "?" not in data["message"]
 
 
-def test_recap_distinguishes_ge_and_snapshot_filters(chat_client):
+def test_state_distinguishes_ge_and_snapshot_filters(chat_client):
     data = ask(
         chat_client,
         "เฉพาะวิชา GE",
@@ -606,20 +601,12 @@ def test_recap_distinguishes_ge_and_snapshot_filters(chat_client):
             "max_credits": 4,
         },
     ).json()
-    recap = data["message"].split("\n\n", 1)[0]
-    assert all(
-        term in recap
-        for term in [
-            "หลักสูตร GE 67",
-            "สมรรถนะที่ 4",
-            "ภาคพิเศษ",
-            "Science",
-            "2–4 หน่วยกิต",
-            "เฉพาะวิชาที่ยืนยันว่าเป็น GE",
-            "มีหมู่เรียนใน snapshot",
-        ]
-    )
-    assert "เปิดสอนปัจจุบัน" not in recap
+    state = data["state"]
+    assert state["curriculum"] == "67" and state["competency"] == 4
+    assert state["program"] == "special" and state["faculty"] == "Science"
+    assert state["min_credits"] == 2 and state["max_credits"] == 4
+    assert state["verified_ge_only"] and state["offered_only"]
+    assert "เปิดสอนปัจจุบัน" not in data["message"] and "ใช่ไหม" not in data["message"]
 
 
 def test_hybrid_retrieval_respects_schedule_and_ge_scope(chat_client, monkeypatch):
@@ -1236,3 +1223,53 @@ def test_short_intro_rejects_codes_and_malformed_output(chat_client, monkeypatch
     data = ask(chat_client, "แนะนำวิชาตามเงื่อนไข").json()
     assert data["llm_failure"] == {"stage": "answer", "reason": "invalid_response"}
     assert data["results"] and data["answer_engine"] == "local-template"
+
+
+@pytest.mark.parametrize("message", [
+    "อยากฝึกภาษาอังกฤษ แต่ไม่สะดวกเรียนเช้า",
+    "ภาษาอังกฤษ ไม่เอาคาบเช้า", "อังกฤษ ยกเว้นตอนเช้า", "English no mornings",
+])
+def test_avoid_morning_preserves_topic_and_followups(message):
+    from chat import fast_search_plan
+
+    state = fast_search_plan(message, ChatState()).state
+    assert state.interest == "อังกฤษ"
+    assert (state.start_time, state.end_time) == ("12:00", None)
+    assert local_parse("วันศุกร์", state).start_time == "12:00"
+    assert local_parse("กี่โมงก็ได้", state).start_time is None
+    assert local_parse("ตอนเช้า", state).end_time == "12:00"
+
+
+@pytest.mark.parametrize("outcome", ["success", "timeout", "question", "offline"])
+def test_practice_english_without_mornings(chat_client, monkeypatch, outcome):
+    import chat
+
+    catalog = chat_client.app.state.catalog
+    for code, title in [("001-61", "การสอนภาษาอังกฤษ"), ("002-61", "ภาษาอังกฤษในชีวิตประจำวัน"),
+                        ("003-61", "ภาษาอังกฤษเพื่อการสื่อสาร")]:
+        course = catalog.by_code[code]
+        course["subject_name_th"] = title
+        course["sections"][0]["time_slots"][0].update(start="13:00", end="15:00")
+
+    def generate(messages, *, brief):
+        assert brief
+        assert json.loads(messages[-1]["content"])["filters"]["start_time"] == "12:00"
+        if outcome == "timeout":
+            raise TimeoutError()
+        if outcome == "question":
+            return "อยากฝึกภาษาอังกฤษใช่ไหมครับ?"
+        return "ลองภาษาอังกฤษในชีวิตประจำวันได้เลยครับ"
+
+    if outcome != "offline":
+        monkeypatch.setenv("LLM_API_KEY", "test-only")
+        monkeypatch.setenv("LLM_MODEL", "test")
+    monkeypatch.setattr(chat.chat_llm, "complete", generate)
+    text = "อยากฝึกภาษาอังกฤษ แต่ไม่สะดวกเรียนเช้า"
+    for url in ["/chat?quick=true", "/chat"]:
+        data = chat_client.post(url, json={"message": text, "dataset_version": "test-v1"}).json()
+        assert data["search_context"]["start_time"] == "12:00"
+        assert data["results"][0]["course"]["subject_code"] == "002-61"
+        assert all(row["course"]["subject_code"] != "001-61" for row in data["results"])
+        assert "ภาษาอังกฤษในชีวิตประจำวัน" in data["message"]
+        assert "ใช่ไหม" not in data["message"] and "?" not in data["message"]
+    assert (data["answer_engine"] == "llm-api") == (outcome == "success")
