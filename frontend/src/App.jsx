@@ -36,7 +36,7 @@ function TimetableNotice() {
   );
 }
 function Workspace() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { ready, user, notice, demoStudent } = useAuth();
   const [metadata, setMetadata] = useState(null);
   const [error, setError] = useState("");
@@ -81,6 +81,13 @@ function Workspace() {
         </main>
       ) : (
         <>
+          {metadata.catalog_fallback && (
+            <div className="notice" role="status">
+              {language === "th"
+                ? "เชื่อมต่อฐานข้อมูลหลักไม่ได้ชั่วคราว กำลังใช้ข้อมูลรายวิชาสำรองซึ่งอาจไม่เป็นปัจจุบัน โปรดตรวจสอบกับ MyKU ก่อนลงทะเบียน"
+                : "The main catalog is unavailable. These backup course records may be outdated. Check MyKU before registering."}
+            </div>
+          )}
           {DEMO_MODE && (
             <div className="notice" role="status">
               {t("Demo timetables are saved in this browser.")}

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "backend"))
 create_app = import_module("main").create_app
 
-api = create_app(semantic=False, demo=True)
+api = create_app(semantic=False, demo=True, allow_catalog_fallback=True)
 
 
 @asynccontextmanager

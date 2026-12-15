@@ -143,3 +143,37 @@ def test_catalog_recovers_after_transient_startup_failure(monkeypatch):
         assert client.app.state.ge is ge
         assert client.get("/health").json()["status"] == "ok"
         assert len(calls) == 2
+
+
+def test_public_demo_serves_backup_then_recovers(monkeypatch):
+    from types import SimpleNamespace
+
+    import main
+
+    clock = [0]
+    calls = []
+
+    def load(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise psycopg.OperationalError("connection refused")
+        return SimpleNamespace(metadata={"dataset_version": "live"}, courses=[],
+                               semantic_ready=False, semantic_error=None), object()
+
+    monkeypatch.setenv("KU_DB_MAIN_DSN", "test-only")
+    monkeypatch.delenv("KU_DB_MAIN_BATCH_SHA256", raising=False)
+    monkeypatch.delenv("KU_SEMANTIC_INDEX_DSN", raising=False)
+    monkeypatch.setenv("KU_SEMANTIC_ENABLED", "false")
+    monkeypatch.setattr(main, "load_db_main", load)
+    monkeypatch.setattr(main, "monotonic", lambda: clock[0])
+    with TestClient(create_app(semantic=False, demo=True, allow_catalog_fallback=True)) as client:
+        meta = client.get("/metadata").json()
+        assert meta["catalog_fallback"]
+        assert client.get("/health").json()["status"] == "degraded"
+        request = {"message": "01001317-67", "dataset_version": meta["dataset_version"]}
+        assert client.post("/chat", json=request).json()["results"]
+        assert len(calls) == 1
+        clock[0] = 16
+        assert client.get("/metadata").json()["dataset_version"] == "live"
+        assert client.get("/health").json()["status"] == "ok"
+        assert client.post("/chat", json=request).status_code == 409

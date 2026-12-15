@@ -1193,3 +1193,21 @@ it("keeps keyword discovery accessible from an offline interest search link", as
     await screen.findByRole("link", { name: "Programming" }),
   ).toBeInTheDocument();
 });
+
+it("warns when the demo is using a backup catalog", async () => {
+  localStorage.setItem("ku-language", "th");
+  server.use(
+    http.get(`${root}/metadata`, () =>
+      HttpResponse.json({
+        dataset_version: "test",
+        faculties: [],
+        min_credits: 9,
+        max_credits: 22,
+        catalog_fallback: true,
+      }),
+    ),
+  );
+  window.history.replaceState({}, "", "/chat");
+  render(<App />);
+  expect(await screen.findByText(/ข้อมูลรายวิชาสำรอง/)).toBeInTheDocument();
+});

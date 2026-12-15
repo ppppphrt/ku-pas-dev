@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import Error as PostgresError
+from psycopg import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from accounts import Accounts
@@ -48,6 +49,7 @@ log = logging.getLogger(__name__)
 
 def create_app(
     catalog_path=None, database_path=None, semantic=None, demo=False, semantic_chat=None,
+    allow_catalog_fallback=False,
 ):
     db_main_dsn = None if catalog_path else os.getenv("KU_DB_MAIN_DSN")
     catalog_path = catalog_path or os.getenv("CATALOG_PATH", str(ROOT / "data/catalog.json.gz"))
@@ -87,20 +89,53 @@ def create_app(
     reload_lock = Lock()
     retry_after = 0.0
 
+    def load_backup():
+        # Only the public demo may use the bundled, version-matched snapshot.
+        try:
+            backup = Catalog(ROOT / "data/catalog.json.gz")
+            backup.snapshot_ge = GEData(backup, ROOT / "data/gened.json", verified_only=True)
+        except (OSError, ValueError, KeyError) as error:
+            log.error("Bundled catalog unavailable (%s)", type(error).__name__)
+            return
+        backup.metadata["catalog_fallback"] = True
+        app.state.ge = backup.snapshot_ge
+        app.state.catalog = backup
+
+    def ge_for(c):
+        # Keep in-flight fallback requests paired with their own GE snapshot during recovery.
+        return getattr(c, "snapshot_ge", app.state.ge)
+
     def reload_database():
         # A transient startup failure should not disable a warm instance forever.
         nonlocal retry_after
         if not reload_lock.acquire(blocking=False):
             return
         try:
-            if app.state.catalog is not None or monotonic() < retry_after:
+            if (app.state.catalog is not None and not app.state.data_error) or monotonic() < retry_after:
                 return
             try:
                 loaded, ge = load_db_main(db_main_dsn, os.getenv("KU_DB_MAIN_BATCH_SHA256"))
             except (PostgresError, ValueError) as error:
                 retry_after = monotonic() + 15
                 app.state.data_error = "The PostgreSQL db_main catalog could not be loaded."
-                log.error("db_main load failed (%s)", type(error).__name__)
+                # Classify connection failures without logging DSNs or provider messages.
+                reason = next((category for marker, category in (
+                    ("password authentication failed", "authentication"),
+                    ("could not translate host", "dns"),
+                    ("failed to resolve host", "dns"),
+                    ("timeout", "timeout"),
+                    ("connection refused", "refused"),
+                    ("quota", "quota"),
+                    ("suspended", "suspended"),
+                    ("disabled", "disabled"),
+                    ("certificate", "tls"),
+                ) if marker in str(error).lower()), "unknown")
+                log.error("db_main load failed (%s) reason=%s", type(error).__name__, reason)
+                if (
+                    allow_catalog_fallback and demo and isinstance(error, OperationalError)
+                    and app.state.catalog is None and not os.getenv("KU_DB_MAIN_BATCH_SHA256")
+                ):
+                    load_backup()
                 return
             prepare_semantic(loaded)
             app.state.ge = ge
@@ -215,7 +250,7 @@ def create_app(
         return response
 
     def catalog():
-        if db_main_dsn and app.state.catalog is None:
+        if db_main_dsn and (app.state.catalog is None or app.state.data_error):
             reload_database()
         if app.state.catalog is None:
             raise HTTPException(503, app.state.data_error)
@@ -237,7 +272,8 @@ def create_app(
     def health():
         c = app.state.catalog
         return {
-            "status": "ok" if c else "degraded",
+            "status": "ok" if c and not app.state.data_error else "degraded",
+            "catalog_fallback": bool(c and c.metadata.get("catalog_fallback")),
             "courses_loaded": len(c.courses) if c else 0,
             "semantic_ready": bool(c and c.semantic_ready),
             "detail": app.state.data_error or (c.semantic_error if c else None),
@@ -366,10 +402,11 @@ def create_app(
 
     @app.get("/courses/{subject_code}", tags=["Courses"])
     def course(subject_code: str):
-        found = catalog().by_code.get(subject_code)
+        c = catalog()
+        found = c.by_code.get(subject_code)
         if found is None:
             raise HTTPException(404, "Course not found.")
-        ge = app.state.ge
+        ge = ge_for(c)
         return {
             **found,
             "verified_ge": ge is not None and classification_for(ge, subject_code)["status"] == "verified",
@@ -379,7 +416,7 @@ def create_app(
     @app.post("/ge/courses", tags=["Courses"])
     def ge_courses(body: GEProgressRequest):
         c = catalog()
-        return lookup_ge_courses(c, app.state.ge or GEData.unavailable(c), body.codes)
+        return lookup_ge_courses(c, ge_for(c) or GEData.unavailable(c), body.codes)
 
     @app.post("/chat", tags=["Chat"])
     def chat(body: ChatRequest, quick: bool = False, ge_mode: Literal["browse", "fit"] | None = None):
@@ -390,7 +427,7 @@ def create_app(
             raise HTTPException(422, "กรุณาพิมพ์คำถาม")
         try:
             result = respond(
-                body, c, app.state.ge or GEData.unavailable(c),
+                body, c, ge_for(c) or GEData.unavailable(c),
                 quick=quick, ge_mode=ge_mode, max_credits=maximum, use_semantic=semantic_chat,
             )
             log.info(
