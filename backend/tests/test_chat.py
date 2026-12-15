@@ -1275,7 +1275,7 @@ def test_practice_english_without_mornings(chat_client, monkeypatch, outcome):
     assert (data["answer_engine"] == "llm-api") == (outcome == "success")
 
 
-@pytest.mark.parametrize("mode", ["model", "offline", "timeout", "confirmation"])
+@pytest.mark.parametrize("mode", ["model", "unpunctuated", "offline", "timeout", "confirmation"])
 def test_friday_exclusion_invites_new_interest_instead_of_confirmation(chat_client, monkeypatch, mode):
     import chat
 
@@ -1294,6 +1294,8 @@ def test_friday_exclusion_invites_new_interest_instead_of_confirmation(chat_clie
         assert "sample_titles" not in context and "วันศุกร์" in context["guide"]
         if mode == "timeout":
             raise TimeoutError()
+        if mode == "unpunctuated":
+            return "กรองภาษาอังกฤษออกจากวิชาวันศุกร์แล้วครับ สนใจแนวศิลปะ เทคโนโลยี หรือแนวอื่นครับ"
         if mode == "confirmation":
             return "อยากเรียนวันศุกร์ใช่ไหมครับ?"
         return "กรองภาษาอังกฤษออกจากวิชาวันศุกร์แล้วครับ สนใจแนวไหนเป็นพิเศษไหมครับ?"
@@ -1303,9 +1305,9 @@ def test_friday_exclusion_invites_new_interest_instead_of_confirmation(chat_clie
     assert data["state"]["exclude_english"] and data["state"]["days"] == ["Fri"]
     assert all(row["course"]["subject_code"] != "001-61" for row in data["results"])
     assert "ภาษาอังกฤษ" in data["message"] and "วันศุกร์" in data["message"]
-    assert "ใช่ไหม" not in data["message"] and data["message"].count("?") == 1
-    assert "สนใจ" in data["message"]
-    assert (data["answer_engine"] == "llm-api") == (mode == "model")
+    assert "ใช่ไหม" not in data["message"] and data["message"].count("?") <= 1
+    assert data["message"].count("สนใจ") == 1
+    assert (data["answer_engine"] == "llm-api") == (mode in {"model", "unpunctuated"})
 
 
 def test_interest_after_prompt_retains_day_and_exclusion():

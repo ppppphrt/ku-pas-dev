@@ -1219,7 +1219,7 @@ def search_intro(body, payload):
 
 def finish_reply(body, payload, saved, intent, provider, *, defer=False):
     result = generate_reply(body, payload, saved, intent, provider, defer=defer)
-    if intent in {"overview", "search"}:
+    if intent in {"overview", "search"} and result["answer_engine"] in {"pending", "local-template"}:
         followup = topic_prompt(body, result)
         if followup and not re.search(r"[?？]|ไหม|มั้ย|หรือเปล่า|แนวไหน", result["message"]):
             result["message"] += " " + followup
