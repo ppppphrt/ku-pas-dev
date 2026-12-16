@@ -56,3 +56,25 @@ def test_followup_repairs_invalid_topic_without_losing_filters(hosted, monkeypat
     prior = ChatState(interest="ดำน้ำ", days=["Thu"])
     result, engine = parse("เริ่มจากศูนย์เอาตัวไหนดี", prior, [ChatTurn(role="user", content="ดำน้ำ")])
     assert result.state == prior and result.beginner and engine == "llm-api"
+
+
+def test_relative_replacement_preserves_others_and_earlier_limits():
+    from chat_planner import validate_decision
+    turn = PlannerTurn(message="เปลี่ยนตัวท้ายเป็นตัวเรียนศุกร์", stage="list",
+                       selected=[2, 5], limits={"avoid": ["Mon"]},
+                       choices=[{"number": i} for i in range(1, 6)])
+    result = validate_decision({"action": "replace", "replace": 5, "indices": [4],
+                                "limits": {"only": ["Fri"], "avoid": []}}, turn)
+    assert result["action"] == "select" and result["indices"] == [2, 4]
+    assert result["limits"]["only"] == [] and result["limits"]["avoid"] == ["Mon"]
+    with pytest.raises(ValueError):
+        validate_decision({"action": "replace", "replace": 3, "indices": [4]}, turn)
+
+
+def test_timetable_inquiry_is_distinct_from_public_search():
+    from chat_planner import validate_decision
+    raw = {"action": "suggest", "message": "ช่วยบอกแผนหน่อยได้ไหมครับ?"}
+    assert validate_decision(raw, PlannerTurn(message="ศิลปะ")) == {"action": "other"}
+    assert not validate_decision(raw, PlannerTurn(message="เลือกให้", stage="asking"))["message"]
+    with pytest.raises(ValueError):
+        validate_decision(raw, PlannerTurn(message="เว้นวันเสาร์", stage="asking"))

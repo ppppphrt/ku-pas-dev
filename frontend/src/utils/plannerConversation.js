@@ -158,6 +158,7 @@ export async function plannerReply({
   required,
 }) {
   const input = plannerInput(text, language, last);
+  if (input.stage === "idle" && required) input.stage = "opening";
   const previous = last?.planner;
   const keep = {
     scenario: last?.scenario,
