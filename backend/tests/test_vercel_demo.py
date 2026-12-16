@@ -208,3 +208,60 @@ def test_ge_request_excluding_languages_with_flexible_availability(monkeypatch):
         assert 0 < data["total_results"] < len(deployment.api.state.ge.courses)
         assert all(row["classification"]["status"] == "verified" for row in data["results"])
         assert all("ภาษา" not in row["course"]["subject_name_th"] for row in data["results"])
+
+
+def test_software_to_game_advice_with_and_without_provider(monkeypatch):
+    import json
+
+    import chat_llm
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    deployment = importlib.import_module("app")
+    with TestClient(deployment.app) as client:
+        version = client.get("/api/metadata").json()["dataset_version"]
+
+        def ask(message, state=None, quick=False):
+            return client.post(
+                "/api/chat", params={"quick": quick},
+                json={"dataset_version": version, "message": message, "state": state or {}},
+            ).json()
+
+        first = ask("มีวิชาอะไรน่าเรียนบ้าง ถ้าอยากทำงานสายซอฟแวร์")
+        assert first["state"]["interest"] == "พัฒนาซอฟต์แวร์"
+        assert "การสร้างซอฟต์แวร์" in first["message"]
+        assert "เว็บ แอป หรือเกม" in first["message"]
+        second = ask("อยากเรียนเกี่ยวกับการทำเกม", first["state"])
+        assert "การโปรแกรมเกม" in second["message"]
+        assert "การผลิตเกมดิจิทัล" in second["message"]
+        assert "MyKU" in second["message"]
+        assert all("เกม" in r["course"]["subject_name_th"] for r in second["results"])
+        for reply in (first, second):
+            assert all(t not in reply["message"] for t in ("snapshot", "เริ่มใหม่", "ใช่ไหม"))
+        friday = ask("วันศุกร์มีไหม", second["state"])
+        assert friday["state"]["days"] == ["Fri"]
+        assert not friday["results"]
+
+        monkeypatch.setenv("LLM_API_KEY", "test-only")
+        monkeypatch.setenv("LLM_MODEL", "test")
+
+        def complete(messages, *, brief):
+            assert brief
+            context = json.loads(messages[-1]["content"])
+            assert context["previous_topic"] == first["state"]["interest"]
+            assert "ฟิสิกส์" in context["courses"][0]["description"]
+            return "ลองดูการโปรแกรมเกมครับ มีเรื่องการจำลองฟิสิกส์ด้วย"
+
+        monkeypatch.setattr(chat_llm, "complete", complete)
+        assert ask("เกม", first["state"], quick=True)["answer_pending"]
+        generated = ask("เกม", first["state"])
+        assert generated["answer_engine"] == "llm-api"
+        assert "การจำลองฟิสิกส์ด้วย" in generated["message"]
+
+        def timeout(*args, **kwargs):
+            raise TimeoutError()
+
+        monkeypatch.setattr(chat_llm, "complete", timeout)
+        fallback = ask("อยากทำเกม", first["state"])
+        assert fallback["answer_engine"] == "local-template"
+        assert fallback["llm_answer_attempted"]
+        assert fallback["message"] == second["message"]

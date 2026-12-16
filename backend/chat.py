@@ -12,12 +12,18 @@ import chat_llm
 from catalog import overlap, section_matches
 from chat_course_facts import FOLLOWUP, fact_references, format_facts, question_fields
 from chat_guidance import (
+    APPS,
     CAREER,
+    DEV_PATHS,
+    GAMES,
     GARDENING,
+    WEB,
     career_fallback,
     career_path,
     course_reference,
+    goal_advice,
     normalized_title,
+    rank_goal_courses,
 )
 from ge_master import course_names, exact_master_codes
 from schemas import Filters, StrictModel, TimeSlot, TimetableRef
@@ -1165,7 +1171,7 @@ def code_lookup_message(codes, results, language, master):
     return "\n\n".join(summary)
 
 
-def search_intro(body, payload):
+def search_intro(body, payload, *, goal=False):
     """Search cards already show verified fields. Only request a short lead-in."""
     language = "Thai" if body.language == "th" else "English"
     context = {
@@ -1178,7 +1184,22 @@ def search_intro(body, payload):
             row["course"]["subject_name_" + body.language] for row in payload["results"][:4]
         ],
     }
-    if context["ask_topic"]:
+    if goal:
+        context["courses"] = [
+            {"title": row["course"]["subject_name_th"],
+             "description": (row["course"].get("subject_desc_th") or "")[:170]}
+            for row in payload["results"][:3]
+        ]
+        context["previous_topic"] = body.state.interest
+        context.pop("sample_titles")
+        instruction = (
+            "ตอบแบบรุ่นพี่แนะนำเพื่อน ใช้ภาษาไทยเป็นธรรมชาติ 2–3 ประโยค "
+            "แนะนำวิชาแรกด้วยชื่อที่ให้มา อธิบายสั้น ๆ ว่าจะได้ฝึกอะไรจากคำอธิบายจริง "
+            "ถ้ามีวิชาที่สองให้เทียบว่าต่างกันอย่างไร ไม่พูดถึงเวลาเปิดสอนหรือรหัส ใช้ไม่เกิน 240 ตัวอักษร "
+            "ไม่ทวนคำถาม ไม่ถามยืนยัน ไม่บอกให้เริ่มใหม่ ถ้าถามกว้างเรื่องซอฟต์แวร์ "
+            "ชวนเลือกว่าจะทำเว็บ แอป หรือเกม ถ้าเลือกแล้วให้ตอบเรื่องที่เลือกเลย"
+        )
+    elif context["ask_topic"]:
         # The cards already carry the facts. Do not invite guesses about individual courses.
         context.pop("sample_titles")
         context["guide"] = payload["message"]
@@ -1214,6 +1235,8 @@ def search_intro(body, payload):
         raise ValueError("Invalid search introduction")
     if context["ask_topic"] and (text.count("\n\n") > 1 or len(text) > 280):
         raise ValueError("Overlong broad search introduction")
+    if goal and context["courses"][0]["title"] not in text:
+        raise ValueError("Missing course recommendation")
     return ChatAnswer(message=text)
 
 
@@ -1243,8 +1266,8 @@ def generate_reply(body, payload, saved, intent, provider, *, defer=False):
 
     payload["llm_answer_attempted"] = True
     try:
-        if provider == "llm-api" and intent == "overview":
-            reply = search_intro(body, payload)
+        if provider == "llm-api" and intent in {"overview", "goal"}:
+            reply = search_intro(body, payload, goal=intent == "goal")
         else:
             reply = answer(body, payload, saved, "search" if intent == "overview" else intent)
         if intent != "clarify" and asks_for_confirmation(reply.message):
@@ -1372,10 +1395,16 @@ def respond_with_budget(
     diagnostics = {}
     provider = chat_llm.provider()
     path = career_path(body.message)
+    if body.state.interest in {p[0][0] for p in DEV_PATHS} and re.fullmatch(
+        r"(?:สนใจ|อยาก|ชอบ|เน้น|ขอ)?(?:ทาง|ด้าน|สาย)?(?:เกม|เกมส์|ออกแบบเกม|เขียนเกม|เว็บ|เว็บไซต์|แอป|แอพ)(?:ครับ|ค่ะ)?", message
+    ):
+        path = WEB if "เว็บ" in message else APPS if "แอ" in message else GAMES
     career = bool(CAREER.search(body.message)) or bool(
         path and re.search(r"อยากเป็น|จะเป็น|ควรเรียนวิชา", body.message)
     )
-    reference = None if codes else course_reference(body.message, catalog, embedded=career)
+    reference = None if codes else course_reference(
+        body.message, catalog, embedded=career and (path not in DEV_PATHS or "เรียนจบ" in message or "เรียนมา" in message)
+    )
     from_course = career and (bool(reference) or bool(re.search(
         r"เรียน.{0,40}มาแล้ว|เรียน(?:ตัว|วิชา)นี้|this course|studied|after taking", body.message, re.I
     )))
@@ -1394,8 +1423,10 @@ def respond_with_budget(
             program=body.state.program,
         ))
         ge_mode = None
-    elif reference or (path and not from_course and (career or path is GARDENING)):
+    elif reference or (path and not from_course and (career or path is GARDENING or path in DEV_PATHS)):
         interest = reference.casefold() if reference else path[0][0]
+        if not reference and path is GAMES and "ออกแบบเกม" in message:
+            interest = "ออกแบบเกม"
         if from_course:
             fast_plan = ChatPlan(state=ChatState(interest=interest), intent="explain")
         else:
@@ -1436,6 +1467,11 @@ def respond_with_budget(
     selected = {item["course"]["subject_code"] for item in saved}
     selected.update(body.registered_course_codes)
     terms = [state.interest] if reference else interest_terms(state.interest)
+    goal = None
+    if not (codes or reference or from_course) and plan.intent == "search":
+        goal = next((p for p in DEV_PATHS if state.interest == p[0][0]), None)
+        if state.interest == "ออกแบบเกม":
+            goal = GAMES
     reference_key = normalized_title(reference) if reference else ""
     semantic_scores = {}
     retrieval = "keyword"
@@ -1614,6 +1650,8 @@ def respond_with_budget(
                 item["course"]["subject_code"],
             )
         )
+    if goal:
+        results = rank_goal_courses(results, goal, state.interest)
     if plan.intent in {"greeting", "clarify"}:
         results = []
     alternatives = suggest_switches(
@@ -1741,19 +1779,26 @@ def respond_with_budget(
             payload["message"] + " " + diagnosis["message"]
             if exact_in_catalog else diagnosis["message"]
         )
+    if goal and results and thai:
+        intent = "goal"
+        payload["message"] = goal_advice(payload["results"], goal, body.history)
     if not results and plan.intent in {"search", "explain"} and not alternatives:
         if fast_plan is not None:
             payload["engine"] = "local-rules-fast"
-        if state.interest and not diagnosis:
-            payload["message"] += (
-                f" ขณะนี้ใช้คำค้น ‘{state.interest}’ หากต้องการค้นหาทุกความสนใจให้พิมพ์ ‘เริ่มใหม่’"
-                if body.language == "th"
-                else f" The current topic is ‘{state.interest}’. Say ‘reset’ to search without that topic."
+        if not diagnosis and not exact_in_catalog:
+            payload["message"] = (
+                "ยังไม่เจอวิชาที่ตรงกับเรื่องนี้ครับ อยากทำอะไรเป็นหรืออยากฝึกทักษะไหนเป็นพิเศษครับ?"
+                if thai else "I couldn’t find a direct match. What would you like to learn to do?"
             )
     finish_reply(
         body, payload, saved, intent, provider,
         defer=quick and fast_plan is not None and bool(results),
     )
+    if goal and results and not any(r["sections"] for r in payload["results"]):
+        payload["message"] += (
+            "\n\nผมยังไม่เห็นเวลาเรียนของวิชาเหล่านี้ ลองเช็กหมู่เรียนใน MyKU อีกทีนะครับ"
+            if thai else "\n\nNo section times are listed for these courses. Check MyKU for schedules."
+        )
     if from_course:
         payload["state"] = body.state.model_copy(update={"interest": reference or body.state.interest})
     return payload
