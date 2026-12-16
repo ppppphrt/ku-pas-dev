@@ -78,3 +78,30 @@ def test_timetable_inquiry_is_distinct_from_public_search():
     assert not validate_decision(raw, PlannerTurn(message="เลือกให้", stage="asking"))["message"]
     with pytest.raises(ValueError):
         validate_decision(raw, PlannerTurn(message="เว้นวันเสาร์", stage="asking"))
+
+
+def test_subset_is_not_a_weekly_constraint():
+    from chat_planner import model_context, validate_decision
+    turn = PlannerTurn(message="ตัดตัวที่เรียนวันเสาร์ออก", stage="list",
+                       selected=[3, 1], limits={"avoid": ["Fri"]},
+                       choices=[{"number": 1, "days": ["Sat", "Wed"]},
+                                {"number": 2, "days": ["Wed"]}, {"number": 3, "days": ["Mon"]}])
+    assert json.loads(model_context(turn))["options_by_day"]["Wed"] == [1, 2]
+    for action, indices in [("remove", [1]), ("select", [3])]:
+        result = validate_decision({"action": action, "indices": indices,
+                                    "limits": {"avoid": ["Sat"], "only": ["Mon"]}}, turn)
+        assert result["action"] == "select" and result["indices"] == [3]
+        assert result["limits"] == turn.limits.model_dump()
+    for invalid in ([], [2], [1, 3]):
+        with pytest.raises(ValueError):
+            validate_decision({"action": "remove", "indices": invalid}, turn)
+    result = validate_decision({"action": "adjust", "limits": {"avoid": ["Fri", "Sat"]}}, turn)
+    assert result["limits"]["avoid"] == ["Fri", "Sat"]
+
+
+def test_opening_acknowledges_before_asking():
+    from chat_planner import validate_decision
+    turn = PlannerTurn(message="จัดตารางให้หน่อย", stage="opening")
+    for prefix in ("", "ได้ครับ "):
+        result = validate_decision({"action": "ask", "message": prefix + "สนใจวิชาไหนครับ?"}, turn)
+        assert result["message"] == "ได้ครับ สนใจวิชาไหนครับ?"

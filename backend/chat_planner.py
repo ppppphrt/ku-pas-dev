@@ -48,7 +48,7 @@ class PlannerTurn(StrictModel):
 
 
 class Decision(StrictModel):
-    action: Literal["ask", "suggest", "select", "replace", "lookup", "alternative", "adjust", "other"]
+    action: Literal["ask", "suggest", "select", "remove", "replace", "lookup", "alternative", "adjust", "other"]
     replace: Index | None = None
     indices: Indices = []
     courses: list[Annotated[str, Field(min_length=1, max_length=110)]] = Field(
@@ -67,7 +67,7 @@ ask = ต้องถามเพิ่ม เขียน message เริ่�
 lookup = ระบุวิชา ส่ง courses เป็น array ของรหัส 8 หลักหรือชื่อวิชาตามต้นฉบับเท่านั้น
 ตัดคำเกริ่นและคำลงท้ายออก ถ้าระบุหมู่ส่ง section เป็น string แยกต่างหาก
 suggest = ให้เราเลือกจากแผนหลักสูตรหรือยังไม่มีวิชาในใจ ระบบจะดูแผนให้เอง
-ถ้าบอกวันหรือเวลาให้ระบุ limits เสมอแม้มีเจตนาอื่นด้วย เช่น
+เฉพาะเมื่อกำหนดเวลาว่างของตารางทั้งหมด ให้ส่ง limits เช่น
 {"action":"suggest","limits":{"avoid":["Mon"],"end":"16:00"}}
 avoid คือวันไม่ว่างหรืออยากให้ว่าง only คือวันที่เรียนได้เท่านั้น ใช้ Mon Tue Wed Thu Fri Sat Sun
 start และ end เป็น HH:MM ส่วน credits เป็นจำนวนหน่วยกิตสูงสุด ส่งเฉพาะเงื่อนไขที่เปลี่ยน
@@ -86,7 +86,13 @@ STAGES = {
 ถ้าแทนที่ด้วยวิชาใหม่ให้ใช้ lookup""",
     "sections": """กำลังเลือกหมู่เรียน ให้ส่ง select พร้อม indices เช่น [2] ตามเลขตัวเลือก""",
     "list": """choices คือทุกวิชาในรายการ selected คือลำดับเลขข้อที่เลือกไว้ล่าสุด
-select = เลือกชุดใหม่ ส่ง indices เป็นเลขข้อจริง เช่น {"action":"select","indices":[2,4]}
+ถ้าพูดถึงวิชา ให้เลือกด้วยเลขข้อจริงจาก choices โดยดูวันจาก options_by_day ได้ ห้ามแก้ limits
+remove = ตัดวิชาบางตัวออกจากชุดปัจจุบัน ส่ง indices เฉพาะข้อที่เอาออก ระบบจะคำนวณข้อที่เหลือ
+select = อยากเก็บวิชาไหนไว้บ้าง ส่ง indices เฉพาะข้อที่ต้องการเก็บ เช่น {"action":"select","indices":[2,4]}
+ตัวอย่าง ถ้า selected=[2,4] และ options_by_day={"Thu":[4],"Sat":[2]}:
+ไม่เอาตัววันพฤหัสแล้ว → {"action":"remove","indices":[4]}
+เอาเฉพาะตัวที่สอนเสาร์ → {"action":"select","indices":[2]}
+วันเสาร์ไม่ว่างแล้ว ช่วยจัดใหม่ให้ครบ → {"action":"adjust","limits":{"avoid":["Sat"]}}
 replace = เปลี่ยนบางตัว ให้ส่ง replace เป็นเลขข้อเดิมที่เอาออก และ indices เป็นเลขข้อใหม่ที่ใส่แทน
 เช่น selected=[2,5] ถ้าแทนตัวสุดท้ายด้วยข้อ 4 ส่ง {"action":"replace","replace":5,"indices":[4]}
 เมื่ออ้างถึงตัวที่เรียนวันใด ให้หาเลขข้อจาก days ของ choices ห้ามนำวันระบุตัววิชาไปใส่ limits
@@ -101,6 +107,12 @@ def model_context(turn):
     if turn.selected:
         data["first_selected"] = turn.selected[0]
         data["last_selected"] = turn.selected[-1]
+    if turn.stage == "list":
+        by_day = {}
+        for option in turn.choices:
+            for day in option.days:
+                by_day.setdefault(day, []).append(option.number)
+        data["options_by_day"] = by_day
     days = mentioned_days(turn.message)
     if days:
         data["days_mentioned"] = days
@@ -125,6 +137,12 @@ def validate_decision(raw, turn):
         return {"action": "other"}
     if turn.stage == "idle" and decision.action == "suggest":
         return {"action": "other"}
+    if decision.action == "remove":
+        removed = set(decision.indices)
+        if turn.stage != "list" or not removed or not removed < set(turn.selected):
+            raise ValueError("Expected a proper subset of selected options")
+        decision.indices = [i for i in turn.selected if i not in removed]
+        decision.action = "select"
     if decision.action == "replace":
         if decision.replace not in turn.selected or len(decision.indices) != 1:
             raise ValueError("Missing replacement")
@@ -134,6 +152,7 @@ def validate_decision(raw, turn):
     if decision.action == "select" and turn.stage == "list":
         # A course identified by its meeting day is not a global day restriction.
         patch.pop("only", None)
+        patch.pop("avoid", None)
     if decision.action in {"lookup", "alternative", "select"}:
         patch = {k: v for k, v in patch.items() if v not in (None, [])}
     if turn.stage in {"opening", "asking"} and mentioned_days(turn.message) and not (
@@ -162,6 +181,9 @@ def validate_decision(raw, turn):
         decision.message = ""
     if not decision.message and decision.action == "ask":
         raise ValueError("Missing question")
+    if (turn.stage == "opening" and turn.language == "th" and decision.action == "ask"
+            and not decision.message.strip().startswith("ได้")):
+        decision.message = "ได้ครับ " + decision.message.strip()
     return {**decision.model_dump(), "limits": limits.model_dump()}
 
 
@@ -187,4 +209,4 @@ def interpret(turn):
                 if isinstance(error, OSError) or attempt or chat_llm.time_left() < 6:
                     return {"action": "unavailable", "engine": "fallback",
                             "failure": chat_llm.failure_details(error, "planner")}
-                prompt += " Recheck the action, valid choices and verbatim courses. Include explicit day constraints in limits."
+                prompt += " Recheck the action, valid choices and verbatim courses. Only put global availability in limits."
