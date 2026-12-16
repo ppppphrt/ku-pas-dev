@@ -1,3 +1,12 @@
+import ConnectPlan from "../components/ConnectPlan";
+import {
+  academicIntent,
+  advise,
+  omittedSubjects,
+  sampleRequested,
+} from "../utils/adviser";
+import { command, runCommand } from "../utils/chatActions";
+import { registrationItems } from "../utils/registeredTimetable";
 import { competencies } from "../utils/ge";
 import SectionSwitches from "../components/SectionSwitches";
 import ChatProgress from "../components/ChatProgress";
@@ -111,13 +120,48 @@ const addRegisteredChoice = {
 };
 
 export default function ChatPage() {
-  const { t, language } = useLanguage();
   const timetable = useTimetable();
+  return (
+    <Conversation
+      key={timetable.student?.authenticated ? "ku" : "guest"}
+      timetable={timetable}
+    />
+  );
+}
+
+function Conversation({ timetable }) {
+  const { t, language } = useLanguage();
+  const l = (th, en) => (language === "th" ? th : en);
+  const [report, setReport] = useState(null);
+  const [connecting, setConnecting] = useState("");
+  const [fitChat, setFitChat] = useState(false);
+  const accessEnabled = Boolean(
+    timetable.student?.enabled || timetable.metadata.enrollment_enabled,
+  );
+  const privateItems = report
+    ? registrationItems({ ...report.period, courses: report.enrolled })
+    : [];
+  const registered = report ? privateItems : timetable.registeredItems || [];
+  const planned = timetable.catalogItems || timetable.items;
+  const effectiveItems = report
+    ? [
+        ...privateItems,
+        ...planned.filter(
+          (item) =>
+            !privateItems.some(
+              (x) =>
+                x.course.subject_code.split("-")[0] ===
+                item.course.subject_code.split("-")[0],
+            ),
+        ),
+      ]
+    : timetable.items;
+
   const { pathname, search } = useLocation();
   const mode = new URLSearchParams(search).get("ge");
   const geMode = mode === "fit" || mode === "browse" ? mode : null;
   const home = pathname === "/" && !geMode;
-  const geQuery = geMode ? `&ge_mode=${geMode}` : "";
+
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [state, setState] = useState(initial);
@@ -130,7 +174,9 @@ export default function ChatPage() {
   );
   const [response, setResponse] = useState(null);
   const hasSearchResultsPanel =
-    response && !response.needs_clarification && response.retrieval !== "not-run";
+    response &&
+    !response.needs_clarification &&
+    response.retrieval !== "not-run";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -156,6 +202,110 @@ export default function ChatPage() {
     transcriptEnd.current?.scrollIntoView?.({ block: "nearest" });
     if (messages.length) messageInput.current?.focus();
   }, [messages]);
+
+  // Drop all private turns when the plan is disconnected or the session changes.
+  function resetChat() {
+    scenarioRequest.current?.abort();
+    setConnecting("");
+    setReport(null);
+    setFitChat(false);
+    setState(initial);
+    setMessages([]);
+    setStarter(null);
+    setMessage("");
+    setResponse(null);
+    setError("");
+    setNotice("");
+    setConversationId(crypto.randomUUID());
+  }
+  useEffect(() => {
+    if (!report) return;
+    const timer = setTimeout(resetChat, 15 * 60 * 1000);
+    return () => clearTimeout(timer);
+  }, [report]);
+
+  function privateReply(text, result) {
+    setMessages((old) => [
+      ...old.slice(-18),
+      { role: "user", text, privatePlan: true },
+      { role: "assistant", privatePlan: true, localOnly: true, ...result },
+    ]);
+    setStarter(null);
+    setResponse(null);
+    setMessage("");
+    setError("");
+    setNotice("");
+  }
+
+  function connectReport(data) {
+    const result = advise(connecting, data, planned, null, l);
+    setReport(data);
+    privateReply(connecting, result);
+    setConnecting("");
+  }
+
+  async function actionReply(text, cmd, previous) {
+    if (cmd.kind === "reset") {
+      resetChat();
+      return;
+    }
+    if (cmd.kind === "starter") {
+      const choice = starters.find((x) => x.title === cmd.title);
+      privateReply(text, { text: t(choice.prompt) });
+      setStarter(choice);
+      return;
+    }
+    if (cmd.kind === "pick") {
+      const code = response?.results?.[cmd.index]?.course?.subject_code;
+      if (!code)
+        return privateReply(text, {
+          text: l(
+            "ขอรหัสวิชาที่ต้องการเพิ่มครับ",
+            "Please specify the course code to add.",
+          ),
+        });
+      cmd = { kind: "add", arg: code };
+    }
+    if (cmd.kind === "competency") {
+      privateReply(text, {
+        text:
+          l(
+            "พิมพ์หมายเลขสมรรถนะ 1–8 ได้เลยครับ",
+            "Type a competency number from 1 to 8.",
+          ) +
+          " " +
+          competencies.map((c, i) => i + 1 + ". " + t(c)).join(" · "),
+      });
+      setStarter(starters.find((c) => c.id === "ge"));
+      return;
+    }
+    const controller = new AbortController();
+    scenarioRequest.current = controller;
+    pending.current = true;
+    setBusy(true);
+    try {
+      const result = await runCommand(
+        cmd,
+        previous,
+        { ...timetable, items: effectiveItems },
+        report,
+        l,
+        controller.signal,
+      );
+      if (!controller.signal.aborted) privateReply(text, result);
+    } catch {
+      if (!controller.signal.aborted)
+        privateReply(text, {
+          text: l(
+            "ยังค้นหาหรือบันทึกตารางไม่ได้ครับ ลองใหม่อีกครั้ง",
+            "Could not search or save the timetable. Please retry.",
+          ),
+        });
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
 
   function begin(choice) {
     setStarter(choice);
@@ -223,12 +373,15 @@ export default function ChatPage() {
         named ||
         (!intent.grade &&
           !candidates.length &&
-          /^(?:แล้ว\s*)?(?:ต้อง\s*เรียนเพิ่ม|จะ\s*จบช้า|จะ\s*กระทบอะไร|will i graduate late)/i.test(text.trim()) &&
+          /^(?:แล้ว\s*)?(?:ต้อง\s*เรียนเพิ่ม|จะ\s*จบช้า|จะ\s*กระทบอะไร|will i graduate late)/i.test(
+            text.trim(),
+          ) &&
           previous?.code &&
           report.courses.find(({ code }) => code === previous.code));
       const grade = intent.grade || previous?.grade;
       const delay =
-        intent.delay || Boolean(!intent.grade && previous?.choices && previous.delay);
+        intent.delay ||
+        Boolean(!intent.grade && previous?.choices && previous.delay);
       if (!course || !grade) {
         const choices =
           candidates.length > 1
@@ -286,14 +439,105 @@ export default function ChatPage() {
   }
 
   async function send(text = message, displayText = text) {
-    if (!text.trim() || pending.current) return;
+    if (!text.trim() || pending.current || connecting) return;
+    const last = messages.at(-1);
+    const parsed = command(
+      text,
+      last?.action ||
+        (planning || addingRegistered
+          ? { kind: "collect", action: planning ? "plan" : "add" }
+          : null),
+    );
+    const explicitPlan = academicIntent(text, last?.scenario);
+    const cmd =
+      explicitPlan &&
+      (last?.action?.kind === "collect" || planning || addingRegistered)
+        ? null
+        : parsed;
+    if (/^เงื่อนไขการค้นหา$|^search filters$/i.test(text.trim())) {
+      setFiltersOpen(true);
+      setMessage("");
+      return;
+    }
+    if (cmd && cmd.kind !== "fit") {
+      return actionReply(text, cmd, last?.action);
+    }
+    if (cmd?.kind === "fit") {
+      if (!effectiveItems.length) {
+        privateReply(displayText, {
+          text: l(
+            "ยังไม่มีวิชาในตาราง พิมพ์ชื่อหรือรหัสวิชาที่ลงไว้ แล้วพิมพ์ หา GE ตามตาราง หลังยืนยันครับ",
+            "Send a course name or code to start your timetable.",
+          ),
+          action: { kind: "collect", action: "add" },
+        });
+        return;
+      }
+      setFitChat(true);
+      text = "แนะนำวิชาตามเงื่อนไข";
+    }
+    const activeMode = cmd?.kind === "fit" || fitChat ? "fit" : geMode;
+    const geQuery = activeMode ? `&ge_mode=${activeMode}` : "";
+    if (
+      !cmd &&
+      explicitPlan &&
+      (report ||
+        (accessEnabled && !sampleRequested(text) && !last?.scenario?.track))
+    ) {
+      if (!report) {
+        setMessage("");
+        setConnecting(text);
+        setStarter(null);
+        setResponse(null);
+        return;
+      }
+      return privateReply(
+        displayText,
+        advise(text, report, planned, last?.scenario, l),
+      );
+    }
+    if (
+      !cmd &&
+      explicitPlan &&
+      !accessEnabled &&
+      timetable.metadata.enrollment_enabled === false &&
+      !sampleRequested(text) &&
+      !last?.scenario?.track
+    ) {
+      privateReply(displayText, {
+        text: l(
+          "ยังไม่ได้เปิดการเชื่อมผลการเรียนส่วนตัวครับ ถ้าต้องการทดลอง ให้พิมพ์ เดโม ตามด้วยคำถามสมมติ",
+          "Private academic access is disabled. Type demo with a hypothetical question to try sample data.",
+        ),
+      });
+      return;
+    }
+    if (
+      !cmd &&
+      explicitPlan &&
+      !sampleRequested(text) &&
+      !scenarioIntent(text).grade &&
+      !last?.scenario &&
+      !degreeProgressIntent(text) &&
+      !scenarioIntent(text).delay
+    ) {
+      privateReply(displayText, {
+        text: l(
+          "ต้องใช้ผลการเรียนของคุณครับ เปิดแผนการเรียนเพื่อเชื่อมข้อมูลก่อน",
+          "Connect your results in the degree plan first.",
+        ),
+        planQuestion: text,
+        localOnly: false,
+      });
+      return;
+    }
     const intent = scenarioIntent(text);
     const progress = degreeProgressIntent(text);
     const previous = messages.at(-1)?.scenario;
     const choosing =
       previous?.choices && confirmCourseChoice(text, previous.choices);
     if (
-      !geMode &&
+      !report &&
       (intent.grade ||
         choosing ||
         (!progress &&
@@ -326,12 +570,18 @@ export default function ChatPage() {
     }
     if (
       !timetable.ready ||
-      timetable.registeredItems?.some(
-        (item) => !item.section.schedule_complete,
-      ) ||
-      (geMode === "fit" && !timetable.items.length)
-    )
+      (activeMode === "fit" &&
+        (!effectiveItems.length ||
+          registered.some((item) => !item.section.schedule_complete)))
+    ) {
+      setError(
+        l(
+          "ยังตรวจเวลาชนไม่ได้ครับ กรุณาตรวจตารางและเวลาเรียนก่อน",
+          "Check your timetable and missing class times first.",
+        ),
+      );
       return;
+    }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -397,18 +647,18 @@ export default function ChatPage() {
             section_id: section.section_id,
           }),
         ),
-        registered_schedule_complete: (timetable.registeredItems || []).every(
+        ...(report ? { omit_course_bases: omittedSubjects(report) } : {}),
+        registered_schedule_complete: registered.every(
           ({ section }) => section.schedule_complete,
         ),
-        occupied_slots: (timetable.registeredItems || []).flatMap(
-          ({ section }) =>
-            section.time_slots.map(({ day, start, end }) => ({
-              day,
-              start,
-              end,
-            })),
+        occupied_slots: registered.flatMap(({ section }) =>
+          section.time_slots.map(({ day, start, end }) => ({
+            day,
+            start,
+            end,
+          })),
         ),
-        registered_course_codes: (timetable.registeredItems || []).map(
+        registered_course_codes: registered.map(
           ({ course }) => course.subject_code,
         ),
       };
@@ -435,7 +685,7 @@ export default function ChatPage() {
       setStarter(null);
       if (data.answer_pending) {
         const { data: finalAnswer } = await api.post(
-          geMode ? `/chat?ge_mode=${geMode}` : "/chat",
+          activeMode ? `/chat?ge_mode=${activeMode}` : "/chat",
           requestBody,
           {
             timeout: 65000,
@@ -690,28 +940,20 @@ export default function ChatPage() {
           <button
             disabled={busy}
             onClick={() => {
-              setState(initial);
-              setResponse(null);
-              setMessages([]);
-              setStarter(null);
-              setConversationId(crypto.randomUUID());
-              setError("");
-              setNotice("");
+              resetChat();
             }}
           >
             {t("เริ่มบทสนทนาใหม่")}
           </button>
           <p className="hint">
-            {t(
-              "สมรรถนะ GE 67 อ้างอิงจากทะเบียนรายวิชา gened.xlsx",
-            )}
+            {t("สมรรถนะ GE 67 อ้างอิงจากทะเบียนรายวิชา gened.xlsx")}
           </p>
         </aside>
         <section
           className="chat-conversation"
           aria-label={t("บทสนทนาค้นหา GE")}
         >
-          {!messages.length && (
+          {!messages.length && !connecting && (
             <div className="chat-intro">
               <div className="chat-avatar">
                 <Icon name="book" />
@@ -733,14 +975,7 @@ export default function ChatPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  setState(initial);
-                  setResponse(null);
-                  setMessages([]);
-                  setStarter(null);
-                  setConversationId(crypto.randomUUID());
-                  setMessage("");
-                  setError("");
-                  setNotice("");
+                  resetChat();
                   messageInput.current?.focus();
                 }}
               >
@@ -748,21 +983,26 @@ export default function ChatPage() {
               </button>
             </div>
           )}
-          {response && (hasSearchResultsPanel || response.needs_clarification || response.llm_failure) && !busy && (
-            <p className="hint" role="status">
-              {response.llm_failure || response.engine === "local-rules-fallback"
-                ? t("LLM ไม่พร้อม · ใช้การค้นหาสำรอง")
-                : response.needs_clarification
-                  ? t("ขอรายละเอียดเพิ่มเติม")
-                  : response.engine === "ollama"
-                    ? t("AI บนเครื่อง · Ollama")
-                    : response.engine === "llm-api"
-                      ? t("ผู้ช่วยแนะนำรายวิชา")
-                      : response.engine === "local-rules-fast"
-                        ? t("ค้นหาจากข้อมูลรายวิชา")
-                        : t("โหมดค้นหาตามกฎ · ยังไม่ได้เปิด LLM")}
-            </p>
-          )}
+          {response &&
+            (hasSearchResultsPanel ||
+              response.needs_clarification ||
+              response.llm_failure) &&
+            !busy && (
+              <p className="hint" role="status">
+                {response.llm_failure ||
+                response.engine === "local-rules-fallback"
+                  ? t("LLM ไม่พร้อม · ใช้การค้นหาสำรอง")
+                  : response.needs_clarification
+                    ? t("ขอรายละเอียดเพิ่มเติม")
+                    : response.engine === "ollama"
+                      ? t("AI บนเครื่อง · Ollama")
+                      : response.engine === "llm-api"
+                        ? t("ผู้ช่วยแนะนำรายวิชา")
+                        : response.engine === "local-rules-fast"
+                          ? t("ค้นหาจากข้อมูลรายวิชา")
+                          : t("โหมดค้นหาตามกฎ · ยังไม่ได้เปิด LLM")}
+              </p>
+            )}
           {response?.results?.length > 0 && !busy && (
             <p className="hint">
               {language === "th"
@@ -830,7 +1070,7 @@ export default function ChatPage() {
             aria-label={t("ข้อความสนทนา")}
             aria-live="polite"
           >
-            {home && !messages.length && (
+            {home && !messages.length && !connecting && (
               <div className="chat-turn assistant">
                 <p className="chat-bubble assistant">
                   {t("What would you like help with today?")}
@@ -843,35 +1083,37 @@ export default function ChatPage() {
                   <div className="chat-bubble assistant chat-listed-answer">
                     <p
                       className={
-                        entry.scenarioAnswer
+                        entry.scenarioAnswer || entry.localOnly
                           ? "chat-scenario-answer"
                           : undefined
                       }
                     >
                       {entry.text}
                     </p>
-                    <Link
-                      to={
-                        entry.scenario?.code
-                          ? "/degree-plan"
-                          : "/degree-plan#degree-chat"
-                      }
-                      state={
-                        entry.planQuestion
-                          ? { planQuestion: entry.planQuestion }
-                          : undefined
-                      }
-                    >
-                      {entry.scenario?.code
-                        ? t("Open SKE example")
-                        : t("Ask about your degree plan")}
-                    </Link>
+                    {!entry.localOnly && (
+                      <Link
+                        to={
+                          entry.scenario?.code
+                            ? "/degree-plan"
+                            : "/degree-plan#degree-chat"
+                        }
+                        state={
+                          entry.planQuestion
+                            ? { planQuestion: entry.planQuestion }
+                            : undefined
+                        }
+                      >
+                        {entry.scenario?.code
+                          ? t("Open SKE example")
+                          : t("Ask about your degree plan")}
+                      </Link>
+                    )}
                   </div>
                 ) : entry.results?.length ? (
                   <div className="chat-bubble assistant chat-listed-answer">
-                    {!(response?.answer_pending && i === messages.length - 1) && (
-                      <p>{entry.text}</p>
-                    )}
+                    {!(
+                      response?.answer_pending && i === messages.length - 1
+                    ) && <p>{entry.text}</p>}
                     <ChatCourseList results={entry.results} />
                   </div>
                 ) : (
@@ -890,7 +1132,7 @@ export default function ChatPage() {
             )}
             <div ref={transcriptEnd} />
           </div>
-          {home && !messages.length && (
+          {home && !messages.length && !connecting && (
             <div
               className="chat-competency-choices"
               role="group"
@@ -992,7 +1234,7 @@ export default function ChatPage() {
               ))}
             </div>
           )}
-          {!messages.length && geMode === "fit" && (
+          {!messages.length && !connecting && geMode === "fit" && (
             <details className="chat-starters" open>
               <summary>
                 {t("Free time in your saved timetable (08:00–20:00)")}
@@ -1026,7 +1268,7 @@ export default function ChatPage() {
               </p>
             </details>
           )}
-          {!home && !messages.length && (
+          {!home && !messages.length && !connecting && (
             <div className="chat-starters">
               <p className="chat-starters-caption">
                 {t("เริ่มต้นจากคำถามเหล่านี้")}
@@ -1052,7 +1294,29 @@ export default function ChatPage() {
               </div>
             </div>
           )}
-          {!planning && !addingRegistered && (
+          {report && (
+            <div className="plan-status">
+              {l("ใช้แผนส่วนตัว เทอม ", "Personal plan, term ")}
+              {report.period.semester}/{report.period.academic_year}{" "}
+              <button disabled={busy} onClick={resetChat}>
+                {l("ล้างข้อมูลส่วนตัว", "Clear private data")}
+              </button>
+            </div>
+          )}
+          {connecting && (
+            <ConnectPlan
+              student={timetable.student}
+              controllerRef={scenarioRequest}
+              onLoad={connectReport}
+              cancel={() => {
+                scenarioRequest.current?.abort();
+                setConnecting("");
+                setMessage(connecting);
+              }}
+              l={l}
+            />
+          )}
+          {!connecting && (
             <form
               className="chat-compose"
               onSubmit={(e) => {
@@ -1191,7 +1455,10 @@ function ChatCourseList({ results }) {
             </Link>
             <span className="chat-answer-course-time">
               {options.size > 1
-                ? [firstTimes, t("Multiple schedules · see course details")].join(" · ")
+                ? [
+                    firstTimes,
+                    t("Multiple schedules · see course details"),
+                  ].join(" · ")
                 : firstTimes || t("No complete schedule in the snapshot")}
             </span>
           </li>

@@ -1211,3 +1211,163 @@ it("warns when the demo is using a backup catalog", async () => {
   render(<App />);
   expect(await screen.findByText(/ข้อมูลรายวิชาสำรอง/)).toBeInTheDocument();
 });
+
+it("keeps private questions and grades out of search and clears the connected plan", async () => {
+  window.history.replaceState({}, "", "/");
+  const calls = [],
+    key = "test-only-synthetic-credential-123456789";
+  let header;
+  server.use(
+    http.get(root + "/metadata", () =>
+      HttpResponse.json({
+        dataset_version: "test",
+        faculties: [],
+        max_credits: 22,
+        min_credits: 9,
+        enrollment_enabled: true,
+      }),
+    ),
+    http.post(root + "/degree-plan/report", async ({ request }) => {
+      header = request.headers.get("X-Enrollment-Key");
+      return HttpResponse.json({
+        sample: false,
+        period: await request.json(),
+        enrolled: [],
+        groups: [],
+        courses: [
+          {
+            name: "การโปรแกรมคอมพิวเตอร์ I",
+            code: "01219114",
+            state: "in_progress",
+            requirements: [],
+          },
+          {
+            name: "Private course",
+            code: "01219116",
+            state: "pending",
+            requirements: [
+              { type: "pre", code: "01219114", status: "blocked" },
+            ],
+          },
+          {
+            name: "Confidential",
+            code: "01219117",
+            state: "passed",
+            grade: "B+",
+            requirements: [],
+          },
+        ],
+      });
+    }),
+    http.post(root + "/chat", async ({ request }) => {
+      const body = await request.json();
+      calls.push(body);
+      return HttpResponse.json({
+        state: body.state,
+        message: "search done",
+        results: [],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const input = () =>
+    screen.getByRole("textbox", { name: "Ask about GE courses" });
+  await screen.findByRole("textbox", { name: "Ask about GE courses" });
+  await user.type(input(), "ถ้าถอนคอม 1 จะเกิดอะไรขึ้น{enter}");
+  await user.selectOptions(await screen.findByLabelText("Semester"), "2");
+  await user.type(screen.getByLabelText("Personal grade access code"), key);
+  await user.click(screen.getByText("Use my plan"));
+  await screen.findByText(/Private course/);
+  expect(header).toBe(key);
+  await user.type(input(), "แล้วจะจบช้าไหม{enter}");
+  await waitFor(() =>
+    expect(screen.getAllByText(/Private course/)).toHaveLength(2),
+  );
+  expect(calls).toEqual([]);
+  await user.type(input(), "สนใจศิลปะ{enter}");
+  await screen.findByText("search done");
+  expect(calls[0].history).toEqual([]);
+  expect(calls[0].omit_course_bases).toContain("01219117");
+  expect(JSON.stringify(calls)).not.toMatch(
+    /Private course|Confidential|B\+|test-only|ถอนคอม/,
+  );
+  await user.click(screen.getByText("Clear private data"));
+  expect(screen.queryByText(/Private course/)).toBeNull();
+});
+it("previews an addition through chat and allows cancellation", async () => {
+  window.history.replaceState({}, "", "/chat");
+  const row = course("01219114-65", "Computer Programming I", "09:00");
+  row.campus = row.sections[0].campus = "บางเขน";
+  server.use(
+    http.get(root + "/keyword-search", () =>
+      HttpResponse.json({ results: [row], has_more: false }),
+    ),
+    http.post(root + "/timetable/validate", async ({ request }) => {
+      const { items } = await request.json();
+      return HttpResponse.json({
+        items: items.map(() => ({ course: row, section: row.sections[0] })),
+        conflicts: [],
+        total_credits: items.length * 3,
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByRole("textbox", {
+    name: "Ask about GE courses",
+  });
+  await user.type(input, "เพิ่มวิชา 01219114 หมู่ 1{enter}");
+  expect(await screen.findByText(/Type confirm/)).toHaveTextContent(
+    "01219114-65",
+  );
+  await user.type(input, "ยกเลิก{enter}");
+  await screen.findByText(/Cancelled/);
+  await user.type(input, "ดูตาราง{enter}");
+  await screen.findByText(/Your timetable is empty. Type add course/);
+  await user.type(input, "จัดตารางก่อนลงทะเบียน{enter}");
+  await screen.findByText(/Send course names/);
+  await user.type(input, "คอมโปร 1{enter}");
+  await waitFor(() =>
+    expect(screen.getAllByText(/Type confirm/)).toHaveLength(2),
+  );
+  await user.type(input, "ยืนยัน{enter}");
+  await screen.findByText(/Updated your app timetable/);
+  expect(
+    JSON.parse(localStorage.getItem("ku-timetable-v2")).items,
+  ).toHaveLength(1);
+  await user.type(input, "ลบวิชา คอม 1{enter}");
+  await screen.findByText(/Remove 01219114/);
+  await user.type(input, "ยืนยัน{enter}");
+  await waitFor(() =>
+    expect(
+      JSON.parse(localStorage.getItem("ku-timetable-v2")).items,
+    ).toHaveLength(0),
+  );
+});
+
+it("turns a typed competency shortcut and number into a search", async () => {
+  window.history.replaceState({}, "", "/");
+  const calls = [];
+  server.use(
+    http.post(root + "/chat", async ({ request }) => {
+      const body = await request.json();
+      calls.push(body.message);
+      return HttpResponse.json({
+        state: body.state,
+        message: "competency done",
+        results: [],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByRole("textbox", {
+    name: "Ask about GE courses",
+  });
+  await user.type(input, "ดูวิชา GE ตามสมรรถนะ{enter}");
+  await screen.findByText(/Type a competency number/);
+  await user.type(input, "4{enter}");
+  await screen.findByText("competency done");
+  expect(calls).toEqual(["สมรรถนะ 67 ด้าน 4"]);
+});

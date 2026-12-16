@@ -270,6 +270,14 @@ function normalizeName(text) {
   return localDigits(text)
     .toLowerCase()
     .replace(
+      /(?:คอม(?:พิวเตอร์)?\s*โปร(?:แกรม(?:มิ่ง|มิง)?)?|คอม|\bcomp\s*(?:prog|programming)?)(?=\s*(?:[1-9]|หนึ่ง|สอง|สาม|สี่|i{1,3}\b|iv\b))/g,
+      " programming ",
+    )
+    .replace(
+      /คอมพิวเตอร์\s*โปรแกรม(?:มิ่ง|มิง)?|คอมโปร(?!แกรม)/g,
+      " programming ",
+    )
+    .replace(
       /วิศวกรรมความรู้|(?<![a-z\d])(?:knowledge\s+engineer(?:ing)?|k\.?\s*e\.?)(?![a-z\d])/g,
       " knowledgeengineering ",
     )

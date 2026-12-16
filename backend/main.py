@@ -187,7 +187,7 @@ def create_app(
     async def private_feedback_responses(request, call_next):
         response = await call_next(request)
         route_path = request.url.path.removeprefix(request.scope.get("root_path", ""))
-        if route_path.startswith(("/feedback", "/enrollments", "/degree-plan", "/ku-student")):
+        if route_path.startswith(("/feedback", "/enrollments", "/degree-plan", "/ku-student", "/chat")):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Pragma"] = "no-cache"
         return response

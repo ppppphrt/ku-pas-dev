@@ -1403,3 +1403,18 @@ def test_unrequested_expansion_cannot_replace_day_filter(chat_client, monkeypatc
     data = ask(chat_client, "วันจันทร์พอจะมีตัวเลือกบ้างหรือเปล่า").json()
     assert data["state"]["days"] == ["Mon"]
     assert data["state"]["interest"] == "" and data["results"]
+
+
+def test_private_recommendation_filter(chat_client):
+    course = chat_client.app.state.catalog.courses[0]
+    course["subject_code"] = "12345678-64"
+    def codes(response):
+        response.raise_for_status()
+        return [row["course"]["subject_code"] for row in response.json()["results"]]
+
+    question = "แนะนำวิชาตามเงื่อนไข"
+    assert course["subject_code"] in codes(ask(chat_client, question))
+    filtered = ask(chat_client, question, omit_course_bases=["12345678"])
+    assert filtered.headers["cache-control"] == "no-store"
+    assert course["subject_code"] not in codes(filtered)
+    assert ask(chat_client, question, omit_course_bases=["invalid"]).status_code == 422

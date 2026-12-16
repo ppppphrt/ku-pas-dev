@@ -229,6 +229,10 @@ class ChatRequest(StrictModel):
     items: list[TimetableRef] = Field(default_factory=list, max_length=100)
     occupied_slots: list[TimeSlot] = Field(default_factory=list, max_length=1000)
     registered_schedule_complete: bool = True
+    # Optional local recommendation filter, never a proof of academic standing.
+    omit_course_bases: list[Annotated[str, Field(pattern=r"^[0-9]{8}$")]] = Field(
+        default_factory=list, max_length=1500
+    )
     registered_course_codes: list[str] = Field(default_factory=list, max_length=100)
     dataset_version: str
     history: list[ChatTurn] = Field(default_factory=list, max_length=12)
@@ -1542,6 +1546,7 @@ def respond_with_budget(
     occupied.extend(locked)
     selected = {item["course"]["subject_code"] for item in saved}
     selected.update(body.registered_course_codes)
+    omitted = set(body.omit_course_bases)
     terms = [state.interest] if reference else interest_terms(state.interest)
     goal = None
     if not (codes or reference or from_course) and plan.intent == "search":
@@ -1582,6 +1587,8 @@ def respond_with_budget(
         ))
         exact_in_catalog |= exact and course["campus"] == "บางเขน"
         if course["campus"] != "บางเขน":
+            continue
+        if plan.intent == "search" and not exact and code.partition("-")[0] in omitted:
             continue
         classification = classification_for(ge, code)
         searchable = " ".join(

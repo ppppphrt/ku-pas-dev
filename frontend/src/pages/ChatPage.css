@@ -380,3 +380,47 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.plan-connect,
+.plan-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #92bdbe;
+  border-radius: 1rem;
+  background: var(--surface, white);
+}
+.plan-connect p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.plan-connect label {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.plan-connect input,
+.plan-connect select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid #779698;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+.plan-status {
+  justify-content: space-between;
+}
+@media (max-width: 560px) {
+  .plan-connect label {
+    width: 100%;
+  }
+  .plan-connect {
+    max-height: 50dvh;
+    overflow: auto;
+  }
+}

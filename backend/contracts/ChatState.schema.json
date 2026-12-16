@@ -94,6 +94,11 @@
       "title": "Interest",
       "type": "string"
     },
+    "exclude_languages": {
+      "default": false,
+      "title": "Exclude Languages",
+      "type": "boolean"
+    },
     "exclude_english": {
       "default": false,
       "title": "Exclude English",

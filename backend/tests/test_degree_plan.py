@@ -35,7 +35,7 @@ def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
         {"section_id": campus, "campus": campus, "schedule_complete": True, "time_slots": [{"day": "Wed"}]}
         for campus in ("บางเขน", "กำแพงแสน", None)
     ]
-    status = {"student_code": STUDENT, "plan_id": 777, "major_name_th": "Synthetic major", "campus_name_th": "วิทยาเขตบางเขน"}
+    status = {"student_code": STUDENT, "plan_id": 777, "entrance_year": 2565, "major_name_th": "Synthetic major", "campus_name_th": "วิทยาเขตบางเขน"}
     grade_rows = [row.model_dump() for row in grades] + [
         {"subject_code": PASSED, "grade": "B", "academic_year": 68, "semester": 1},
         {"subject_code": PRE, "grade": "A", **PERIOD},
@@ -80,6 +80,8 @@ def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
     assert response.headers["cache-control"] == "no-store"
     assert STUDENT not in response.text and "synthetic-token" not in response.text
     report = response.json()
+    assert report["class_year"] == 4
+    assert report["completed_bases"] == [PASSED.split("-")[0]]
     assert report["earned"] == 3 and report["remaining"] == 9
     assert len(report["enrolled"]) == 1
     assert report["enrolled"][0]["schedules"] == ["Th 9:00-11:00"]

@@ -96,6 +96,11 @@
           "title": "Interest",
           "type": "string"
         },
+        "exclude_languages": {
+          "default": false,
+          "title": "Exclude Languages",
+          "type": "boolean"
+        },
         "exclude_english": {
           "default": false,
           "title": "Exclude English",
@@ -299,6 +304,20 @@
       },
       "maxItems": 1000,
       "title": "Occupied Slots",
+      "type": "array"
+    },
+    "registered_schedule_complete": {
+      "default": true,
+      "title": "Registered Schedule Complete",
+      "type": "boolean"
+    },
+    "omit_course_bases": {
+      "items": {
+        "pattern": "^[0-9]{8}$",
+        "type": "string"
+      },
+      "maxItems": 1500,
+      "title": "Omit Course Bases",
       "type": "array"
     },
     "registered_course_codes": {
