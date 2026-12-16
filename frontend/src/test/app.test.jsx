@@ -313,6 +313,9 @@ it("chats with context, labels mocks and shares the existing timetable", async (
   await user.click(screen.getByRole("button", { name: "เพิ่มหมู่นี้ลงตาราง" }));
   await screen.findByText(/เพิ่ม 001 หมู่ 1 ลงตารางแล้ว/);
   expect(
+    screen.getByRole("figure", { name: "ตารางเรียนรายสัปดาห์" }),
+  ).toHaveTextContent("1 วิชา · 3 หน่วยกิต");
+  expect(
     JSON.parse(localStorage.getItem("ku-timetable-v2")).items,
   ).toHaveLength(1);
   await user.click(screen.getByRole("link", { name: /ตารางของฉัน/ }));
@@ -1335,6 +1338,7 @@ it("previews an addition through chat and allows cancellation", async () => {
   );
   await user.type(input, "ยกเลิก{enter}");
   await screen.findByText(/Cancelled/);
+  expect(screen.queryByRole("figure", { name: "Weekly timetable" })).toBeNull();
   await user.type(input, "ดูตาราง{enter}");
   await screen.findByText(/Your timetable is empty. Type add course/);
   await user.type(input, "จัดตารางก่อนลงทะเบียน{enter}");
@@ -1345,12 +1349,28 @@ it("previews an addition through chat and allows cancellation", async () => {
   );
   await user.type(input, "ยืนยัน{enter}");
   await screen.findByText(/Updated your app timetable/);
+  const savedWeek = screen.getByRole("figure", { name: "Weekly timetable" });
+  expect(savedWeek).toHaveTextContent("1 course · 3 credits");
+  await user.click(
+    within(savedWeek).getByRole("button", {
+      name: "Course codes, sections and times",
+    }),
+  );
+  expect(savedWeek).toHaveTextContent("01219114-65 · Section 1");
+  expect(savedWeek).toHaveTextContent("Mon 09:00–11:00");
+  await user.type(input, "ดูตาราง{enter}");
+  expect(
+    screen.getAllByRole("figure", { name: "Weekly timetable" }),
+  ).toHaveLength(2);
   expect(
     JSON.parse(localStorage.getItem("ku-timetable-v2")).items,
   ).toHaveLength(1);
   await user.type(input, "ลบวิชา คอม 1{enter}");
   await screen.findByText(/Remove 01219114/);
   await user.type(input, "ยืนยัน{enter}");
+  await screen.findByText("Your timetable is now empty.");
+  expect(savedWeek).toHaveTextContent("Computer Programming I");
+  expect(savedWeek).toHaveTextContent("1 course · 3 credits");
   await waitFor(() =>
     expect(
       JSON.parse(localStorage.getItem("ku-timetable-v2")).items,

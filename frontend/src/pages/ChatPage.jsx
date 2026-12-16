@@ -11,6 +11,7 @@ import { command, runCommand } from "../utils/chatActions";
 import { registrationItems } from "../utils/registeredTimetable";
 import { competencies } from "../utils/ge";
 import SectionSwitches from "../components/SectionSwitches";
+import ChatTimetable from "../components/ChatTimetable";
 import ChatProgress from "../components/ChatProgress";
 import TimetableRecommendations from "../components/TimetableRecommendations";
 import Icon from "../components/Icon";
@@ -187,7 +188,6 @@ function Conversation({ timetable }) {
     response.retrieval !== "not-run";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const pending = useRef(false);
   const resultsHeading = useRef(null);
   function showResults() {
@@ -223,7 +223,6 @@ function Conversation({ timetable }) {
     setMessage("");
     setResponse(null);
     setError("");
-    setNotice("");
     setConversationId(crypto.randomUUID());
   }
 
@@ -231,13 +230,18 @@ function Conversation({ timetable }) {
     setMessages((old) => [
       ...old.slice(-18),
       { role: "user", text, privatePlan: true },
-      { role: "assistant", privatePlan: true, localOnly: true, ...result },
+      {
+        role: "assistant",
+        id: crypto.randomUUID(),
+        privatePlan: true,
+        localOnly: true,
+        ...result,
+      },
     ]);
     setStarter(null);
     setResponse(null);
     setMessage("");
     setError("");
-    setNotice("");
   }
 
   function connectReport(data) {
@@ -252,7 +256,13 @@ function Conversation({ timetable }) {
     timetable.student.setPlan(data);
     setMessages((old) => [
       ...old,
-      { role: "assistant", privatePlan: true, localOnly: true, ...result },
+      {
+        role: "assistant",
+        id: crypto.randomUUID(),
+        privatePlan: true,
+        localOnly: true,
+        ...result,
+      },
     ]);
     setConnecting("");
   }
@@ -328,11 +338,21 @@ function Conversation({ timetable }) {
     ]);
   }
 
-  function appendTurn(role, text) {
+  function appendTurn(role, text, showTimetable = false) {
     setMessages((previous) => [
       ...previous.slice(-18),
-      { role, id: crypto.randomUUID(), text },
+      {
+        role,
+        id: crypto.randomUUID(),
+        text,
+        showTimetable,
+        privatePlan: showTimetable,
+      },
     ]);
+  }
+
+  function showSavedPlan() {
+    appendTurn("assistant", t("Added to your timetable."), true);
   }
 
   async function answerScenario(text, displayText, intent, previous) {
@@ -348,7 +368,6 @@ function Conversation({ timetable }) {
     setBusy(true);
     setMessage("");
     setError("");
-    setNotice("");
     setResponse(null);
     setStarter(null);
     setMessages((old) => [
@@ -615,7 +634,6 @@ function Conversation({ timetable }) {
     pending.current = true;
     setBusy(true);
     setError("");
-    setNotice("");
     setResponse(null);
     const lastTurn = messages.at(-1);
     const retry = lastTurn?.failed && lastTurn.text === displayText;
@@ -1229,6 +1247,9 @@ function Conversation({ timetable }) {
                 ) : (
                   <p className={`chat-bubble ${entry.role}`}>{entry.text}</p>
                 )}
+                {entry.showTimetable && (
+                  <ChatTimetable items={effectiveItems} />
+                )}
                 {entry.role === "assistant" && (
                   <ChatFeedback receipt={entry.feedbackReceipt} />
                 )}
@@ -1321,6 +1342,7 @@ function Conversation({ timetable }) {
                               `${course.subject_code} · ${t("Section ")}${section.section_code}`,
                           )
                           .join(", ")}`,
+                        true,
                       )
                   : undefined
               }
@@ -1476,11 +1498,6 @@ function Conversation({ timetable }) {
               {t(" · ลองส่งคำถามอีกครั้ง")}
             </p>
           )}
-          {notice && (
-            <p className="notice" role="status">
-              {t(notice)}
-            </p>
-          )}
           {hasSearchResultsPanel && (
             <section
               aria-label={t("ผลการค้นหาล่าสุด")}
@@ -1509,6 +1526,7 @@ function Conversation({ timetable }) {
                 )}
               {response.results.length > 0 && (
                 <TimetableRecommendations
+                  onAdded={showSavedPlan}
                   key={response.results
                     .map(({ course }) => course.subject_code)
                     .join("|")}
@@ -1521,6 +1539,7 @@ function Conversation({ timetable }) {
               )}
               {!!response.alternatives?.length && (
                 <SectionSwitches
+                  onAdded={showSavedPlan}
                   alternatives={response.alternatives}
                   timetable={timetable}
                   busy={busy}
@@ -1533,8 +1552,12 @@ function Conversation({ timetable }) {
                   timetable={timetable}
                   busy={busy}
                   onAdded={(course, section) =>
-                    setNotice(
-                      `เพิ่ม ${course.subject_code} หมู่ ${section.section_code} ลงตารางแล้ว`,
+                    appendTurn(
+                      "assistant",
+                      t(
+                        `เพิ่ม ${course.subject_code} หมู่ ${section.section_code} ลงตารางแล้ว`,
+                      ),
+                      true,
                     )
                   }
                 />

@@ -6,6 +6,7 @@ import { recommendTimetables } from "../utils/recommendTimetable";
 
 export default function TimetableRecommendations({
   results,
+  onAdded,
   timetable,
   busy,
   target,
@@ -143,7 +144,10 @@ export default function TimetableRecommendations({
                 disabled={busy || timetable.busy || !timetable.ready}
                 onClick={async () => {
                   setSavedPlan("");
-                  if (await timetable.addPlan(plans[key])) setSavedPlan(key);
+                  if (await timetable.addPlan(plans[key])) {
+                    setSavedPlan(key);
+                    onAdded?.();
+                  }
                 }}
               >
                 {t("Add this plan to my timetable")}

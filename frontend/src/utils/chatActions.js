@@ -84,19 +84,27 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
       ),
     );
   if (cmd.kind === "list")
-    return reply(
-      table.items.map(show).join("\n") ||
-        l(
-          "ยังไม่มีวิชาในตาราง พิมพ์ “เพิ่มวิชา” ตามด้วยชื่อหรือรหัสได้เลยครับ",
-          "Your timetable is empty. Type add course followed by a name or code.",
-        ),
-    );
+    return table.items.length
+      ? {
+          text: l(
+            "นี่คือตารางเรียนตอนนี้ครับ",
+            "Here’s your current timetable.",
+          ),
+          showTimetable: true,
+        }
+      : reply(
+          l(
+            "ยังไม่มีวิชาในตาราง พิมพ์ “เพิ่มวิชา” ตามด้วยชื่อหรือรหัสได้เลยครับ",
+            "Your timetable is empty. Type add course followed by a name or code.",
+          ),
+        );
   if (cmd.kind === "confirm") {
     const saved = previous.remove
       ? await table.remove(previous.remove)
       : await table.addPlan(previous.plan);
-    return reply(
-      saved
+    return {
+      showTimetable: Boolean(saved),
+      text: saved
         ? l(
             "อัปเดตตารางในแอปแล้วครับ ยังไม่มีการเปลี่ยนทะเบียนจริงใน MyKU",
             "Updated your app timetable only. MyKU enrollment is unchanged.",
@@ -105,7 +113,7 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
             "ยังบันทึกไม่ได้ครับ ตรวจเวลาชน วิชาซ้ำ และเพดานหน่วยกิตก่อน",
             "Could not save. Check conflicts, duplicates and credits.",
           ),
-    );
+    };
   }
   if (cmd.kind === "remove") {
     const rows = (table.catalogItems || table.items).filter(

@@ -255,6 +255,9 @@
 .chat-page .chat-transcript {
   max-height: 480px;
 }
+.chat-page .chat-transcript:has(.chat-week) {
+  max-height: clamp(480px, 65dvh, 720px);
+}
 .chat-active .chat-compose {
   margin-top: 20px;
 }

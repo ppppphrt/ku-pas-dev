@@ -2,7 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "../hooks/useLanguage";
 
-export default function SectionSwitches({ alternatives, timetable, busy }) {
+export default function SectionSwitches({
+  alternatives,
+  timetable,
+  busy,
+  onAdded,
+}) {
   const { t, courseText } = useLanguage();
   const [outcome, setOutcome] = useState(null);
   function sectionLabel(section) {
@@ -57,6 +62,7 @@ export default function SectionSwitches({ alternatives, timetable, busy }) {
                   change,
                 );
                 setOutcome({ code, saved });
+                if (saved) onAdded?.();
               }}
             >
               {t("Apply section switch and add GE")}
