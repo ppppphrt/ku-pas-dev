@@ -280,21 +280,72 @@ export function selectionAnswer(
           "Each fits separately, but I couldn't fit them together.",
         ),
       );
-    else
+    else if (candidates.length)
       lines.push(
         l(
-          "เช็กครบ " +
+          "จาก " +
             rows.length +
-            " วิชาแล้วครับ พบหมู่ที่เวลาไม่ชนตารางเดิม " +
+            " วิชา มี " +
             candidates.length +
-            " วิชา",
-          "Checked " +
+            " วิชาที่เจอหมู่เรียนไม่ชนตารางเดิมครับ",
+          candidates.length +
+            " of " +
             rows.length +
-            " courses. " +
-            candidates.length +
-            " have a section that fits your existing schedule.",
+            " courses have a section that fits your timetable.",
         ),
       );
+  }
+  const settled = rows.every(({ fit }) =>
+    ["passed", "existing"].includes(fit.status),
+  );
+  if (settled && rows.length > 1)
+    lines.push(
+      l(
+        "วิชาที่เลือกผ่านแล้วหรือมีในตารางอยู่แล้วครับ ไม่ต้องเพิ่มซ้ำ",
+        "All selected courses are passed or already on your timetable.",
+      ),
+    );
+  // Summarize a repeated group selection without presenting missing times as a conflict.
+  const missing = rows.filter(({ fit }) => fit.status === "unknown_schedule");
+  if (missing.length && rows.length > 1) {
+    const numbers = missing.map(({ i }) => i + 1).join(", ");
+    lines.push(
+      l(
+        "ยังบอกไม่ได้ว่าเรียนพร้อมกันได้ไหมครับ ข้อ " +
+          numbers +
+          " ยังมีข้อมูลหมู่เรียนหรือหน่วยกิตไม่ครบ",
+        "I can’t check the full combination yet. Options " +
+          numbers +
+          " lack complete section times or credits.",
+      ),
+    );
+  }
+  if (
+    request.kind === "selection" &&
+    !request.add &&
+    rows.length > 1 &&
+    missing.length &&
+    rows.every(({ fit }) =>
+      ["passed", "existing", "unknown_schedule"].includes(fit.status),
+    )
+  ) {
+    for (const [status, summary] of [
+      ["passed", l("ผ่านแล้วครับ ไม่ต้องลงซ้ำ", "already passed")],
+      ["existing", l("มีในตารางแล้วครับ", "already on your timetable")],
+    ]) {
+      const numbers = rows
+        .filter(({ fit }) => fit.status === status)
+        .map(({ i }) => i + 1);
+      if (numbers.length)
+        lines.push(l("ข้อ ", "Options ") + numbers.join(", ") + " " + summary);
+    }
+    lines.push(
+      l(
+        "ลองดูหมู่ที่เปิดใน MyKU แล้วเทียบเวลาเรียนอีกครั้งครับ",
+        "Check the sections offered in MyKU and compare their times.",
+      ),
+    );
+    return { text: lines.join("\n"), scenario };
   }
   for (const { i, c, fit } of rows) {
     const chosen = preview?.find(
@@ -310,7 +361,21 @@ export function selectionAnswer(
           meetingsText(section, l) +
           l(" เวลาไม่ชนตารางเดิม", " fits your current schedule")
         : l(...assessments[fit.status]);
-    const needs = fit.related?.map((rule) => rule.name || rule.code).join(", ");
+    const needs = [
+      ...new Set(
+        (fit.related || [])
+          .filter((rule) => base(rule.code) !== base(c.code))
+          .map((rule) => rule.name || rule.code),
+      ),
+    ].join(", ");
+    const detail =
+      fit.status === "unknown_schedule" && rows.length > 1
+        ? l("ยังเช็กเวลาไม่ได้", "Schedule unverified")
+        : reason;
+    const extra = needs
+      ? l(" · เช็กเงื่อนไขร่วมกับ ", " · Check related requirements for ") +
+        needs
+      : "";
     lines.push(
       i +
         1 +
@@ -319,10 +384,11 @@ export function selectionAnswer(
         " (" +
         c.code +
         ") · " +
-        reason +
-        (needs ? " · " + needs : ""),
+        detail +
+        extra,
     );
   }
+  if (settled) return { text: lines.join("\n"), scenario };
   const incomplete =
     report.prerequisites_unavailable || report.requirements_incomplete;
   if (!available.complete)

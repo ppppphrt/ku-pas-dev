@@ -206,3 +206,38 @@ it.each([partial, report])(
     }
   },
 );
+
+it("distinguishes missing data from timetable conflicts and omits circular self references", () => {
+  const [a, b, c] = courses;
+  const mutual = {
+    ...report,
+    courses: [
+      { ...a, state: "passed", grade: "B" },
+      {
+        ...b,
+        sections: [],
+        requirements: [
+          { status: "concurrent", type: "co", code: c.code, name: c.name },
+        ],
+      },
+      {
+        ...c,
+        requirements: [
+          { status: "concurrent", type: "co", code: b.code, name: b.name },
+        ],
+      },
+    ],
+  };
+  const first = ask(pasted, null, mutual);
+  expect(first.text).not.toContain("0 วิชา");
+  const all = ask("ทั้งสามวิชา", first.scenario, mutual);
+  expect(all.text).toContain("ข้อ 2, 3");
+  expect(all.text).toContain("ข้อ 1 ผ่านแล้ว");
+  expect(all.text).not.toMatch(/0 วิชา|เวลาชน/);
+  const passed = ask("1", all.scenario, mutual);
+  expect(passed.text).not.toContain("ก่อนลงจริง");
+  const second = ask("2", passed.scenario, mutual);
+  expect(second.text.split(b.name)).toHaveLength(2);
+  expect(second.text).toContain(c.name);
+  expect(second.action).toBeUndefined();
+});
