@@ -162,3 +162,37 @@ it("uses grades and gaps during an outage without assuming eligibility or a comp
     advise("แล้วควรลงอะไรแทน", partial, [], withdrawal.scenario, th).text,
   ).toContain("พื้นฐาน");
 });
+
+it.each([
+  ["ช่วยจัดตารางเรียนเทอมนี้หน่อย", "เทอมนี้"],
+  ["เทอมหน้าช่วยจัดตารางให้หน่อยได้ไหมครับ?", "เทอมหน้า"],
+  ["อยากให้ช่วยจัดตารางเรียนภาคเรียนที่ 2/2569 ค่ะ", "ภาคเรียนที่ 2/2569"],
+  ["จัดตารางเรียนซัมเมอร์ให้ที", "ซัมเมอร์"],
+  ["จัดตารางเรียนให้เทอมนี้หน่อยครับ", "เทอมนี้"],
+  ["plan my schedule this semester", "this semester"],
+])("collects courses instead of looking up a semester in %s", (text, term) => {
+  expect(command(text)).toMatchObject({ kind: "plan", term, arg: "" });
+});
+it("keeps scheduling context for short replies and respects explicit commands", () => {
+  const pending = { kind: "collect", action: "plan", term: "เทอม 2/2569" };
+  for (const reply of [
+    "ยังไม่มีครับ",
+    "ยังไม่รู้จะลงอะไรดี",
+    "ช่วยเลือกให้",
+    "ยังไม่แน่ใจ ช่วยเลือกจากแผนให้หน่อย",
+    "ตามแผนเลย",
+    "วิชาที่ยังไม่ผ่าน",
+  ]) {
+    expect(command(reply, pending)).toEqual({
+      kind: "suggestPlan",
+      term: pending.term,
+    });
+  }
+  expect(command("ช่วยเลือกให้")).toBeNull();
+  expect(
+    command("จัดตารางเรียนเทอมนี้ คอมโปร 1, 01219116 หมู่ 1"),
+  ).toMatchObject({ kind: "plan", arg: "คอมโปร 1, 01219116 หมู่ 1" });
+  expect(command("อยากลงคอมโปร 1 ครับ", pending).arg).toBe("คอมโปร 1");
+  expect(command("ยกเลิก", pending).kind).toBe("cancel");
+  expect(command("ดูตาราง", pending).kind).toBe("list");
+});

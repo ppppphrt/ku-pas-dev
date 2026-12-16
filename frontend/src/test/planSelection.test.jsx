@@ -161,12 +161,29 @@ it.each([partial, report])(
       await user.selectOptions(await screen.findByLabelText("ภาคเรียน"), "1");
       await user.click(screen.getByText("ลองแชตด้วยแผนตัวอย่าง"));
       const box = await screen.findByLabelText("ถามเรื่องรายวิชา GE");
+      await user.type(box, "ช่วยจัดตารางเรียนเทอมนี้หน่อย{Enter}");
+      await screen.findByText(/ได้ครับ เทอมนี้มีวิชาที่อยากลง/);
+      await user.type(box, "ช่วยเลือกให้{Enter}");
+      await screen.findByText(/ผมคัดจากหมวดที่ยังขาด/);
+      expect(screen.queryByText(/พิมพ์ “ยืนยัน”/) !== null).toBe(
+        !data.prerequisites_unavailable,
+      );
+      await user.type(box, "ยกเลิก{Enter}");
+      await screen.findByText(/ยกเลิกแล้วครับ/);
+      await user.type(box, "จัดตารางเรียน{Enter}");
+      await user.type(box, "01234000, 01234001{Enter}");
+      expect(
+        screen
+          .getAllByText(/อิงผลก่อนเทอม/)
+          .at(-1)
+          .textContent.includes("พิมพ์ “ยืนยัน”"),
+      ).toBe(!data.prerequisites_unavailable);
       for (const question of [add, repeat, pasted, "ทั้งสามวิชา", "1", "2"]) {
         await user.click(box);
         await user.paste(question);
         await user.keyboard("{Enter}");
       }
-      expect(screen.getAllByText(/อิงผลก่อนเทอม/)).toHaveLength(6);
+      expect(screen.getAllByText(/อิงผลก่อนเทอม/)).toHaveLength(8);
       expect(screen.getAllByText(/อิงผลก่อนเทอม/).at(-1)).toHaveTextContent(
         courses[1].code,
       );

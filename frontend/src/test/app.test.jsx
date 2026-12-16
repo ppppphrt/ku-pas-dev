@@ -1403,3 +1403,49 @@ it("turns a typed competency shortcut and number into a search", async () => {
   await screen.findByText("competency done");
   expect(calls).toEqual(["สมรรถนะ 67 ด้าน 4"]);
 });
+
+it("asks about courses before searching and lets a guest choose a plan or name courses", async () => {
+  window.history.replaceState({}, "", "/");
+  localStorage.setItem("ku-language", "th");
+  const queries = [];
+  const row = course("01219114-65", "Computer Programming I", "09:00");
+  row.campus = row.sections[0].campus = "บางเขน";
+  server.use(
+    http.get(root + "/metadata", () =>
+      HttpResponse.json({
+        dataset_version: "test",
+        faculties: [],
+        grade_access_enabled: true,
+        max_credits: 22,
+      }),
+    ),
+    http.get(root + "/keyword-search", ({ request }) => {
+      queries.push(new URL(request.url).searchParams.get("q"));
+      return HttpResponse.json({ results: [row], has_more: false });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByLabelText("ถามเรื่องรายวิชา GE");
+  const say = async (text) => {
+    await user.click(input);
+    await user.paste(text);
+    await user.keyboard("{Enter}");
+  };
+  await say("ช่วยจัดตารางเรียนเทอมนี้หน่อย");
+  await screen.findByText(/ได้ครับ เทอมนี้มีวิชาที่อยากลง/);
+  await say("ยังไม่มีครับ");
+  await screen.findByText(/เช็กจากผลการเรียนเทอมไหน/);
+  await say("ยกเลิก");
+  await say("เทอมหน้าช่วยจัดตารางให้ที");
+  await screen.findByText(/ได้ครับ เทอมหน้ามีวิชาที่อยากลง/);
+  await say("มีครับ");
+  await screen.findByText(/มีวิชาไหนบ้างครับ/);
+  expect(queries).toEqual([]);
+  await say("คอมโปร 1");
+  expect(await screen.findByText(/พิมพ์ ยืนยัน/)).toHaveTextContent(
+    "01219114-65",
+  );
+  expect(queries).toEqual(["Computer Programming"]);
+  expect(screen.queryByRole("figure")).toBeNull();
+});

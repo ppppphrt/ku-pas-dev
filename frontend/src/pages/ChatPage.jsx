@@ -505,19 +505,32 @@ function Conversation({ timetable }) {
         return;
       }
     }
+    const pendingAction =
+      last?.action ||
+      (planning || addingRegistered
+        ? { kind: "collect", action: planning ? "plan" : "add" }
+        : null);
+    const parsed = command(text, pendingAction);
+    // Keep the student's words on screen. Continue in the private adviser,
+    // including when a record must be connected before we can suggest courses.
+    if (parsed?.kind === "suggestPlan") {
+      text = "จัดตารางวิชาที่ยังไม่ผ่าน " + parsed.term;
+    }
     const selection = planSelection(text, last?.scenario);
     const planRequest =
       selection &&
       (report ||
         selection.kind !== "codes" ||
         /เคยถอน|ยังไม่ผ่าน|เคยได้|เกรด/.test(text));
-    const parsed = command(
-      text,
-      last?.action ||
-        (planning || addingRegistered
-          ? { kind: "collect", action: planning ? "plan" : "add" }
-          : null),
-    );
+    if (
+      planRequest &&
+      !selection.add &&
+      parsed?.kind === "plan" &&
+      pendingAction?.kind === "collect" &&
+      pendingAction.action === "plan"
+    ) {
+      text = "จัดตาราง " + text;
+    }
     const explicitPlan =
       planRequest ||
       text === t("Ask about your degree plan") ||

@@ -4,10 +4,61 @@ import { resolvePlanCourse } from "./degreePlan";
 import { omittedSubjects } from "./adviser";
 
 const number = /^(?:ตัว(?:ที่)?|ข้อ|option)?\s*(\d{1,2})$/i;
+// A semester describes the request, never the course to look up.
+const period =
+  /^(?:สำหรับ\s*|ใน\s*|ให้\s*)?(?:(?:เทอม|ภาคเรียน|ภาค)\s*(?:นี้|หน้า|ถัดไป|ต้น|ปลาย|ฤดูร้อน|(?:ที่\s*)?[123๑๒๓](?![0-9๐-๙])(?:\s*[/-]\s*(?:25|๒๕)?[0-9๐-๙]{2})?)|ซัมเมอร์|(?:this|next) (?:term|semester)\b)\s*/i;
+const planStart =
+  /^(?:อยากให้|อยาก|ขอให้|ขอ|รบกวน)?\s*(?:ช่วย\s*)?(?:วางแผนตาราง(?:เรียน)?|จัดตาราง(?:เรียน)?(?:ก่อนลงทะเบียน)?|วางแผนก่อนลงทะเบียน|จัดหมู่เรียน|plan before registration|plan my (?:timetable|schedule))\s*/i;
+
+function scheduleCommand(q, previous) {
+  const prefix = q.match(period)?.[0] || "";
+  const rest = q.slice(prefix.length);
+  const start = rest.match(planStart)?.[0];
+  const collecting = previous?.kind === "collect" && previous.action === "plan";
+  if (!start && !collecting) return null;
+  const content = rest
+    .slice(start?.length || 0)
+    .replace(/(?:ได้(?:ไหม|มั้ย|มั๊ย)|ให้หน่อย|หน่อย|นะ|\s)+$/u, "")
+    .trim();
+  const term = (prefix || content.match(period)?.[0] || previous?.term || "")
+    .trim()
+    .replace(/^(?:สำหรับ|ใน|ให้)\s*/, "");
+  const arg = content
+    .replace(period, "")
+    .replace(/^(?:ให้(?:ผม|หนู|ฉัน|เรา|ที|ด้วย)?|ที|ด้วย)$/, "")
+    .trim();
+  const unsure =
+    /^(?:ยัง)?(?:ไม่มี(?:วิชา(?:ในใจ)?|ไอเดีย)?|ไม่รู้(?:จะลงอะไร(?:ดี)?)?|ไม่แน่ใจ|ไม่ได้เลือก)(?:เลย)?/;
+  const askToChoose =
+    /^(?:ช่วย|ลอง|ให้ช่วย)?(?:เลือก|จัด|แนะนำ)(?:ราย)?(?:วิชา)?(?:ให้)?(?:เลย)?$|^(?:ช่วย)?(?:เอา|ดู|เลือก|จัด|แนะนำ)?(?:วิชา)?(?:ตาม|จาก)แผน(?:การเรียน|ของฉัน)?(?:ให้)?(?:เลย)?$|^(?:เอา)?(?:วิชา)?(?:ที่)?ยังไม่ผ่าน$|^(?:choose for me|use my plan)$/i;
+  const choice = arg
+    .replace(unsure, "")
+    .trim()
+    .replace(/^(?:งั้น|ถ้างั้น)\s*/, "");
+  if (
+    (arg && !choice) ||
+    askToChoose.test(choice) ||
+    (collecting && /^(?:ได้เลย|เอาเลย|ตามนั้น|จัดเลย|ให้เลย|เลย)$/.test(choice))
+  )
+    return { kind: "suggestPlan", term };
+  const hasCourses = /^(?:มี(?:แล้ว|อยู่แล้ว|วิชาในใจแล้ว)?|ใช่|yes)$/i.test(
+    arg,
+  );
+  if (!arg || hasCourses || /^(?:ให้เลย|เลย)$/.test(arg))
+    return { kind: "plan", arg: "", term, hasCourses };
+  return {
+    kind: "plan",
+    arg: arg.replace(
+      /^(?:อยากลง|จะลง|ขอลง|ลง|เอา|มี)\s*(?:รายวิชา|วิชา)?\s*(?=.+)/,
+      "",
+    ),
+  };
+}
+
 export function command(text, previous) {
   const q = text
     .trim()
-    .replace(/(?:ให้หน่อย|หน่อย|ครับ|ค่ะ|นะครับ|นะคะ|[?？])+$/g, "")
+    .replace(/(?:ให้หน่อย|หน่อย|นะครับ|นะคะ|ครับ|ค่ะ|คะ|คับ|[?？!]|\s)+$/g, "")
     .trim();
   if (/^(?:ยกเลิก|ไม่เอาแล้ว|cancel)$/i.test(q)) return { kind: "cancel" };
   if (/^(?:เริ่มใหม่|เริ่มบทสนทนาใหม่|reset)$/i.test(q))
@@ -30,7 +81,10 @@ export function command(text, previous) {
     )
   )
     return { kind: "competency" };
-  if (/^(?:หาวิชาที่ตรงใจ|หาวิชาในเวลาว่าง|มีวิชาในใจแล้ว)$/.test(q))
+  if (
+    /^(?:หาวิชาที่ตรงใจ|หาวิชาในเวลาว่าง|มีวิชาในใจแล้ว)$/.test(q) &&
+    !(q === "มีวิชาในใจแล้ว" && previous?.action === "plan")
+  )
     return { kind: "starter", title: q };
   const pick = q.match(
     /^(?:เพิ่ม|เอา)(?:วิชา|ตัว|ข้อ)?(?:ที่)?\s*(แรก|[1-9]\d?)(?:เข้าตาราง)?$/,
@@ -38,19 +92,17 @@ export function command(text, previous) {
   if (pick)
     return { kind: "pick", index: pick[1] === "แรก" ? 0 : Number(pick[1]) - 1 };
   const match = q.match(
-    /^(?:ช่วย|ขอ|อยาก)?(เพิ่ม(?:ราย)?วิชา|เพิ่มเข้าตาราง|เพิ่มในตาราง|จัดตาราง(?:เรียน)?(?:ก่อนลงทะเบียน)?|วางแผนก่อนลงทะเบียน|จัดหมู่เรียน|ลงทะเบียนไว้แล้ว|ลบ(?:ราย)?วิชา|เอาออกจากตาราง|add course|plan before registration|remove course)\s*(.*)$/i,
+    /^(?:ช่วย|ขอ|อยาก)?(เพิ่ม(?:ราย)?วิชา|เพิ่มเข้าตาราง|เพิ่มในตาราง|ลงทะเบียนไว้แล้ว|ลบ(?:ราย)?วิชา|เอาออกจากตาราง|add course|remove course)\s*(.*)$/i,
   );
   if (match) {
-    const kind = /ลบ|เอาออก|remove/i.test(match[1])
-      ? "remove"
-      : /จัด|วางแผน|plan/i.test(match[1])
-        ? "plan"
-        : "add";
+    const kind = /ลบ|เอาออก|remove/i.test(match[1]) ? "remove" : "add";
     return {
       kind,
       arg: match[2].replace(/\s*(?:เข้าตาราง|ในตาราง|ออกจากตาราง)$/, ""),
     };
   }
+  const schedule = scheduleCommand(q, previous);
+  if (schedule) return schedule;
   if (!previous) return null;
   if (previous.kind === "collect") return { kind: previous.action, arg: q };
   if (previous.kind === "choose" && number.test(q))
@@ -146,6 +198,20 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
     );
   }
   const selecting = cmd.kind === "select";
+  if (cmd.kind === "plan" && !cmd.arg) {
+    const prompt = cmd.hasCourses
+      ? l(
+          "มีวิชาไหนบ้างครับ? ส่งชื่อหรือรหัสมาได้เลย ผมจะลองจัดหมู่ที่เวลาไม่ชนกันให้ครับ",
+          "Which courses? Send course names or codes and I’ll look for sections that fit.",
+        )
+      : l(
+          "ได้ครับ " +
+            (cmd.term || "เทอมนี้") +
+            "มีวิชาที่อยากลงอยู่แล้วไหมครับ? ส่งชื่อหรือรหัสวิชามาได้เลย ถ้ายังไม่มี ผมช่วยเลือกจากวิชาที่ยังขาดในแผนการเรียนให้ได้ครับ",
+          "Sure! Do you already have courses in mind? Send course names or codes, or say “choose for me” to use your degree plan.",
+        );
+    return reply(prompt, { kind: "collect", action: "plan", term: cmd.term });
+  }
   if (!selecting && !cmd.arg)
     return reply(
       l(
@@ -158,7 +224,7 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
   const pending = selecting
     ? [...previous.pending]
     : cmd.arg
-        .split(/[,，\n]|\s+และ\s+|\s+(?=\d{8}(?:-|\s|$))/)
+        .split(/[,，\n]|\s+(?:และ|กับ)\s+|\s+(?=\d{8}(?:-|\s|$))/)
         .map((s) => s.trim())
         .filter(Boolean);
   if (!selecting && (!pending.length || pending.length > 8))
@@ -211,9 +277,12 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
     if (!matches.length || (lookup === "Computer Programming" && !exact.length))
       return reply(
         l(
-          "ยังจับคู่ " + query + " ไม่ได้ครับ ลองระบุรหัสวิชา",
+          "ผมยังหาวิชา “" +
+            query +
+            "” ไม่เจอครับ จำชื่อเต็มหรือรหัสวิชาได้ไหมครับ?",
           "No match for " + query + ". Try its code.",
         ),
+        { kind: "collect", action: selecting ? previous.action : cmd.kind },
       );
     if (has_more && !matches.some((c) => c.subject_code === lookup))
       return reply(
