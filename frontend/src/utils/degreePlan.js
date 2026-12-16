@@ -13,6 +13,7 @@ export function planAvailability(report, planned) {
   });
   const items = [...enrolled, ...planned];
   return {
+    items,
     slots: items.flatMap(({ section }) => section.time_slots),
     complete: items.every(({ section }) => section.schedule_complete),
     existing: items.map(({ course }) => course.subject_code),

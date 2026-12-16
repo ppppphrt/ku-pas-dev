@@ -1,3 +1,4 @@
+import { planSelection } from "../utils/planSelection";
 import { planPrompt, planFollowUp, chatTerm } from "../utils/planConversation";
 import ConnectPlan from "../components/ConnectPlan";
 import {
@@ -240,7 +241,14 @@ function Conversation({ timetable }) {
   }
 
   function connectReport(data) {
-    const result = advise(connecting.question, data, planned, null, l);
+    const result = advise(
+      connecting.question,
+      data,
+      planned,
+      null,
+      l,
+      timetable.metadata.max_credits,
+    );
     timetable.student.setPlan(data);
     setMessages((old) => [
       ...old,
@@ -478,6 +486,12 @@ function Conversation({ timetable }) {
         return;
       }
     }
+    const selection = planSelection(text, last?.scenario);
+    const planRequest =
+      selection &&
+      (report ||
+        selection.kind !== "codes" ||
+        /เคยถอน|ยังไม่ผ่าน|เคยได้|เกรด/.test(text));
     const parsed = command(
       text,
       last?.action ||
@@ -486,12 +500,14 @@ function Conversation({ timetable }) {
           : null),
     );
     const explicitPlan =
+      planRequest ||
       text === t("Ask about your degree plan") ||
       academicIntent(text, last?.scenario) ||
       /^(?:ใช้|เชื่อม)แผนของฉัน/.test(text.trim());
     const cmd =
-      explicitPlan &&
-      (last?.action?.kind === "collect" || planning || addingRegistered)
+      planRequest ||
+      (explicitPlan &&
+        (last?.action?.kind === "collect" || planning || addingRegistered))
         ? null
         : parsed;
     if (/^เงื่อนไขการค้นหา$|^search filters$/i.test(text.trim())) {
@@ -521,7 +537,14 @@ function Conversation({ timetable }) {
     if (!cmd && explicitPlan && report)
       return privateReply(
         displayText,
-        advise(text, report, planned, last?.scenario, l),
+        advise(
+          text,
+          report,
+          planned,
+          last?.scenario,
+          l,
+          timetable.metadata.max_credits,
+        ),
       );
     if (
       !cmd &&
@@ -677,7 +700,14 @@ function Conversation({ timetable }) {
       );
       if (data.degree_plan_required) {
         const answer = report
-          ? advise(text, report, planned, last?.scenario, l)
+          ? advise(
+              text,
+              report,
+              planned,
+              last?.scenario,
+              l,
+              timetable.metadata.max_credits,
+            )
           : planPrompt(text, accessEnabled, l);
         setMessages((old) => [
           ...old.map((entry) =>

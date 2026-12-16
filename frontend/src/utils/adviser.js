@@ -1,3 +1,4 @@
+import { planSelection, selectionAnswer } from "./planSelection";
 import {
   assessCourse,
   confirmCourseChoice,
@@ -29,6 +30,7 @@ export const sampleRequested = (text) => explicitDemo.test(text);
 export function academicIntent(text, previous) {
   const intent = scenarioIntent(text);
   return !!(
+    (previous?.list && planSelection(text, previous)) ||
     intent.grade ||
     intent.delay ||
     degreeProgressIntent(text) ||
@@ -130,8 +132,13 @@ export function alternativesFor(report, planned, avoid = []) {
     .slice(0, 3);
 }
 
-function suggest(report, planned, avoid, l) {
-  const rows = alternativesFor(report, planned, avoid);
+function suggest(
+  report,
+  planned,
+  avoid,
+  l,
+  rows = alternativesFor(report, planned, avoid),
+) {
   if (report.prerequisites_unavailable) {
     if (!rows.length)
       return l(
@@ -143,7 +150,7 @@ function suggest(report, planned, avoid, l) {
         "จากผลการเรียนของคุณ ผมคัดวิชาในหมวดที่ยังขาดให้ครับ ตัดวิชาที่ผ่านแล้วและที่ลงอยู่เทอมนี้ออกแล้ว",
         "Based on your results, these courses are in remaining groups. I excluded passed and enrolled courses.",
       ),
-      ...rows.map(({ course, fit }) => {
+      ...rows.map(({ course, fit }, i) => {
         const reason =
           course.state === "failed"
             ? l("น่ากลับมาเก็บก่อน", "consider a retake")
@@ -151,7 +158,9 @@ function suggest(report, planned, avoid, l) {
               ? l("เคยถอน ยังไม่พบผลผ่าน", "previously withdrawn")
               : fit.group;
         return (
-          "• " +
+          i +
+          1 +
+          ". " +
           course.name +
           " (" +
           course.code +
@@ -177,7 +186,10 @@ function suggest(report, planned, avoid, l) {
       "Consider these courses in your remaining groups.",
     ),
     ...rows.map(
-      ({ course, fit }) =>
+      ({ course, fit }, i) =>
+        i +
+        1 +
+        ". " +
         course.name +
         " (" +
         course.code +
@@ -268,7 +280,36 @@ export function timingRisk(report, course, affected, l) {
   );
 }
 
-export function advise(text, report, planned, previous, l) {
+export function advise(
+  text,
+  report,
+  planned,
+  previous,
+  l,
+  maxCredits = Infinity,
+) {
+  const period =
+    l("อิงผลก่อนเทอม ", "Grades before term ") +
+    report.period.semester +
+    "/" +
+    report.period.academic_year;
+  const request = planSelection(text, previous);
+  if (request) {
+    const suggestions =
+      request.kind === "unfinished"
+        ? alternativesFor(report, planned, previous?.avoid || [])
+        : [];
+    const answer = selectionAnswer(
+      { ...request, question: text },
+      report,
+      planned,
+      previous,
+      l,
+      suggestions,
+      maxCredits,
+    );
+    return { ...answer, text: answer.text + "\n\n" + period };
+  }
   const intent = scenarioIntent(text);
   const grade =
     intent.grade ||
@@ -298,11 +339,6 @@ export function advise(text, report, planned, previous, l) {
     (repeatScenario.test(text) && resolved.candidates.length)
       ? previous?.grade
       : null);
-  const period =
-    l("อิงผลก่อนเทอม ", "Grades before term ") +
-    report.period.semester +
-    "/" +
-    report.period.academic_year;
   const result = (answer, scenario) => ({
     text: answer + "\n\n" + period,
     scenario,
@@ -401,8 +437,15 @@ export function advise(text, report, planned, previous, l) {
       avoid,
     });
   }
-  if (nextCourses.test(text) && !degreeProgressIntent(text))
-    return result(suggest(report, planned, previous?.avoid || [], l), previous);
+  if (nextCourses.test(text) && !degreeProgressIntent(text)) {
+    const avoid = previous?.avoid || [];
+    const rows = alternativesFor(report, planned, avoid);
+    return result(suggest(report, planned, avoid, l, rows), {
+      avoid,
+      list: rows.map((row) => row.course),
+      selected: rows.map((_, i) => i),
+    });
+  }
   if (!source && resolved.candidates.length > 1)
     return result(scenarioCoursePrompt(resolved.candidates, l), {
       choices: resolved.candidates,
@@ -437,12 +480,15 @@ export function advise(text, report, planned, previous, l) {
         .join("\n"),
     );
   }
-  if (!source && /แผน(?:การ)?เรียน|my plan|degree plan/i.test(text))
+  if (!source && /แผน(?:การ)?เรียน|my plan|degree plan/i.test(text)) {
+    const rows = alternativesFor(report, planned);
     return result(
       curriculumProgressAnswer(text, report, l) +
         "\n" +
-        suggest(report, planned, [], l),
+        suggest(report, planned, [], l, rows),
+      { list: rows.map((row) => row.course), selected: rows.map((_, i) => i) },
     );
+  }
   if (
     source &&
     /เกรด|ผลการเรียน|ผ่านหรือยัง|ผ่านไหม|ผ่านมั้ย|my grades?/i.test(text)
