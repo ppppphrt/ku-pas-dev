@@ -17,9 +17,11 @@ from psycopg import Error as PostgresError
 from psycopg import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+import chat_llm
 from accounts import Accounts
 from catalog import Catalog
 from chat import ChatRequest, GEData, classification_for, respond
+from chat_planner import PlannerTurn, interpret
 from course_classification import program_classification
 from db_main import load_db_main
 from degree_plan import install_routes as install_degree_plan_routes
@@ -294,6 +296,7 @@ def create_app(
             ),
             "semantic_ready": c.semantic_ready,
             "demo_mode": demo,
+            "planner_enabled": bool(chat_llm.provider()),
             "enrollment_enabled": app.state.enrollments.enabled,
             "grade_access_enabled": app.state.enrollments.grade_access_enabled,
             "student_login_enabled": ku_student_available(app),
@@ -422,6 +425,10 @@ def create_app(
     def ge_courses(body: GEProgressRequest):
         c = catalog()
         return lookup_ge_courses(c, ge_for(c) or GEData.unavailable(c), body.codes)
+
+    @app.post("/chat/planner", tags=["Chat"])
+    def planner(body: PlannerTurn):
+        return interpret(body)
 
     @app.post("/chat", tags=["Chat"])
     def chat(body: ChatRequest, quick: bool = False, ge_mode: Literal["browse", "fit"] | None = None):

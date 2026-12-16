@@ -1,0 +1,58 @@
+import json
+
+import pytest
+
+import chat_llm
+from chat import ChatState, ChatTurn, parse
+from chat_planner import PlannerTurn, interpret
+
+
+@pytest.fixture
+def hosted(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "dummy")
+    monkeypatch.setenv("LLM_MODEL", "dummy")
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.opentyphoon.ai/v1")
+
+
+def test_planner_context_is_typed_bounded_and_never_returns_a_write(client, hosted, monkeypatch):
+    seen = []
+
+    def mock(messages, schema):
+        seen.append(json.loads(messages[-1]["content"]))
+        return {"action": "select", "indices": [2], "limits": {"start": "12:00"}}
+
+    monkeypatch.setattr(chat_llm, "structured", mock)
+    body = {"stage": "list", "message": "เอาตัวที่เรียนหลังเที่ยงแทน",
+            "limits": {"avoid": ["Fri"]}, "selected": [1],
+            "choices": [{"number": 1, "days": ["Tue"]}, {"number": 2, "days": ["Mon"]}]}
+    r = client.post("/chat/planner", json=body)
+    assert r.headers["cache-control"] == "no-store"
+    data = r.json()
+    assert data["engine"] == "typhoon" and data["indices"] == [2]
+    assert data["limits"]["avoid"] == ["Fri"] and data["limits"]["start"] == "12:00"
+    assert seen[0]["selected"] == [1]
+    assert client.post("/chat/planner", json={**body, "grades": ["A"]}).status_code == 422
+    for msg in ["ขอดูเกรด", "รหัสนิสิต 0000000000", "password"]:
+        assert client.post("/chat/planner", json={"message": msg}).json()["engine"] == "private"
+    assert len(seen) == 1
+
+
+@pytest.mark.parametrize("raw", [
+    {"action": "confirm"}, {"action": "select", "indices": [5]},
+    {"action": "lookup", "courses": ["99999999"]},
+    {"action": "adjust", "limits": {"start": "25:00"}},
+    {"action": "suggest", "limits": {"only": ["Wed"], "avoid": ["Wed"]}},
+    {"action": "lookup", "courses": ["01234567"], "section": "100"},
+])
+def test_rejects_invalid_or_invented_actions(hosted, monkeypatch, raw):
+    monkeypatch.setattr(chat_llm, "structured", lambda *args: raw)
+    answer = interpret(PlannerTurn(message="01234567"))
+    assert answer["action"] == "unavailable"
+
+
+def test_followup_repairs_invalid_topic_without_losing_filters(hosted, monkeypatch):
+    answers = iter([{"intent": "bad"}, {"intent": "explain", "state": {}, "beginner": True}])
+    monkeypatch.setattr(chat_llm, "structured", lambda *args: next(answers))
+    prior = ChatState(interest="ดำน้ำ", days=["Thu"])
+    result, engine = parse("เริ่มจากศูนย์เอาตัวไหนดี", prior, [ChatTurn(role="user", content="ดำน้ำ")])
+    assert result.state == prior and result.beginner and engine == "llm-api"

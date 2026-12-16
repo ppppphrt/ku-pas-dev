@@ -1,3 +1,5 @@
+import { fitsLimits } from "./scheduling";
+import { meetingsText } from "./planAnswer";
 import { discover } from "../services/courseApi";
 import { arrangeRequired, requiredSections } from "./arrangeRequired";
 import { resolvePlanCourse } from "./degreePlan";
@@ -125,9 +127,7 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
     l("หมู่ ", "section ") +
     section.section_code +
     " " +
-    section.time_slots
-      .map((t) => t.day + " " + t.start + "–" + t.end)
-      .join(", ");
+    meetingsText(section, l);
   if (cmd.kind === "cancel")
     return reply(
       l(
@@ -198,6 +198,8 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
     );
   }
   const selecting = cmd.kind === "select";
+  const limits = (selecting ? previous.limits : cmd.limits) || {};
+  const skipSections = cmd.skipSections || [];
   if (cmd.kind === "plan" && !cmd.arg) {
     const prompt = cmd.hasCourses
       ? l(
@@ -223,7 +225,8 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
   const rows = selecting ? [...previous.rows] : [];
   const pending = selecting
     ? [...previous.pending]
-    : cmd.arg
+    : cmd.courses ||
+      cmd.arg
         .split(/[,，\n]|\s+(?:และ|กับ)\s+|\s+(?=\d{8}(?:-|\s|$))/)
         .map((s) => s.trim())
         .filter(Boolean);
@@ -302,7 +305,29 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
         ),
       );
     const action = selecting ? previous.action : cmd.kind;
-    const options = matches.flatMap((course) => {
+    const candidates = matches.map((course) => ({
+      ...course,
+      sections: requiredSections(course).filter(
+        (s) => fitsLimits(s, limits) && !skipSections.includes(s.section_id),
+      ),
+    }));
+    if (
+      matches.some((c) => requiredSections(c).length) &&
+      !candidates.some((c) =>
+        c.sections.some((s) => !suffix || s.section_code === suffix[1]),
+      ) &&
+      (!suffix ||
+        matches.some((c) =>
+          requiredSections(c).some((s) => s.section_code === suffix[1]),
+        ))
+    )
+      return reply(
+        l(
+          "หมู่ที่ขอยังไม่ตรงกับเวลาที่สะดวกครับ อยากให้ผมลองหาหมู่อื่น หรือปรับวันเวลาให้ไหมครับ?",
+          "No section fits those times. Try another section or change the time window?",
+        ),
+      );
+    const options = candidates.flatMap((course) => {
       const sections = requiredSections(course).filter(
         (s) => !suffix || s.section_code === suffix[1],
       );
@@ -337,7 +362,7 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
                 : row.course.subject_code + " " + row.course.subject_name_th),
           ),
         ].join("\n"),
-        { kind: "choose", rows, pending, options, action },
+        { kind: "choose", rows, pending, options, action, limits },
       );
     rows.push(options[0]);
   }
@@ -346,6 +371,23 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
       l(
         "ยังมีวิชาที่เวลาเรียนไม่ครบ จึงตรวจเวลาชนไม่ได้ครับ",
         "Some class times are missing. I can’t check conflicts yet.",
+      ),
+    );
+  const total = [...table.items, ...rows].reduce(
+    (sum, r) => sum + (r.course.credits || 0),
+    0,
+  );
+  if (
+    total >
+    Math.min(
+      limits.credits ?? Infinity,
+      table.metadata?.max_credits ?? Infinity,
+    )
+  )
+    return reply(
+      l(
+        "รวมแล้วเกินจำนวนหน่วยกิตที่กำหนดครับ อยากเก็บวิชาไหนไว้ก่อนครับ?",
+        "These courses exceed the credit limit. Which would you keep?",
       ),
     );
   const plan = arrangeRequired(rows, table.items);

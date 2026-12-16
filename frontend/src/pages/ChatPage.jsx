@@ -1,3 +1,4 @@
+import { planFromRecord, plannerReply } from "../utils/plannerConversation";
 import { planSelection } from "../utils/planSelection";
 import { planPrompt, planFollowUp, chatTerm } from "../utils/planConversation";
 import ConnectPlan from "../components/ConnectPlan";
@@ -245,14 +246,22 @@ function Conversation({ timetable }) {
   }
 
   function connectReport(data) {
-    const result = advise(
-      connecting.question,
-      data,
-      planned,
-      null,
-      l,
-      timetable.metadata.max_credits,
-    );
+    const result = connecting.planner
+      ? planFromRecord(
+          connecting.planner,
+          data,
+          planned,
+          timetable.metadata.max_credits,
+          l,
+        )
+      : advise(
+          connecting.question,
+          data,
+          planned,
+          null,
+          l,
+          timetable.metadata.max_credits,
+        );
     timetable.student.setPlan(data);
     setMessages((old) => [
       ...old,
@@ -495,13 +504,18 @@ function Conversation({ timetable }) {
             "Choose a term for the sample plan.",
           ),
         });
-        setConnecting({ question: q, sample: true });
+        setConnecting({
+          question: q,
+          sample: true,
+          planner: last.planPrompt.planner,
+        });
         return;
       }
       if (follow) {
         const { connect, ...reply } = follow;
         privateReply(displayText, reply);
-        if (connect) setConnecting(connect);
+        if (connect)
+          setConnecting({ ...connect, planner: last.planPrompt.planner });
         return;
       }
     }
@@ -510,7 +524,61 @@ function Conversation({ timetable }) {
       (planning || addingRegistered
         ? { kind: "collect", action: planning ? "plan" : "add" }
         : null);
-    const parsed = command(text, pendingAction);
+    let parsed = command(text, pendingAction);
+    const inPlanner = !!(last?.planner || last?.scenario?.list || planning);
+    const schedule = parsed?.kind === "plan" || parsed?.kind === "suggestPlan";
+    // Explicit application controls (especially writes) and private academic
+    // questions bypass the model. Free-form scheduling turns are model-first.
+    if (
+      timetable.metadata.planner_enabled &&
+      (schedule ||
+        (inPlanner && parsed?.kind === "pick") ||
+        (!parsed && (inPlanner || (!starter && !geMode && !response)))) &&
+      !academicIntent(text) &&
+      !sampleRequested(text) &&
+      !greeting.test(text.trim()) &&
+      !addingRegistered &&
+      !last?.scenario?.grade &&
+      !last?.scenario?.choices &&
+      text !== t("Ask about your degree plan") &&
+      !/^เงื่อนไขการค้นหา$|^search filters$/i.test(text.trim())
+    ) {
+      const controller = new AbortController();
+      scenarioRequest.current = controller;
+      pending.current = true;
+      setBusy(true);
+      try {
+        const result = await plannerReply({
+          text,
+          language,
+          last,
+          table: { ...timetable, items: effectiveItems },
+          report,
+          planned,
+          accessEnabled,
+          l,
+          signal: controller.signal,
+          required: inPlanner || schedule,
+        });
+        if (controller.signal.aborted) return;
+        if (result) return privateReply(displayText, result);
+        if (schedule) parsed = null;
+      } catch {
+        if (!controller.signal.aborted)
+          privateReply(displayText, {
+            text: l(
+              "ผมยังตรวจตารางให้ไม่ได้ครับ ลองส่งคำขออีกครั้งได้ไหมครับ?",
+              "I couldn't check the timetable. Could you retry?",
+            ),
+            planner: last?.planner,
+            scenario: last?.scenario,
+          });
+        return;
+      } finally {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
     // Keep the student's words on screen. Continue in the private adviser,
     // including when a record must be connected before we can suggest courses.
     if (parsed?.kind === "suggestPlan") {

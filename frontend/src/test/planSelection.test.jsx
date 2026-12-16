@@ -258,3 +258,83 @@ it("distinguishes missing data from timetable conflicts and omits circular self 
   expect(second.text).toContain(c.name);
   expect(second.action).toBeUndefined();
 });
+
+it("uses ordinal context for free-form edits, never shares the record or saves without confirmation", async () => {
+  window.history.replaceState({}, "", "/login");
+  localStorage.setItem("ku-language", "th");
+  const get = vi
+    .spyOn(api, "get")
+    .mockResolvedValue({
+      data: {
+        dataset_version: "test",
+        faculties: [],
+        planner_enabled: true,
+        grade_access_enabled: true,
+        max_credits: 22,
+      },
+    });
+  const prompts = [],
+    checks = [];
+  const decisions = [
+    { action: "ask", message: "ได้ครับ อยากเรียนอะไรดีครับ?" },
+    { action: "suggest", message: "ลองดูชุดนี้ครับ" },
+    { action: "select", indices: [1, 3] },
+    { action: "select", indices: [1, 2] },
+    { action: "adjust", limits: { avoid: ["Wed"] } },
+    { action: "unavailable" },
+  ];
+  const post = vi.spyOn(api, "post").mockImplementation(async (url, body) => {
+    if (url === "/degree-plan/demo?track=coop") return { data: report };
+    if (url === "/chat/planner") {
+      prompts.push(body);
+      return { data: { limits: {}, ...decisions.shift() } };
+    }
+    if (url === "/timetable/validate") {
+      checks.push(body.items);
+      return { data: { conflicts: [], items: [], credit_status: "Normal" } };
+    }
+    throw Error("unexpected route");
+  });
+  try {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByText("ลองแผนการเรียนด้วยเกรดสมมติ"));
+    await user.selectOptions(await screen.findByLabelText("ภาคเรียน"), "1");
+    await user.click(screen.getByText("ลองแชตด้วยแผนตัวอย่าง"));
+    const box = await screen.findByLabelText("ถามเรื่องรายวิชา GE");
+    const say = async (q) => {
+      await user.click(box);
+      await user.paste(q);
+      await user.keyboard("{Enter}");
+    };
+    await say("รบกวนจัดตารางเรียนให้เราที");
+    await screen.findByText(/ได้ครับ อยากเรียนอะไรดีครับ/);
+    await say("คิดให้ทีสิ");
+    await screen.findByText(/ลองดูชุดนี้ครับ/);
+    await say("ขอแค่ข้อ 1 กับ 3");
+    await say("เปลี่ยนตัวหลังเป็นตัวที่เรียนวันพุธ");
+    expect(prompts[3].selected).toEqual([1, 3]);
+    expect(prompts[3].choices[1]).toEqual({ number: 2, days: ["Wed"] });
+    expect(checks.at(-1).map((r) => r.subject_code)).toEqual(
+      courses.slice(0, 2).map((c) => c.code),
+    );
+    expect(JSON.stringify(prompts)).not.toMatch(
+      /012340|เกรด|grade|withdrawn|วิชาทดสอบ/,
+    );
+    await say("พุธติดซ้อมละครนะ");
+    await screen.findByText(/อยากผ่อนเงื่อนไข/);
+    await say("วันนั้นไม่ว่างเลย");
+    expect(prompts.at(-1).limits.avoid).toEqual(["Wed"]);
+    await screen.findByText(/ยังไม่แน่ใจว่าอยากปรับ/);
+    expect(screen.queryByRole("figure")).toBeNull();
+    expect(post.mock.calls.some(([path]) => path.startsWith("/chat?"))).toBe(
+      false,
+    );
+    expect(localStorage.getItem("ku-timetable-v2")).toBeNull();
+  } finally {
+    get.mockRestore();
+    post.mockRestore();
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});

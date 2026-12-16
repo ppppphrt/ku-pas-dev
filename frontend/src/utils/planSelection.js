@@ -198,6 +198,8 @@ export function selectionAnswer(
   const scenario = {
     list,
     selected,
+    meetings: { ...previous?.meetings },
+    sectionIds: { ...previous?.sectionIds },
     code: selected.length === 1 ? list[selected[0]].code : undefined,
   };
   const rows = selected.map((i) => ({ i, c: list[i], fit: evaluate(list[i]) }));
@@ -353,6 +355,10 @@ export function selectionAnswer(
     );
     const section =
       chosen?.section || fit.section || fit.options?.[0]?.[0]?.section;
+    if (section) {
+      scenario.meetings[i] = section.time_slots;
+      scenario.sectionIds[i] = section.section_id;
+    }
     const reason =
       section && ["fits", "unverified"].includes(fit.status)
         ? l("หมู่ ", "Section ") +
