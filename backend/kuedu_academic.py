@@ -4,6 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import BaseModel, Field
 
+from enrollments import UpstreamError
+
 
 class StudentPlan(BaseModel):
     student_code: str
@@ -52,19 +54,32 @@ def parse_rows(model, rows):
     return [model.model_validate(row) for row in rows]
 
 
+class AcademicRequestError(UpstreamError):
+    def __init__(self, endpoint, status):
+        super().__init__(status)
+        self.endpoint = endpoint
+
+
+def academic_request(service, endpoint, payload):
+    try:
+        return service.request(endpoint, payload)
+    except UpstreamError as exc:
+        raise AcademicRequestError(endpoint, exc.status) from None
+
+
 def load_inputs(service, student_code, period):
     student = {"student_code": student_code}
     with ThreadPoolExecutor(max_workers=4) as pool:
-        status = pool.submit(service.request, "/std/status", student)
-        grades = pool.submit(service.request, "/std/grades", student)
+        status = pool.submit(academic_request, service, "/std/status", student)
+        grades = pool.submit(academic_request, service, "/std/grades", student)
         enrollment = pool.submit(service.lookup, student_code, period)
         plan = StudentPlan.model_validate(status.result())
         if plan.student_code != student_code:
             raise ValueError("KU-EDU returned a different student")
         payload = {"plan_id": plan.plan_id}
-        groups = pool.submit(service.request, "/cur/structure", payload)
-        subjects = pool.submit(service.request, "/cur/plan/subjects", payload)
-        relations = pool.submit(service.request, "/cur/preco/subjects", payload)
+        groups = pool.submit(academic_request, service, "/cur/structure", payload)
+        subjects = pool.submit(academic_request, service, "/cur/plan/subjects", payload)
+        relations = pool.submit(academic_request, service, "/cur/preco/subjects", payload)
         return (
             plan.major_name_th,
             plan.campus_name_th,

@@ -126,6 +126,17 @@ def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
     assert by_code[PRE]["state"] == by_code[variant]["state"] == "pending"
     assert by_code[TARGET]["requirements"][0]["status"] == "review"
 
+    def denied(path, body, token=None):
+        if path == "/cur/structure":
+            raise enrollments.UpstreamError(403)
+        return post(path, body, token)
+
+    monkeypatch.setattr(enrollments, "post_json", denied)
+    error = fetch(KEY)
+    assert error.status_code == 502
+    assert error.json()["error"]["message"] == "KU-EDU request failed at /cur/structure (status 403)."
+    assert STUDENT not in error.text
+    monkeypatch.setattr(enrollments, "post_json", post)
     status["student_code"] = "6500000002"
     assert fetch(KEY).status_code == 502
 

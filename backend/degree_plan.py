@@ -9,7 +9,15 @@ from pydantic import Field
 
 from enrollments import SemesterRequest, UpstreamError
 from ku_student import available as student_login_available
-from kuedu_academic import Grade, Group, PlanSubject, Relation, load_inputs, parse_rows
+from kuedu_academic import (
+    AcademicRequestError,
+    Grade,
+    Group,
+    PlanSubject,
+    Relation,
+    load_inputs,
+    parse_rows,
+)
 from schemas import StrictModel
 from ske_demo import demo_rows
 
@@ -343,6 +351,12 @@ def install_routes(app):
                 else load_inputs(app.state.enrollments, student, period)
             )
             return progress_report(catalog, period, inputs, sample=student is None)
+        except AcademicRequestError as error:
+            # Only a static KU endpoint and status, never the payload or upstream message.
+            raise HTTPException(
+                504 if error.status == 504 else 502,
+                f"KU-EDU request failed at {error.endpoint} (status {error.status}).",
+            ) from None
         except UpstreamError as error:
             raise HTTPException(
                 504 if error.status == 504 else 502,
