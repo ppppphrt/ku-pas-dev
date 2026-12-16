@@ -4,6 +4,7 @@ import {
   curriculumProgressAnswer,
   degreeProgressIntent,
   planAvailability,
+  prerequisiteNotice,
   resolvePlanCourse,
 } from "./degreePlan";
 import {
@@ -13,13 +14,14 @@ import {
   scenarioNameReply,
   simulateSetbacks,
 } from "./degreeScenarios";
+import { overlap } from "./timetable";
 import { planAnswer } from "./planAnswer";
 
 const base = (code) => code.split("-")[0];
 const personal =
   /แผน(?:การ)?เรียน|แผนหลักสูตร|ติดเอฟ|(?:ได้|ติด)\s*[fF]\b|สอบตก|เกรดเฉลี่ย|\b(?:gpa|gpax)\b|เช็กแผน|เช็คแผน|เกรด(?!ง่าย|ดีง่าย|สวย|ดีๆ)|ผลการเรียน|ผ่าน(?:แล้ว|หรือยัง|ไหม|มั้ย)|เรียนไปแล้ว|ลงซ้ำ|ลงได้ไหม|ลงได้มั้ย|วิชาบังคับก่อน|จบช้า|เรียนเพิ่มปี|ดรอป|ถอน|\b(?:my grades?|my plan|degree plan|transcript|withdraw|prerequisites?)\b/i;
 const nextCourses =
-  /^(?:แล้ว|ผม|เรา|หนู|ฉัน)?(?:แนะนำ|ควร|ต้อง)(?:ให้)?(?:ลง|เรียน)(?:วิชา)?อะไร|(?:เทอมหน้า|เทอมนี้).*(?:ลง|เรียน).*ดี|แนะนำวิชา(?:ตามแผน|ที่ยัง|จากเกรด|จากแผน|ให้ฉัน)|^ลงอะไรดี|ตัวไหนแทน|ลงแทน|what (?:courses? )?(?:should|can) i take/i;
+  /(?:แนะนำ|เลือก)(?:ราย)?วิชา.*(?:ผลการเรียน|เกรด|ยังขาด|ยังไม่ผ่าน)|(?:ควร|ต้อง)ลง(?:ราย)?วิชาอะไร|^(?:แล้ว|ผม|เรา|หนู|ฉัน)?(?:แนะนำ|ควร|ต้อง)(?:ให้)?(?:ลง|เรียน)(?:วิชา)?อะไร|(?:เทอมหน้า|เทอมนี้).*(?:ลง|เรียน).*ดี|แนะนำวิชา(?:ตามแผน|ที่ยัง|จากเกรด|จากแผน|ให้ฉัน)|^ลงอะไรดี|ตัวไหนแทน|ลงแทน|what (?:courses? )?(?:should|can) i take/i;
 const repeatScenario =
   /^(?:แล้ว|ถ้าเป็น|เปลี่ยนเป็น).{1,70}(?:ล่ะ|ละ|แทนล่ะ|บ้างล่ะ)[?？]?$/;
 const explicitDemo = /เดโม|ตัวอย่างแผน|แผนตัวอย่าง|sample plan|demo/i;
@@ -60,33 +62,63 @@ export function alternativesFor(report, planned, avoid = []) {
     ...planned.map((x) => base(x.course.subject_code)),
   ]);
   const available = planAvailability(report, planned);
-  const gaps = new Set();
+  const gaps = new Map();
   function visit(groups) {
     for (const g of groups) {
       if (
         g.remaining > 0 &&
         !(g.children || []).some((child) => child.remaining > 0)
       )
-        gaps.add(g.id);
+        gaps.set(g.id, g.name);
       visit(g.children || []);
     }
   }
   visit(report.groups);
+  const partial = report.prerequisites_unavailable;
+  const gapFor = (c) =>
+    [...gaps.keys()].find(
+      (id) => c.group === id || c.group.startsWith(id + "."),
+    );
   const candidates = report.courses.filter(
     (c) =>
       !excluded.has(base(c.code)) &&
       c.group &&
-      [...gaps].some((id) => c.group === id || c.group.startsWith(id + ".")),
+      gapFor(c) &&
+      (!partial ||
+        ((!c.grade || ["failed", "withdrawn"].includes(c.state)) &&
+          !report.review_codes?.includes(c.code))),
   );
   const seen = new Set();
   return candidates
-    .map((course) => ({ course, fit: assessCourse(course, report, available) }))
-    .filter(({ fit }) => ["fits", "unknown_schedule"].includes(fit.status))
+    .map((course) => {
+      if (!partial)
+        return { course, fit: assessCourse(course, report, available) };
+      // Schedule comparison alone never establishes eligibility.
+      const sections = course.sections || [];
+      const free = sections.some((section) =>
+        section.time_slots.every(
+          (slot) => !available.slots.some((other) => overlap(slot, other)),
+        ),
+      );
+      const status = sections.length && !free ? "conflict" : "unverified";
+      return {
+        course,
+        fit: {
+          status,
+          group: gaps.get(gapFor(course)),
+          free: free && available.complete,
+        },
+      };
+    })
+    .filter(({ fit }) =>
+      ["fits", "unknown_schedule", "unverified"].includes(fit.status),
+    )
     .sort(
       (a, b) =>
         Number(b.fit.status === "fits") - Number(a.fit.status === "fits") ||
         Number(b.course.state === "failed") -
           Number(a.course.state === "failed") ||
+        Number(!!b.fit.free) - Number(!!a.fit.free) ||
         (a.course.plan_periods?.[0]?.class_year ?? 99) -
           (b.course.plan_periods?.[0]?.class_year ?? 99),
     )
@@ -100,6 +132,40 @@ export function alternativesFor(report, planned, avoid = []) {
 
 function suggest(report, planned, avoid, l) {
   const rows = alternativesFor(report, planned, avoid);
+  if (report.prerequisites_unavailable) {
+    if (!rows.length)
+      return l(
+        "ยังหาเพิ่มจากหมวดที่ขาดไม่ได้ครับ ลองดูหน่วยกิตที่เหลือในแผน แล้วเช็กเงื่อนไขรายวิชากับหลักสูตรอีกครั้ง",
+        "No further candidates in the remaining groups. Check the credit breakdown and course conditions with your program.",
+      );
+    return [
+      l(
+        "จากผลการเรียนของคุณ ผมคัดวิชาในหมวดที่ยังขาดให้ครับ ตัดวิชาที่ผ่านแล้วและที่ลงอยู่เทอมนี้ออกแล้ว",
+        "Based on your results, these courses are in remaining groups. I excluded passed and enrolled courses.",
+      ),
+      ...rows.map(({ course, fit }) => {
+        const reason =
+          course.state === "failed"
+            ? l("น่ากลับมาเก็บก่อน", "consider a retake")
+            : course.state === "withdrawn"
+              ? l("เคยถอน ยังไม่พบผลผ่าน", "previously withdrawn")
+              : fit.group;
+        return (
+          "• " +
+          course.name +
+          " (" +
+          course.code +
+          ")" +
+          (reason ? " · " + reason : "") +
+          (fit.free ? l(" · มีหมู่ที่ไม่ชนตาราง", " · a section fits") : "")
+        );
+      }),
+      l(
+        "ยังตรวจวิชาบังคับก่อนและวิชาเรียนควบไม่ได้ครับ ก่อนลงจริงให้เช็กเงื่อนไขและหมู่เรียนใน MyKU อีกครั้ง",
+        "I couldn’t verify prerequisites or corequisites. Check eligibility and sections in MyKU before registering.",
+      ),
+    ].join("\n");
+  }
   if (!rows.length)
     return l(
       "ยังไม่เจอวิชาในหมวดที่ขาดที่ตรวจเงื่อนไขได้ครบครับ ลองเช็กเวลาเรียนและวิชาบังคับก่อนกับอาจารย์ที่ปรึกษา",
@@ -267,6 +333,15 @@ export function advise(text, report, planned, previous, l) {
           "A different revision of this course was passed. Check equivalence with your program first.",
         ),
       );
+    if (report.prerequisites_unavailable) {
+      const avoid = [source.code];
+      return result(
+        [title, prerequisiteNotice(l), suggest(report, planned, avoid, l)].join(
+          "\n\n",
+        ),
+        { code: source.code, grade: outcome, avoid },
+      );
+    }
     const assumptions = { [source.code]: outcome };
     const affected = simulateSetbacks(report.courses, assumptions);
     const avoid = [source.code, ...affected.map((x) => x.course.code)];

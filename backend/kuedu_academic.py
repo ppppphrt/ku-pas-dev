@@ -67,6 +67,19 @@ def academic_request(service, endpoint, payload):
         raise AcademicRequestError(endpoint, exc.status) from None
 
 
+def optional_relations(future):
+    # None means we could not check. An empty successful list is distinct.
+    try:
+        return parse_rows(Relation, future.result())
+    except AcademicRequestError as exc:
+        if exc.status != 429 and not 500 <= exc.status < 600:
+            raise
+    except (ValueError, TypeError):
+        # Never use a partially parsed dependency graph.
+        pass
+    return None
+
+
 def load_inputs(service, student_code, period):
     student = {"student_code": student_code}
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -86,7 +99,7 @@ def load_inputs(service, student_code, period):
             parse_rows(Grade, grades.result()),
             parse_rows(Group, groups.result()),
             parse_rows(PlanSubject, subjects.result()),
-            parse_rows(Relation, relations.result()),
+            optional_relations(relations),
             enrollment.result(),
             plan.entrance_year,
         )

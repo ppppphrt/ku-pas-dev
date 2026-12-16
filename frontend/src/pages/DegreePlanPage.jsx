@@ -29,6 +29,7 @@ import {
   degreeProgressIntent,
   freeWindows,
   planAvailability,
+  prerequisiteNotice,
   resolvePlanCourse,
 } from "../utils/degreePlan";
 import "./DegreePlanPage.css";
@@ -267,7 +268,9 @@ export default function DegreePlanPage() {
     const delay = intent.delay || Boolean(continuing && pending.delay);
     pendingScenario.current = null;
     let answer, code;
-    if (outcome) {
+    if (report.prerequisites_unavailable && (outcome || intent.impact || delay))
+      answer = prerequisiteNotice(l);
+    else if (outcome) {
       const resolved = choice
         ? { course: choice, candidates: [] }
         : resolvePlanCourse(
@@ -520,6 +523,9 @@ export default function DegreePlanPage() {
               </button>
             </div>
           </div>
+          {report.prerequisites_unavailable && (
+            <p role="status">{prerequisiteNotice(l)}</p>
+          )}
           {report.sample && (
             <p className="notice">
               {report.sample_source
@@ -623,12 +629,14 @@ export default function DegreePlanPage() {
             </label>
             {course && (
               <>
-                <CourseFlow
-                  course={course}
-                  report={report}
-                  select={select}
-                  l={l}
-                />
+                {!report.prerequisites_unavailable && (
+                  <CourseFlow
+                    course={course}
+                    report={report}
+                    select={select}
+                    l={l}
+                  />
+                )}
                 <h3>
                   {l("ผลเช็กเงื่อนไขและเวลา", "Eligibility and timetable fit")}
                 </h3>
@@ -707,15 +715,17 @@ export default function DegreePlanPage() {
             impact={impact}
             l={l}
           />
-          <DegreeScenarios
-            report={report}
-            selected={selected}
-            assumptions={assumptions}
-            impact={impact}
-            setAssumptions={setAssumptions}
-            onCourse={select}
-            l={l}
-          />
+          {!report.prerequisites_unavailable && (
+            <DegreeScenarios
+              report={report}
+              selected={selected}
+              assumptions={assumptions}
+              impact={impact}
+              setAssumptions={setAssumptions}
+              onCourse={select}
+              l={l}
+            />
+          )}
         </>
       )}
       <section

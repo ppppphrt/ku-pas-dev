@@ -993,8 +993,17 @@ function Conversation({ timetable }) {
                       " · " + report.remaining + " credits remaining",
                     )}
                 </div>
+                {report.prerequisites_unavailable && (
+                  <p role="status">
+                    {l(
+                      "ใช้เกรดและแผนจริง · ยังตรวจวิชาบังคับก่อนและวิชาเรียนควบไม่ได้ กรุณาเช็กสิทธิ์ใน MyKU",
+                      "Using your academic record. Prerequisites and corequisites are unavailable. Check eligibility in MyKU.",
+                    )}
+                  </p>
+                )}
                 {(report.review_codes?.length > 0 ||
-                  report.requirements_incomplete) && (
+                  (report.requirements_incomplete &&
+                    !report.prerequisites_unavailable)) && (
                   <small>
                     {l(
                       "บางวิชาต้องตรวจสอบกับหลักสูตรเพิ่มเติม",

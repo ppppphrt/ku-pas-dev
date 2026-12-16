@@ -37,6 +37,13 @@ export function freeWindows(slots, start = "08:00", end = "18:00") {
   });
 }
 
+export function prerequisiteNotice(l) {
+  return l(
+    "ตอนนี้ตรวจวิชาบังคับก่อนและวิชาเรียนควบไม่ได้ครับ ผมจึงยังยืนยันไม่ได้ว่าลงวิชาไหนได้ หรือถ้าถอนแล้วจะกระทบวิชาอื่นและปีจบอย่างไร",
+    "Prerequisites and corequisites are unavailable. I can’t confirm eligibility, dependent courses or graduation delays.",
+  );
+}
+
 export function assessCourse(course, report, availability) {
   const { complete, existing, slots } = availability;
   const result = (status, options = [], related = []) => ({
@@ -65,7 +72,12 @@ export function assessCourse(course, report, availability) {
   if (course.state === "in_progress") return result("existing");
   const status = enrollmentStatus(course.code);
   if (status) return result(status);
-  if (!complete || report.requirements_incomplete) return result("review");
+  if (
+    !complete ||
+    report.requirements_incomplete ||
+    report.prerequisites_unavailable
+  )
+    return result("review");
 
   const needed = new Map([[course.code, course]]);
   const related = new Map();

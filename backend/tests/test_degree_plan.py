@@ -110,6 +110,30 @@ def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
     assert by_code[CO]["state"] == "in_progress"
     assert by_code[CO]["requirements"][0]["status"] == "concurrent"
 
+    assert not report["prerequisites_unavailable"]
+
+    for status_code in (500, 504, 429, 403):
+        def unavailable(path, body, token=None, status_code=status_code):
+            if path == "/cur/preco/subjects":
+                raise enrollments.UpstreamError(status_code)
+            return post(path, body, token)
+
+        monkeypatch.setattr(enrollments, "post_json", unavailable)
+        result = pilot(STUDENT)
+        if status_code == 403:
+            assert result.status_code == 502
+            continue
+        assert result.status_code == 200
+        partial = result.json()
+        assert partial["prerequisites_unavailable"] and partial["requirements_incomplete"]
+        assert all(not c["requirements"] for c in partial["courses"])
+        for field in ("sample", "completed_bases", "enrolled", "groups", "remaining", "earned"):
+            assert partial[field] == report[field]
+        assert {c["code"]: c["grade"] for c in partial["courses"]} == {
+            c["code"]: c["grade"] for c in report["courses"]
+        }
+    monkeypatch.setattr(enrollments, "post_json", post)
+    assert not pilot(STUDENT).json()["requirements_incomplete"]
     grade_rows[0]["grade"] = "W"
     after_withdrawal = {row["code"]: row for row in fetch(KEY).json()["courses"]}
     assert after_withdrawal[TARGET]["requirements"][0]["status"] == "blocked"

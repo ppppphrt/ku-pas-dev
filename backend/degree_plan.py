@@ -140,8 +140,8 @@ def progress_report(catalog, period, inputs, *, sample=False):
         match_code(identity, subjects, plan_index) for identity in registered
     }
     prerequisites = defaultdict(dict)
-    unresolved_requirements = False
-    for relation in relations:
+    unresolved_requirements = relations is None
+    for relation in relations or ():
         target_code = match_code(code(relation.subject_code), subjects, plan_index)
         if not target_code:
             unresolved_requirements = True
@@ -281,6 +281,7 @@ def progress_report(catalog, period, inputs, *, sample=False):
         "remaining": sum(group["remaining"] for group in totals),
         "review_codes": unmatched,
         "requirements_incomplete": unresolved_requirements,
+        "prerequisites_unavailable": relations is None,
         "courses": courses,
         "enrolled": list(registered.values()),
     }

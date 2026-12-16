@@ -129,3 +129,36 @@ it("continues a what-if with another nickname, then answers a specific grade pri
     "B+ · 1/2568",
   );
 });
+
+it("uses grades and gaps during an outage without assuming eligibility or a complete graph", () => {
+  const partial = {
+    ...report,
+    prerequisites_unavailable: true,
+    requirements_incomplete: true,
+    completed_bases: ["01219243"],
+    courses: [
+      ...report.courses.map((c) => ({ ...c, requirements: [] })),
+      { ...subject("01219001", "พื้นฐาน", "failed"), grade: "F" },
+      { ...subject("01219002", "ผลไม่ครบ"), grade: "I" },
+    ],
+  };
+  const rows = alternativesFor(partial, []);
+  expect(rows[0].course.code).toBe("01219001");
+  expect(rows.every(({ fit }) => fit.status === "unverified")).toBe(true);
+  const answer = advise("เทอมนี้ควรลงอะไรดี", partial, [], null, th).text;
+  expect(answer).toContain("พื้นฐาน");
+  expect(answer).toContain("ยังตรวจวิชาบังคับก่อน");
+  expect(answer).not.toMatch(/01219114|01219243|01219002/);
+  const withdrawal = advise(
+    "ถ้าถอนคอม 1 จะต้องเรียนเพิ่มปีมั้ย",
+    partial,
+    [],
+    null,
+    th,
+  );
+  expect(withdrawal.text).toContain("ยังยืนยันไม่ได้");
+  expect(withdrawal.text).not.toMatch(/กระทบ 0|ปี 6|ไม่กระทบ/);
+  expect(
+    advise("แล้วควรลงอะไรแทน", partial, [], withdrawal.scenario, th).text,
+  ).toContain("พื้นฐาน");
+});

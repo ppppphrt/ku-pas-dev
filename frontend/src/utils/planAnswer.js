@@ -1,5 +1,6 @@
 import {
   assessCourse,
+  prerequisiteNotice,
   curriculumProgressAnswer,
   degreeProgressIntent,
   findPlanCourse,
@@ -142,6 +143,14 @@ function planAnswer(question, report, availability, previous, l) {
         ].join("\n"),
         course.code,
       ];
+    }
+    if (
+      report.prerequisites_unavailable &&
+      /ต่อยอด|ต่อวิชา|วิชาต่อเนื่อง|ปลดล็อก|follow.on|unlock|ติดอะไร|เงื่อนไข|เรียนก่อน|วิชาบังคับ|requirements?|prereq|coreq/i.test(
+        question,
+      )
+    ) {
+      return [title + "\n" + prerequisiteNotice(l), course.code];
     }
     if (
       /ต่อยอด|ต่อวิชา|วิชาต่อเนื่อง|ปลดล็อก|follow.on|unlock/i.test(question)
