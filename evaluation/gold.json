@@ -1,0 +1,5482 @@
+[
+  {
+    "id": "discover-01",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากถ่ายภาพคนให้แสงสวยขึ้น มีวิชาอะไรบ้าง",
+        "intent": "search",
+        "state": {
+          "topic": "ถ่ายภาพ|การถ่ายภาพ|ถ่ายรูป|กล้อง",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอเฉพาะวันจันทร์",
+        "intent": "search",
+        "state": {
+          "topic": "ถ่ายภาพ|การถ่ายภาพ|ถ่ายรูป|กล้อง",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนหัวข้อเป็นภาษาเกาหลีแทน ยังเอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาเกาหลี|เกาหลี",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-02",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากรู้เรื่องการตลาดไว้ขายของตอนเรียน เริ่มวิชาไหนดี",
+        "intent": "search",
+        "state": {
+          "topic": "การตลาด|การตลาดออนไลน์|ตลาดออนไลน์",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ผมเรียนได้วันอังคารวันเดียว",
+        "intent": "search",
+        "state": {
+          "topic": "การตลาด|การตลาดออนไลน์|ตลาดออนไลน์",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอดูวิชาเศรษฐศาสตร์บ้าง วันเหมือนเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "เศรษฐศาสตร์|เศรษฐศาสตร์เบื้องต้น",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-03",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากฝึกภาษาญี่ปุ่นไว้ไปแลกเปลี่ยน",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาญี่ปุ่น|ญี่ปุ่น",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเป็นวันพุธล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาญี่ปุ่น|ญี่ปุ่น",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ทีนี้ขอการลงทุนเฉพาะวันเดิมได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "การลงทุน|ลงทุน|การเงิน",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-04",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "ว่ายน้ำไม่เป็นเลย มีคลาสที่เริ่มจากศูนย์ไหม",
+        "intent": "search",
+        "state": {
+          "topic": "ว่ายน้ำ|การว่ายน้ำ",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันพฤหัสบดีได้ไหม",
+        "intent": "search",
+        "state": {
+          "topic": "ว่ายน้ำ|การว่ายน้ำ",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "แล้วถ้าเป็นสถิติล่ะ ยังว่างวันเดิมนะ",
+        "intent": "search",
+        "state": {
+          "topic": "สถิติ|สถิติเบื้องต้น",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-05",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "เรียนบัญชีไว้ทำร้านเล็ก ๆ เอง มีวิชาไหนสอนบ้าง",
+        "intent": "search",
+        "state": {
+          "topic": "บัญชี|การบัญชี",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอเฉพาะวันศุกร์",
+        "intent": "search",
+        "state": {
+          "topic": "บัญชี|การบัญชี",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนหัวข้อเป็นจิตวิทยาแทน ยังเอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "จิตวิทยา|จิตวิทยาทั่วไป",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-06",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "ผมอยากเข้าใจดนตรีมากขึ้น ช่วยหาวิชาให้ที",
+        "intent": "search",
+        "state": {
+          "topic": "ดนตรี|ดนตรีสากล",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ผมเรียนได้วันจันทร์วันเดียว",
+        "intent": "search",
+        "state": {
+          "topic": "ดนตรี|ดนตรีสากล",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอดูวิชาภาษาจีนบ้าง วันเหมือนเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาจีน|จีน|จีนกลาง",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-07",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากทำงานด้านสิ่งแวดล้อม แนะนำวิชาให้หน่อย",
+        "intent": "search",
+        "state": {
+          "topic": "สิ่งแวดล้อม|อนุรักษ์สิ่งแวดล้อม",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเป็นวันอังคารล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "สิ่งแวดล้อม|อนุรักษ์สิ่งแวดล้อม",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ทีนี้ขอโภชนาการเฉพาะวันเดิมได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "โภชนาการ|อาหารและโภชนาการ",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-08",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "หาเรียนเกาหลีเพราะอยากฟังเพลงรู้เรื่อง",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาเกาหลี|เกาหลี",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันพุธได้ไหม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาเกาหลี|เกาหลี",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "แล้วถ้าเป็นกฎหมายล่ะ ยังว่างวันเดิมนะ",
+        "intent": "search",
+        "state": {
+          "topic": "กฎหมาย|กฎหมายเบื้องต้น",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-09",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "ไม่เคยเรียนเศรษฐศาสตร์ เริ่มที่วิชาไหนดี",
+        "intent": "search",
+        "state": {
+          "topic": "เศรษฐศาสตร์|เศรษฐศาสตร์เบื้องต้น",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอเฉพาะวันพฤหัสบดี",
+        "intent": "search",
+        "state": {
+          "topic": "เศรษฐศาสตร์|เศรษฐศาสตร์เบื้องต้น",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนหัวข้อเป็นโปรแกรมแทน ยังเอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "โปรแกรม|เขียนโปรแกรม|การเขียนโปรแกรม|โปรแกรมคอมพิวเตอร์",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-10",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "มีวิชาสอนเรื่องการลงทุนระยะยาวไหม",
+        "intent": "search",
+        "state": {
+          "topic": "การลงทุน|ลงทุน|การเงิน",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ผมเรียนได้วันศุกร์วันเดียว",
+        "intent": "search",
+        "state": {
+          "topic": "การลงทุน|ลงทุน|การเงิน",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอดูวิชาภาษาอังกฤษบ้าง วันเหมือนเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาอังกฤษ|อังกฤษ",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-11",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากใช้สถิติวิเคราะห์แบบสอบถามได้",
+        "intent": "search",
+        "state": {
+          "topic": "สถิติ|สถิติเบื้องต้น",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเป็นวันจันทร์ล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "สถิติ|สถิติเบื้องต้น",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ทีนี้ขอการท่องเที่ยวเฉพาะวันเดิมได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "การท่องเที่ยว|ท่องเที่ยว",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-12",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากเข้าใจพฤติกรรมคน ช่วยหาวิชาจิตวิทยาหน่อย",
+        "intent": "search",
+        "state": {
+          "topic": "จิตวิทยา|จิตวิทยาทั่วไป",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันอังคารได้ไหม",
+        "intent": "search",
+        "state": {
+          "topic": "จิตวิทยา|จิตวิทยาทั่วไป",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "แล้วถ้าเป็นศิลปะล่ะ ยังว่างวันเดิมนะ",
+        "intent": "search",
+        "state": {
+          "topic": "ศิลปะ|ศิลป",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-13",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "หาวิชาภาษาจีนไว้คุยกับลูกค้าได้ไหม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาจีน|จีน|จีนกลาง",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอเฉพาะวันพุธ",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาจีน|จีน|จีนกลาง",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนหัวข้อเป็นการออกแบบแทน ยังเอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "การออกแบบ|ออกแบบ|ออกแบบผลิตภัณฑ์|การออกแบบผลิตภัณฑ์",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-14",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "สนใจโภชนาการ อยากอ่านฉลากอาหารเป็น",
+        "intent": "search",
+        "state": {
+          "topic": "โภชนาการ|อาหารและโภชนาการ",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ผมเรียนได้วันพฤหัสบดีวันเดียว",
+        "intent": "search",
+        "state": {
+          "topic": "โภชนาการ|อาหารและโภชนาการ",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอดูวิชาถ่ายภาพบ้าง วันเหมือนเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ถ่ายภาพ|การถ่ายภาพ|ถ่ายรูป|กล้อง",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-15",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "มีกฎหมายที่เรียนไว้ใช้ในชีวิตประจำวันบ้างมั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "กฎหมาย|กฎหมายเบื้องต้น",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเป็นวันศุกร์ล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "กฎหมาย|กฎหมายเบื้องต้น",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ทีนี้ขอการตลาดเฉพาะวันเดิมได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "การตลาด|การตลาดออนไลน์|ตลาดออนไลน์",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-16",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากเขียนโปรแกรมเป็นก่อนฝึกงาน",
+        "intent": "search",
+        "state": {
+          "topic": "โปรแกรม|เขียนโปรแกรม|การเขียนโปรแกรม|โปรแกรมคอมพิวเตอร์",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันจันทร์ได้ไหม",
+        "intent": "search",
+        "state": {
+          "topic": "โปรแกรม|เขียนโปรแกรม|การเขียนโปรแกรม|โปรแกรมคอมพิวเตอร์",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "แล้วถ้าเป็นภาษาญี่ปุ่นล่ะ ยังว่างวันเดิมนะ",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาญี่ปุ่น|ญี่ปุ่น",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-17",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากเรียนภาษาอังกฤษเอาไว้พรีเซนต์งาน",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาอังกฤษ|อังกฤษ",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอเฉพาะวันอังคาร",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาอังกฤษ|อังกฤษ",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนหัวข้อเป็นว่ายน้ำแทน ยังเอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ว่ายน้ำ|การว่ายน้ำ",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-18",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "มีวิชาเกี่ยวกับการท่องเที่ยวให้ลองบ้างมั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "การท่องเที่ยว|ท่องเที่ยว",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ผมเรียนได้วันพุธวันเดียว",
+        "intent": "search",
+        "state": {
+          "topic": "การท่องเที่ยว|ท่องเที่ยว",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ขอดูวิชาบัญชีบ้าง วันเหมือนเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "บัญชี|การบัญชี",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-19",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "อยากลองวิชาศิลปะ มีอะไรให้เลือกบ้าง",
+        "intent": "search",
+        "state": {
+          "topic": "ศิลปะ|ศิลป",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเป็นวันพฤหัสบดีล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "ศิลปะ|ศิลป",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ทีนี้ขอดนตรีเฉพาะวันเดิมได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "ดนตรี|ดนตรีสากล",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "discover-20",
+    "group": "discover",
+    "turns": [
+      {
+        "q": "ช่วยหาวิชาออกแบบผลิตภัณฑ์ทีครับ",
+        "intent": "search",
+        "state": {
+          "topic": "การออกแบบ|ออกแบบ|ออกแบบผลิตภัณฑ์|การออกแบบผลิตภัณฑ์",
+          "days": [],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันศุกร์ได้ไหม",
+        "intent": "search",
+        "state": {
+          "topic": "การออกแบบ|ออกแบบ|ออกแบบผลิตภัณฑ์|การออกแบบผลิตภัณฑ์",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "แล้วถ้าเป็นสิ่งแวดล้อมล่ะ ยังว่างวันเดิมนะ",
+        "intent": "search",
+        "state": {
+          "topic": "สิ่งแวดล้อม|อนุรักษ์สิ่งแวดล้อม",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-01",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "อยากเรียนถ่ายภาพวันอังคาร",
+        "intent": "search",
+        "state": {
+          "topic": "ถ่ายภาพ|การถ่ายภาพ|ถ่ายรูป|กล้อง",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เริ่มตั้งแต่ 09:00 ได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "ถ่ายภาพ|การถ่ายภาพ|ถ่ายรูป|กล้อง",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "จำวันผิด เป็นพฤหัสบดี เวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ถ่ายภาพ|การถ่ายภาพ|ถ่ายรูป|กล้อง",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ไม่จำกัดเวลาแล้ว เอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ถ่ายภาพ|การถ่ายภาพ|ถ่ายรูป|กล้อง",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-02",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "วันศุกร์มีวิชาการตลาดไหม",
+        "intent": "search",
+        "state": {
+          "topic": "การตลาด|การตลาดออนไลน์|ตลาดออนไลน์",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ตัดคาบที่เริ่มก่อน 10:00 ออกที",
+        "intent": "search",
+        "state": {
+          "topic": "การตลาด|การตลาดออนไลน์|ตลาดออนไลน์",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนเป็นวันอังคารแทน ส่วนเวลาไม่เปลี่ยน",
+        "intent": "search",
+        "state": {
+          "topic": "การตลาด|การตลาดออนไลน์|ตลาดออนไลน์",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันเดิมได้ทั้งวันเลย",
+        "intent": "search",
+        "state": {
+          "topic": "การตลาด|การตลาดออนไลน์|ตลาดออนไลน์",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-03",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "หาวิชาภาษาญี่ปุ่นให้ที ว่างแค่วันพุธ",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาญี่ปุ่น|ญี่ปุ่น",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นเราไปถึง 12:00 ขอเริ่มตั้งแต่นั้น",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาญี่ปุ่น|ญี่ปุ่น",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "สลับวันไปศุกร์ละกัน ยังเอาเวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาญี่ปุ่น|ญี่ปุ่น",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาเวลาที่ตั้งไว้ออก เหลือแค่วันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาญี่ปุ่น|ญี่ปุ่น",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-04",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "ขอว่ายน้ำเฉพาะวันจันทร์",
+        "intent": "search",
+        "state": {
+          "topic": "ว่ายน้ำ|การว่ายน้ำ",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาแค่ที่เริ่ม 13:00 เป็นต้นไป",
+        "intent": "search",
+        "state": {
+          "topic": "ว่ายน้ำ|การว่ายน้ำ",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเวลาเดิมแต่วันพุธล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "ว่ายน้ำ|การว่ายน้ำ",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นว่างทุกช่วงแล้ว",
+        "intent": "search",
+        "state": {
+          "topic": "ว่ายน้ำ|การว่ายน้ำ",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-05",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "อยากเรียนบัญชีวันพฤหัสบดี",
+        "intent": "search",
+        "state": {
+          "topic": "บัญชี|การบัญชี",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เริ่มตั้งแต่ 09:00 ได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "บัญชี|การบัญชี",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "จำวันผิด เป็นจันทร์ เวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "บัญชี|การบัญชี",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ไม่จำกัดเวลาแล้ว เอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "บัญชี|การบัญชี",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-06",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "วันอังคารมีวิชาดนตรีไหม",
+        "intent": "search",
+        "state": {
+          "topic": "ดนตรี|ดนตรีสากล",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ตัดคาบที่เริ่มก่อน 10:00 ออกที",
+        "intent": "search",
+        "state": {
+          "topic": "ดนตรี|ดนตรีสากล",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนเป็นวันพฤหัสบดีแทน ส่วนเวลาไม่เปลี่ยน",
+        "intent": "search",
+        "state": {
+          "topic": "ดนตรี|ดนตรีสากล",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันเดิมได้ทั้งวันเลย",
+        "intent": "search",
+        "state": {
+          "topic": "ดนตรี|ดนตรีสากล",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-07",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "หาวิชาสิ่งแวดล้อมให้ที ว่างแค่วันศุกร์",
+        "intent": "search",
+        "state": {
+          "topic": "สิ่งแวดล้อม|อนุรักษ์สิ่งแวดล้อม",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นเราไปถึง 12:00 ขอเริ่มตั้งแต่นั้น",
+        "intent": "search",
+        "state": {
+          "topic": "สิ่งแวดล้อม|อนุรักษ์สิ่งแวดล้อม",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "สลับวันไปอังคารละกัน ยังเอาเวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "สิ่งแวดล้อม|อนุรักษ์สิ่งแวดล้อม",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาเวลาที่ตั้งไว้ออก เหลือแค่วันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "สิ่งแวดล้อม|อนุรักษ์สิ่งแวดล้อม",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-08",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "ขอภาษาเกาหลีเฉพาะวันพุธ",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาเกาหลี|เกาหลี",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาแค่ที่เริ่ม 13:00 เป็นต้นไป",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาเกาหลี|เกาหลี",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเวลาเดิมแต่วันศุกร์ล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาเกาหลี|เกาหลี",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นว่างทุกช่วงแล้ว",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาเกาหลี|เกาหลี",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-09",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "อยากเรียนเศรษฐศาสตร์วันจันทร์",
+        "intent": "search",
+        "state": {
+          "topic": "เศรษฐศาสตร์|เศรษฐศาสตร์เบื้องต้น",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เริ่มตั้งแต่ 09:00 ได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "เศรษฐศาสตร์|เศรษฐศาสตร์เบื้องต้น",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "จำวันผิด เป็นพุธ เวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "เศรษฐศาสตร์|เศรษฐศาสตร์เบื้องต้น",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ไม่จำกัดเวลาแล้ว เอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "เศรษฐศาสตร์|เศรษฐศาสตร์เบื้องต้น",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-10",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "วันพฤหัสบดีมีวิชาการลงทุนไหม",
+        "intent": "search",
+        "state": {
+          "topic": "การลงทุน|ลงทุน|การเงิน",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ตัดคาบที่เริ่มก่อน 10:00 ออกที",
+        "intent": "search",
+        "state": {
+          "topic": "การลงทุน|ลงทุน|การเงิน",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนเป็นวันจันทร์แทน ส่วนเวลาไม่เปลี่ยน",
+        "intent": "search",
+        "state": {
+          "topic": "การลงทุน|ลงทุน|การเงิน",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันเดิมได้ทั้งวันเลย",
+        "intent": "search",
+        "state": {
+          "topic": "การลงทุน|ลงทุน|การเงิน",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-11",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "หาวิชาสถิติให้ที ว่างแค่วันอังคาร",
+        "intent": "search",
+        "state": {
+          "topic": "สถิติ|สถิติเบื้องต้น",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นเราไปถึง 12:00 ขอเริ่มตั้งแต่นั้น",
+        "intent": "search",
+        "state": {
+          "topic": "สถิติ|สถิติเบื้องต้น",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "สลับวันไปพฤหัสบดีละกัน ยังเอาเวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "สถิติ|สถิติเบื้องต้น",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาเวลาที่ตั้งไว้ออก เหลือแค่วันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "สถิติ|สถิติเบื้องต้น",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-12",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "ขอจิตวิทยาเฉพาะวันศุกร์",
+        "intent": "search",
+        "state": {
+          "topic": "จิตวิทยา|จิตวิทยาทั่วไป",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาแค่ที่เริ่ม 13:00 เป็นต้นไป",
+        "intent": "search",
+        "state": {
+          "topic": "จิตวิทยา|จิตวิทยาทั่วไป",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเวลาเดิมแต่วันอังคารล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "จิตวิทยา|จิตวิทยาทั่วไป",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นว่างทุกช่วงแล้ว",
+        "intent": "search",
+        "state": {
+          "topic": "จิตวิทยา|จิตวิทยาทั่วไป",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-13",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "อยากเรียนภาษาจีนวันพุธ",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาจีน|จีน|จีนกลาง",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เริ่มตั้งแต่ 09:00 ได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาจีน|จีน|จีนกลาง",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "จำวันผิด เป็นศุกร์ เวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาจีน|จีน|จีนกลาง",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ไม่จำกัดเวลาแล้ว เอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาจีน|จีน|จีนกลาง",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-14",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "วันจันทร์มีวิชาโภชนาการไหม",
+        "intent": "search",
+        "state": {
+          "topic": "โภชนาการ|อาหารและโภชนาการ",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ตัดคาบที่เริ่มก่อน 10:00 ออกที",
+        "intent": "search",
+        "state": {
+          "topic": "โภชนาการ|อาหารและโภชนาการ",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนเป็นวันพุธแทน ส่วนเวลาไม่เปลี่ยน",
+        "intent": "search",
+        "state": {
+          "topic": "โภชนาการ|อาหารและโภชนาการ",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันเดิมได้ทั้งวันเลย",
+        "intent": "search",
+        "state": {
+          "topic": "โภชนาการ|อาหารและโภชนาการ",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-15",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "หาวิชากฎหมายให้ที ว่างแค่วันพฤหัสบดี",
+        "intent": "search",
+        "state": {
+          "topic": "กฎหมาย|กฎหมายเบื้องต้น",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นเราไปถึง 12:00 ขอเริ่มตั้งแต่นั้น",
+        "intent": "search",
+        "state": {
+          "topic": "กฎหมาย|กฎหมายเบื้องต้น",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "สลับวันไปจันทร์ละกัน ยังเอาเวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "กฎหมาย|กฎหมายเบื้องต้น",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาเวลาที่ตั้งไว้ออก เหลือแค่วันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "กฎหมาย|กฎหมายเบื้องต้น",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-16",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "ขอโปรแกรมเฉพาะวันอังคาร",
+        "intent": "search",
+        "state": {
+          "topic": "โปรแกรม|เขียนโปรแกรม|การเขียนโปรแกรม|โปรแกรมคอมพิวเตอร์",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาแค่ที่เริ่ม 13:00 เป็นต้นไป",
+        "intent": "search",
+        "state": {
+          "topic": "โปรแกรม|เขียนโปรแกรม|การเขียนโปรแกรม|โปรแกรมคอมพิวเตอร์",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเวลาเดิมแต่วันพฤหัสบดีล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "โปรแกรม|เขียนโปรแกรม|การเขียนโปรแกรม|โปรแกรมคอมพิวเตอร์",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นว่างทุกช่วงแล้ว",
+        "intent": "search",
+        "state": {
+          "topic": "โปรแกรม|เขียนโปรแกรม|การเขียนโปรแกรม|โปรแกรมคอมพิวเตอร์",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-17",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "อยากเรียนภาษาอังกฤษวันศุกร์",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาอังกฤษ|อังกฤษ",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เริ่มตั้งแต่ 09:00 ได้มั้ย",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาอังกฤษ|อังกฤษ",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "จำวันผิด เป็นอังคาร เวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาอังกฤษ|อังกฤษ",
+          "days": [
+            "Tue"
+          ],
+          "start_time": "09:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ไม่จำกัดเวลาแล้ว เอาวันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ภาษาอังกฤษ|อังกฤษ",
+          "days": [
+            "Tue"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-18",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "วันพุธมีวิชาการท่องเที่ยวไหม",
+        "intent": "search",
+        "state": {
+          "topic": "การท่องเที่ยว|ท่องเที่ยว",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ตัดคาบที่เริ่มก่อน 10:00 ออกที",
+        "intent": "search",
+        "state": {
+          "topic": "การท่องเที่ยว|ท่องเที่ยว",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เปลี่ยนเป็นวันศุกร์แทน ส่วนเวลาไม่เปลี่ยน",
+        "intent": "search",
+        "state": {
+          "topic": "การท่องเที่ยว|ท่องเที่ยว",
+          "days": [
+            "Fri"
+          ],
+          "start_time": "10:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันเดิมได้ทั้งวันเลย",
+        "intent": "search",
+        "state": {
+          "topic": "การท่องเที่ยว|ท่องเที่ยว",
+          "days": [
+            "Fri"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-19",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "หาวิชาศิลปะให้ที ว่างแค่วันจันทร์",
+        "intent": "search",
+        "state": {
+          "topic": "ศิลปะ|ศิลป",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นเราไปถึง 12:00 ขอเริ่มตั้งแต่นั้น",
+        "intent": "search",
+        "state": {
+          "topic": "ศิลปะ|ศิลป",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "สลับวันไปพุธละกัน ยังเอาเวลาเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ศิลปะ|ศิลป",
+          "days": [
+            "Wed"
+          ],
+          "start_time": "12:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาเวลาที่ตั้งไว้ออก เหลือแค่วันเดิม",
+        "intent": "search",
+        "state": {
+          "topic": "ศิลปะ|ศิลป",
+          "days": [
+            "Wed"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "refine-20",
+    "group": "refine",
+    "turns": [
+      {
+        "q": "ขอการออกแบบเฉพาะวันพฤหัสบดี",
+        "intent": "search",
+        "state": {
+          "topic": "การออกแบบ|ออกแบบ|ออกแบบผลิตภัณฑ์|การออกแบบผลิตภัณฑ์",
+          "days": [
+            "Thu"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "เอาแค่ที่เริ่ม 13:00 เป็นต้นไป",
+        "intent": "search",
+        "state": {
+          "topic": "การออกแบบ|ออกแบบ|ออกแบบผลิตภัณฑ์|การออกแบบผลิตภัณฑ์",
+          "days": [
+            "Thu"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "ถ้าเวลาเดิมแต่วันจันทร์ล่ะ",
+        "intent": "search",
+        "state": {
+          "topic": "การออกแบบ|ออกแบบ|ออกแบบผลิตภัณฑ์|การออกแบบผลิตภัณฑ์",
+          "days": [
+            "Mon"
+          ],
+          "start_time": "13:00",
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      },
+      {
+        "q": "วันนั้นว่างทุกช่วงแล้ว",
+        "intent": "search",
+        "state": {
+          "topic": "การออกแบบ|ออกแบบ|ออกแบบผลิตภัณฑ์|การออกแบบผลิตภัณฑ์",
+          "days": [
+            "Mon"
+          ],
+          "start_time": null,
+          "end_time": null,
+          "exclude_english": false,
+          "exclude_languages": false
+        }
+      }
+    ]
+  },
+  {
+    "id": "schedule-01",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "สนใจข้อ 1 กับ 3 ครับ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "สลับตัวท้ายเป็นตัววันอังคาร",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ]
+        }
+      },
+      {
+        "q": "งั้นตัดตัววันจันทร์",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 2 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            2
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Thu"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-02",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เลือกแค่ 2 และ 4 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนตัวที่สองที่เลือกเป็นข้อ 1 แทน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            1
+          ]
+        }
+      },
+      {
+        "q": "ไม่เอาตัวแรกที่เลือกไว้แล้ว",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 1 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            1
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Fri"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-03",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เอาหมายเลข 1 คู่กับ 4",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ขอเปลี่ยนข้อ 4 เป็นตัววันศุกร์นะ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เหลือเฉพาะตัวที่เรียนศุกร์",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 3 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            3
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Mon"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-04",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "จัดให้เฉพาะตัวที่ 2 กับตัวที่ 3",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เอา 4 แทนตัวหลัง ส่วนตัวแรกเหมือนเดิม",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ตัดข้อ 2 ออกให้หน่อย",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 4 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            4
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Tue"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-05",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "สนใจข้อ 1 กับ 3 ครับ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "สลับตัวท้ายเป็นตัววันจันทร์",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ]
+        }
+      },
+      {
+        "q": "งั้นตัดตัววันศุกร์",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 2 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            2
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Wed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-06",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เลือกแค่ 2 และ 4 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนตัวที่สองที่เลือกเป็นข้อ 1 แทน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            1
+          ]
+        }
+      },
+      {
+        "q": "ไม่เอาตัวแรกที่เลือกไว้แล้ว",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 1 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            1
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Thu"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-07",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เอาหมายเลข 1 คู่กับ 4",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ขอเปลี่ยนข้อ 4 เป็นตัววันพฤหัสบดีนะ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เหลือเฉพาะตัวที่เรียนพฤหัสบดี",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 3 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            3
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Fri"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-08",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "จัดให้เฉพาะตัวที่ 2 กับตัวที่ 3",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เอา 4 แทนตัวหลัง ส่วนตัวแรกเหมือนเดิม",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ตัดข้อ 2 ออกให้หน่อย",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 4 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            4
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Mon"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-09",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "สนใจข้อ 1 กับ 3 ครับ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "สลับตัวท้ายเป็นตัววันศุกร์",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ]
+        }
+      },
+      {
+        "q": "งั้นตัดตัววันพฤหัสบดี",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 2 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            2
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Tue"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-10",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เลือกแค่ 2 และ 4 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนตัวที่สองที่เลือกเป็นข้อ 1 แทน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            1
+          ]
+        }
+      },
+      {
+        "q": "ไม่เอาตัวแรกที่เลือกไว้แล้ว",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 1 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            1
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Wed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-11",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เอาหมายเลข 1 คู่กับ 4",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ขอเปลี่ยนข้อ 4 เป็นตัววันพุธนะ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เหลือเฉพาะตัวที่เรียนพุธ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 3 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            3
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Thu"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-12",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "จัดให้เฉพาะตัวที่ 2 กับตัวที่ 3",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เอา 4 แทนตัวหลัง ส่วนตัวแรกเหมือนเดิม",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ตัดข้อ 2 ออกให้หน่อย",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 4 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            4
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Fri"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-13",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "สนใจข้อ 1 กับ 3 ครับ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "สลับตัวท้ายเป็นตัววันพฤหัสบดี",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ]
+        }
+      },
+      {
+        "q": "งั้นตัดตัววันพุธ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 2 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            2
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Mon"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-14",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เลือกแค่ 2 และ 4 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนตัวที่สองที่เลือกเป็นข้อ 1 แทน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            1
+          ]
+        }
+      },
+      {
+        "q": "ไม่เอาตัวแรกที่เลือกไว้แล้ว",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 1 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            1
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Tue"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-15",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เอาหมายเลข 1 คู่กับ 4",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ขอเปลี่ยนข้อ 4 เป็นตัววันอังคารนะ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เหลือเฉพาะตัวที่เรียนอังคาร",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 3 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            3
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Wed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-16",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "จัดให้เฉพาะตัวที่ 2 กับตัวที่ 3",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เอา 4 แทนตัวหลัง ส่วนตัวแรกเหมือนเดิม",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ตัดข้อ 2 ออกให้หน่อย",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 4 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            4
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Thu"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-17",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "สนใจข้อ 1 กับ 3 ครับ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "สลับตัวท้ายเป็นตัววันพุธ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ]
+        }
+      },
+      {
+        "q": "งั้นตัดตัววันอังคาร",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 2 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            2
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Fri"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-18",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เลือกแค่ 2 และ 4 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนตัวที่สองที่เลือกเป็นข้อ 1 แทน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            1
+          ]
+        }
+      },
+      {
+        "q": "ไม่เอาตัวแรกที่เลือกไว้แล้ว",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 1 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            1
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Wed"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Mon"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-19",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "เอาหมายเลข 1 คู่กับ 4",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ขอเปลี่ยนข้อ 4 เป็นตัววันจันทร์นะ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เหลือเฉพาะตัวที่เรียนจันทร์",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 4 กับ 3 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4,
+            3
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Thu"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Tue"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "schedule-20",
+    "group": "schedule",
+    "turns": [
+      {
+        "q": "จัดให้เฉพาะตัวที่ 2 กับตัวที่ 3",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "q": "เอา 4 แทนตัวหลัง ส่วนตัวแรกเหมือนเดิม",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "q": "ตัดข้อ 2 ออกให้หน่อย",
+        "intent": "select",
+        "state": {
+          "selected": [
+            4
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนใจ ขอเก็บข้อ 3 กับ 4 เท่านั้น",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3,
+            4
+          ]
+        }
+      }
+    ],
+    "choices": [
+      {
+        "number": 1,
+        "days": [
+          "Fri"
+        ]
+      },
+      {
+        "number": 2,
+        "days": [
+          "Mon"
+        ]
+      },
+      {
+        "number": 3,
+        "days": [
+          "Tue"
+        ]
+      },
+      {
+        "number": 4,
+        "days": [
+          "Wed"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "personal-01",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "จัดแผนเรียนเทอมหน้าให้หน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่รู้เลย ช่วยเลือกจากแผนให้ที",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990002",
+            "09990003",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990002",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพฤหัสบดี ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990003"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "passed",
+      "in_progress",
+      "failed",
+      "withdrawn",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-02",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "พอช่วยจัดตารางวิชาให้ได้ไหม",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ช่วยเลือกวิชาที่ผมยังขาดให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990001",
+            "09990003",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990001",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันศุกร์ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990004"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "passed",
+      "failed",
+      "in_progress",
+      "withdrawn",
+      "withdrawn"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-03",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "อยากเริ่มจัดตารางเรียน",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกตามหลักสูตรให้ได้เลย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990001",
+            "09990002",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990001",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพุธ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990002"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "passed",
+      "failed",
+      "withdrawn",
+      "in_progress",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-04",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "ช่วยวางตารางเรียนให้เราทีครับ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ไม่มีในใจ ลองแนะนำตามแผนให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990001",
+            "09990002",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990001",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพฤหัสบดี ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990003"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "passed",
+      "failed",
+      "withdrawn",
+      "withdrawn",
+      "in_progress"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-05",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "จัดแผนเรียนเทอมหน้าให้หน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่รู้เลย ช่วยเลือกจากแผนให้ที",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990002",
+            "09990003",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990002",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพฤหัสบดี ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990003"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "in_progress",
+      "passed",
+      "failed",
+      "withdrawn",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-06",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "พอช่วยจัดตารางวิชาให้ได้ไหม",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ช่วยเลือกวิชาที่ผมยังขาดให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990003",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันศุกร์ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990004"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "passed",
+      "in_progress",
+      "withdrawn",
+      "withdrawn"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-07",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "อยากเริ่มจัดตารางเรียน",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกตามหลักสูตรให้ได้เลย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990002",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990000",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพุธ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990002"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "passed",
+      "withdrawn",
+      "in_progress",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-08",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "ช่วยวางตารางเรียนให้เราทีครับ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ไม่มีในใจ ลองแนะนำตามแผนให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990002",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพฤหัสบดี ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990003"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "passed",
+      "withdrawn",
+      "withdrawn",
+      "in_progress"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-09",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "จัดแผนเรียนเทอมหน้าให้หน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่รู้เลย ช่วยเลือกจากแผนให้ที",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990001",
+            "09990003",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990001",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพฤหัสบดี ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990003"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "in_progress",
+      "failed",
+      "passed",
+      "withdrawn",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-10",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "พอช่วยจัดตารางวิชาให้ได้ไหม",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ช่วยเลือกวิชาที่ผมยังขาดให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990003",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันศุกร์ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990004"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "in_progress",
+      "passed",
+      "withdrawn",
+      "withdrawn"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-11",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "อยากเริ่มจัดตารางเรียน",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกตามหลักสูตรให้ได้เลย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990001",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990000",
+            "09990001"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันอังคาร ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990001"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "withdrawn",
+      "passed",
+      "in_progress",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-12",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "ช่วยวางตารางเรียนให้เราทีครับ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ไม่มีในใจ ลองแนะนำตามแผนให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990001",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพฤหัสบดี ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990003"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "withdrawn",
+      "passed",
+      "withdrawn",
+      "in_progress"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-13",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "จัดแผนเรียนเทอมหน้าให้หน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่รู้เลย ช่วยเลือกจากแผนให้ที",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990001",
+            "09990002",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990001",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพุธ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990002"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "in_progress",
+      "failed",
+      "withdrawn",
+      "passed",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-14",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "พอช่วยจัดตารางวิชาให้ได้ไหม",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ช่วยเลือกวิชาที่ผมยังขาดให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990002",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันศุกร์ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990004"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "in_progress",
+      "withdrawn",
+      "passed",
+      "withdrawn"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-15",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "อยากเริ่มจัดตารางเรียน",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกตามหลักสูตรให้ได้เลย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990001",
+            "09990004"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990000",
+            "09990001"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันอังคาร ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990001"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "withdrawn",
+      "in_progress",
+      "passed",
+      "withdrawn"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-16",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "ช่วยวางตารางเรียนให้เราทีครับ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ไม่มีในใจ ลองแนะนำตามแผนให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990001",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพุธ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990002"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "withdrawn",
+      "withdrawn",
+      "passed",
+      "in_progress"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-17",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "จัดแผนเรียนเทอมหน้าให้หน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่รู้เลย ช่วยเลือกจากแผนให้ที",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990001",
+            "09990002",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990001",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพุธ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990002"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "in_progress",
+      "failed",
+      "withdrawn",
+      "withdrawn",
+      "passed"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-18",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "พอช่วยจัดตารางวิชาให้ได้ไหม",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ช่วยเลือกวิชาที่ผมยังขาดให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990002",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพฤหัสบดี ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990003"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "in_progress",
+      "withdrawn",
+      "withdrawn",
+      "passed"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "personal-19",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "อยากเริ่มจัดตารางเรียน",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกตามหลักสูตรให้ได้เลย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990001",
+            "09990003"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 2 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            2
+          ],
+          "codes": [
+            "09990000",
+            "09990001"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันอังคาร ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            2
+          ],
+          "codes": [
+            "09990001"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "withdrawn",
+      "in_progress",
+      "withdrawn",
+      "passed"
+    ],
+    "incomplete": false
+  },
+  {
+    "id": "personal-20",
+    "group": "personal",
+    "turns": [
+      {
+        "q": "ช่วยวางตารางเรียนให้เราทีครับ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ไม่มีในใจ ลองแนะนำตามแผนให้หน่อย",
+        "intent": "suggest",
+        "state": {
+          "codes": [
+            "09990000",
+            "09990001",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "ลองเหลือข้อ 1 กับ 3 ก่อน",
+        "intent": "select",
+        "state": {
+          "selected": [
+            1,
+            3
+          ],
+          "codes": [
+            "09990000",
+            "09990002"
+          ]
+        }
+      },
+      {
+        "q": "เอาแค่ตัววันพุธ ตัวเดียวก็พอ",
+        "intent": "select",
+        "state": {
+          "selected": [
+            3
+          ],
+          "codes": [
+            "09990002"
+          ]
+        }
+      }
+    ],
+    "profile": [
+      "failed",
+      "withdrawn",
+      "withdrawn",
+      "in_progress",
+      "passed"
+    ],
+    "incomplete": true
+  },
+  {
+    "id": "ambiguous-01",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "จัดตารางไงอะ ช่วยหน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่ชัวร์ ช่วยเลือกให้ เว้นวันจันทร์นะ",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01417168 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01417168"
+          ],
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนถ่ายภาพ มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-02",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "อยากให้ช่วยจัดตาราง แต่ยังไม่ได้เลือกเลย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกจากแผนเลย พุธเราติดงาน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01219114 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01219114"
+          ],
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Wed"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-03",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "จัดตารางเรียนหน่อยคับ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกให้หน่อย ขอให้วันศุกร์ว่างทั้งวัน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01420111 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01420111"
+          ],
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนภาษาญี่ปุ่น มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-04",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "อยากได้ตารางเรียนใหม่ ช่วยที",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่มีเลย แต่เรียนวันอังคารไม่ได้",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01204216 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01204216"
+          ],
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Tue"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-05",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ช่วยเรื่องจัดตารางหน่อยได้มั้ย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่ชัวร์ ช่วยเลือกให้ เว้นวันพฤหัสบดีนะ",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01417168 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01417168"
+          ],
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนบัญชี มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-06",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "จัดตารางวิชาให้เราทีดิ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกจากแผนเลย จันทร์เราติดงาน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01219114 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01219114"
+          ],
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Mon"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-07",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ช่วยแพลนตารางเรียนให้ที",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกให้หน่อย ขอให้วันพุธว่างทั้งวัน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01420111 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01420111"
+          ],
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนสิ่งแวดล้อม มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-08",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ช่วยจัดตารางเรียนให้ทีน้า",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่มีเลย แต่เรียนวันศุกร์ไม่ได้",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01204216 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01204216"
+          ],
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Fri"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-09",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "จัดตรารางเรียนหน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่ชัวร์ ช่วยเลือกให้ เว้นวันอังคารนะ",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01417168 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01417168"
+          ],
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนเศรษฐศาสตร์ มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-10",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "อยากจัดตารางเทอมถัดไป",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกจากแผนเลย พฤหัสบดีเราติดงาน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01219114 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01219114"
+          ],
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Thu"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-11",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "รบกวนช่วยจัดตารางลงเรียน",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกให้หน่อย ขอให้วันจันทร์ว่างทั้งวัน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01420111 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01420111"
+          ],
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนสถิติ มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-12",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ตารางเรียนจัดให้ได้ป่าว",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่มีเลย แต่เรียนวันพุธไม่ได้",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01204216 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01204216"
+          ],
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Wed"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-13",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "อยากให้ช่วยวางตารางเรียน",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่ชัวร์ ช่วยเลือกให้ เว้นวันศุกร์นะ",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01417168 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01417168"
+          ],
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนภาษาจีน มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-14",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "จัดตารางเรียนให้ได้มั้ยครับผม",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกจากแผนเลย อังคารเราติดงาน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01219114 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01219114"
+          ],
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Tue"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-15",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ขอให้ช่วยเลือกเวลาเรียนจัดเป็นตาราง",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกให้หน่อย ขอให้วันพฤหัสบดีว่างทั้งวัน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01420111 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01420111"
+          ],
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนกฎหมาย มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-16",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ช่วยจัดตารางคร่าว ๆ ได้ไหม",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่มีเลย แต่เรียนวันจันทร์ไม่ได้",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01204216 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01204216"
+          ],
+          "avoid": [
+            "Mon"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Mon"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-17",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ช่วยเราจัดตารางเรียนทีสิ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่ชัวร์ ช่วยเลือกให้ เว้นวันพุธนะ",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01417168 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01417168"
+          ],
+          "avoid": [
+            "Wed"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนภาษาอังกฤษ มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-18",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "จัดตารางหน่อยยังไม่รู้จะลงอะไร",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกจากแผนเลย ศุกร์เราติดงาน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01219114 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01219114"
+          ],
+          "avoid": [
+            "Fri"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Fri"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-19",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "ลองวางตารางเรียนให้ดูหน่อย",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "เลือกให้หน่อย ขอให้วันอังคารว่างทั้งวัน",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01420111 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01420111"
+          ],
+          "avoid": [
+            "Tue"
+          ]
+        }
+      },
+      {
+        "q": "เปลี่ยนเรื่องนะ สนใจเรียนศิลปะ มีวิชาอะไรแนะนำ",
+        "intent": "other",
+        "state": {}
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-20",
+    "group": "ambiguous",
+    "turns": [
+      {
+        "q": "จัดตารางเรียนหน่อยงับ",
+        "intent": "ask",
+        "state": {}
+      },
+      {
+        "q": "ยังไม่มีเลย แต่เรียนวันพฤหัสบดีไม่ได้",
+        "intent": "suggest",
+        "state": {
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "เดี๋ยวก่อน ลองดูรหัส 01204216 ให้หน่อย",
+        "intent": "lookup",
+        "state": {
+          "courses": [
+            "01204216"
+          ],
+          "avoid": [
+            "Thu"
+          ]
+        }
+      },
+      {
+        "q": "มีหมู่อื่นของตัวนี้ที่ไม่ชนวันนั้นมั้ย",
+        "intent": "alternative",
+        "state": {
+          "avoid": [
+            "Thu"
+          ]
+        }
+      }
+    ]
+  }
+]

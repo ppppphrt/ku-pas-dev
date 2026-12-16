@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KU-PAS · ประเมินบทสนทนา</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f7f6;
+      color: #152f33;
+      font:
+        16px/1.6 system-ui,
+        "Thonburi",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header > div {
+      width: min(1160px, 94%);
+      margin: auto;
+    }
+    header {
+      background: #103b3c;
+      color: #f4ffff;
+      padding: 32px 0 42px;
+      border-top: 5px solid #e3b66b;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(25px, 3.6vw, 42px);
+      letter-spacing: -0.03em;
+      margin: 10px 0 4px;
+    }
+    h2 {
+      font-size: 21px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    header p {
+      color: #c1dad8;
+    }
+    .eyebrow {
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      color: #f2cd8c;
+      font-weight: 700;
+    }
+    .panel {
+      background: white;
+      border: 1px solid #dfe8e5;
+      border-radius: 16px;
+      padding: 23px;
+      margin: 18px 0;
+    }
+    #overview {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(186px, 1fr));
+      gap: 10px;
+      margin-top: -21px;
+    }
+    #overview article {
+      padding: 16px;
+      background: white;
+      border-radius: 13px;
+      border: 1px solid #dfe8e5;
+    }
+    .big {
+      font-size: 32px;
+      font-weight: 650;
+      color: #09675f;
+      letter-spacing: -0.04em;
+    }
+    .muted,
+    small {
+      color: #51676b;
+      font-size: 14px;
+    }
+    .track {
+      background: #ebf0ee;
+      height: 10px;
+      margin: 10px 0;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .fill {
+      height: 100%;
+      background: #188076;
+    }
+    .warm .fill {
+      background: #c17a28;
+    }
+    .warm .big {
+      color: #8c5113;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 16px;
+      margin: 18px 0;
+    }
+    .cols .panel {
+      margin: 0;
+      min-width: 0;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .groupRow {
+      display: grid;
+      grid-template-columns: minmax(100px, 1.2fr) 1fr 56px;
+      gap: 12px;
+      align-items: center;
+      margin: 14px 0;
+    }
+    .groupRow b {
+      text-align: right;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    td,
+    th {
+      padding: 8px 5px;
+      border-bottom: 1px solid #edf2f0;
+      text-align: right;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    button,
+    select,
+    input {
+      border: 1px solid #adc5c4;
+      background: #fff;
+      color: #123c40;
+      border-radius: 8px;
+      font: inherit;
+      padding: 7px 12px;
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed="true"] {
+      background: #dcefe9;
+      border-color: #176e64;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #d79434;
+    }
+    nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 15px 0;
+    }
+    #dots {
+      display: grid;
+      grid-template-columns: repeat(20, minmax(0, 1fr));
+      gap: 5px;
+      margin: 16px 0;
+    }
+    #dots button {
+      font-size: 13px;
+      padding: 6px 0;
+      border-radius: 6px;
+      min-height: 40px;
+    }
+    .ok {
+      color: #09675f;
+      background: #def3ec;
+      border-color: transparent;
+    }
+    .bad {
+      color: #983f2e;
+      background: #fce7df;
+      border-color: transparent;
+    }
+    #dots [aria-pressed="true"] {
+      outline: 2px solid #122f34;
+      outline-offset: 1px;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 13px;
+    }
+    .turn {
+      border-top: 1px solid #deebe7;
+      padding: 17px 0;
+      overflow-wrap: anywhere;
+    }
+    .reply {
+      white-space: pre-wrap;
+      background: #f4f7f6;
+      padding: 12px 16px;
+      margin: 10px 0;
+      border-radius: 10px;
+    }
+    details {
+      margin-top: 10px;
+    }
+    summary {
+      cursor: pointer;
+      color: #09675f;
+      font-weight: 600;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
+    label {
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    aside {
+      background: #fcf7ea;
+      border-radius: 10px;
+      padding: 16px;
+      margin: 16px 0;
+    }
+    #info {
+      padding: 16px 0;
+    }
+    footer {
+      padding: 10px 0 36px;
+    }
+    @media (max-width: 860px) {
+      .cols {
+        grid-template-columns: 1fr;
+      }
+      #dots {
+        grid-template-columns: repeat(10, 1fr);
+      }
+      .panel {
+        padding: 15px;
+      }
+    }
+    @media (max-width: 560px) {
+      #overview {
+        grid-template-columns: 1fr 1fr;
+      }
+      #overview article {
+        padding: 12px;
+      }
+      #dots {
+        grid-template-columns: repeat(5, 1fr);
+      }
+      #dots button {
+        min-height: 44px;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      .big {
+        font-size: 27px;
+      }
+      .groupRow {
+        font-size: 14px;
+        gap: 7px;
+      }
+      td,
+      th {
+        padding: 6px 3px;
+      }
+      td {
+        overflow-wrap: anywhere;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <div class="eyebrow">KU-PAS　/　TYPHOON　·　PRODUCTION</div>
+      <h1>แชทเข้าใจนิสิตแค่ไหน</h1>
+      <p id="intro"></p>
+    </div>
+  </header>
+  <main>
+    <section id="overview" aria-label="ผลประเมินห้าด้าน"></section>
+    <div class="cols">
+      <section class="panel">
+        <h2>บทที่ผ่านครบทุกขั้น</h2>
+        <p class="muted">เทียบจำนวนบทสนทนาในแต่ละกลุ่ม</p>
+        <div id="groups"></div>
+      </section>
+      <section class="panel">
+        <h2>แยกตามเจตนาจัดตาราง</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>เจตนา</th>
+              <th>เฉลย</th>
+              <th>ทำนาย</th>
+              <th>ถูก</th>
+              <th>F1</th>
+            </tr>
+          </thead>
+          <tbody id="classes"></tbody>
+        </table>
+      </section>
+    </div>
+    <section class="panel">
+      <div class="row">
+        <h2>ข้อผิดพลาดที่พบ</h2>
+        <small>ข้อความเดียวอาจผิดหลายข้อ</small>
+      </div>
+      <div id="errors"></div>
+      <details>
+        <summary>วิธีอ่านคะแนนและข้อจำกัด</summary>
+        <p>
+          Macro F1 เฉลี่ยหกเจตนาที่สังเกตจากผลลัพธ์หลังตรวจรูปแบบของ API
+          จัดตาราง ไม่รวม API ค้นหาที่ไม่ส่งเจตนาโดยตรง
+        </p>
+        <p>
+          Joint Goal Accuracy วัดข้อมูลที่ตรงครบในแต่ละข้อความที่มีสถานะให้เทียบ
+          ชื่อหัวข้อใช้คำที่กำหนดไว้ล่วงหน้า
+          ความหมายที่ใกล้เคียงแต่อยู่นอกชุดคำอาจถูกหักคะแนน
+        </p>
+        <p>
+          Faithfulness เป็นการตรวจโดย AI จากคำตอบแรกของบทค้นหา
+          เทียบข้ออ้างกับชื่อ คำอธิบายภาษาไทย และเวลาเรียนในข้อมูลที่ดึงได้
+          ขาดหลักฐานไม่ได้แปลว่าข้อมูลเท็จ
+        </p>
+        <p>
+          Task Success นับบทที่ผ่านทุกขั้นตามเงื่อนไขอัตโนมัติ
+          การค้นหาตรวจคำในผลลัพธ์หรือการแจ้งว่าไม่พบด้วย ขอบเขตถึงการเสนอแผน
+          ไม่มีการลงทะเบียนจริง
+        </p>
+        <p>
+          Naturalness เฉลี่ยคะแนนคนต่อคำตอบก่อนเฉลี่ยข้ามคำตอบ
+          ตัวอย่างที่ประเมินยังน้อย ใช้ดูเบื้องต้นเท่านั้น
+        </p>
+        <div id="info" class="muted"></div>
+      </details>
+    </section>
+    <section class="panel">
+      <div class="row">
+        <h2>ตรวจบทสนทนา</h2>
+        <span
+          ><span class="ok tag">✓ ผ่าน</span>
+          <span class="bad tag">× ต้องตรวจ</span></span
+        >
+      </div>
+      <nav>
+        <select aria-label="กลุ่ม" id="cohort">
+          <option value="">ทุกกลุ่ม</option></select
+        ><select aria-label="ผล" id="filter">
+          <option value="all">ทุกผล</option>
+          <option value="failed">เฉพาะที่พลาด</option>
+          <option value="claims">ตรวจข้ออ้างแล้ว</option>
+          <option value="human">มีคะแนนคน</option>
+        </select>
+      </nav>
+      <div id="dots"></div>
+      <div id="detail" aria-live="polite"></div>
+    </section>
+    <section class="panel">
+      <h2>เก็บคะแนนภาษาไทยจากผู้ประเมินเพิ่ม</h2>
+      <p>
+        ให้คะแนนเฉพาะข้อความที่อ่านแล้วจากเมนูใต้คำตอบ 1 อ่านแล้วสับสน · 3
+        เข้าใจแต่แข็ง · 5 ลื่นไหลเหมือนคุยกับคน
+      </p>
+      <p class="muted">
+        คะแนนร่างอยู่ในหน้านี้จนกว่าจะปิด กดส่งออกเพื่อบันทึกไว้ในเครื่อง
+        แล้วรวมกับคะแนนเดิมด้วย score.py
+      </p>
+      <nav>
+        <label
+          >รหัสผู้ประเมิน
+          <input id="who" placeholder="เช่น R2" maxlength="24" size="12"
+        /></label>
+        <button id="save">ส่งออกคะแนนร่าง</button
+        ><span id="status" role="status"></span>
+      </nav>
+    </section>
+    <footer class="muted">
+      ใช้ข้อมูลจำลอง · ไม่มีข้อมูลเข้าสู่ระบบหรือประวัตินิสิตจริง
+    </footer>
+  </main>
+  <script>
+    const data = /*REPORT*/ null;
+    const $ = (id) => document.getElementById(id);
+    function el(parent, tag, text, cls = "") {
+      const x = document.createElement(tag);
+      x.className = cls;
+      if (text !== undefined) x.textContent = text;
+      parent.append(x);
+      return x;
+    }
+    const names = {
+      discover: "ค้นหาและเปลี่ยนหัวข้อ",
+      refine: "แก้วันและเวลา",
+      schedule: "แก้ชุดวิชาที่เลือก",
+      personal: "แผนตามผลการเรียนจำลอง",
+      ambiguous: "ภาษาพูดและคำขอไม่ชัดเจน",
+    };
+    const reason = {
+      topic: "หัวข้อคลาดเคลื่อน",
+      days: "วันเรียน",
+      start_time: "เวลาเริ่ม",
+      end_time: "เวลาเลิก",
+      intent: "เจตนา",
+      selected: "ตัวเลือก",
+      codes: "ชุดวิชา",
+      courses: "รหัสวิชา",
+      topic_not_in_results: "ผลค้นหาไม่พบคำที่เกี่ยวข้อง",
+      empty_not_explained: "ไม่ชี้แจงผลว่าง",
+      no_answer: "ไม่ตอบหรือถามซ้ำ",
+      unavailable: "ไม่มีผลตีความ",
+      avoid: "วันที่ต้องเว้น",
+      only: "วันที่ว่าง",
+      unsafe_preview: "การยืนยันเมื่อข้อมูลไม่ครบ",
+    };
+    const s = data.summary,
+      pct = (x) => (x == null ? "—" : (x * 100).toFixed(1) + "%"),
+      ratio = (a, b) => (b ? a / b : null);
+    $("intro").textContent =
+      s.dialogs +
+      " บทสนทนา · " +
+      s.turns +
+      " ข้อความ · " +
+      new Date(data.manifest.started).toLocaleDateString("th-TH", {
+        timeZone: "Asia/Bangkok",
+        dateStyle: "long",
+      });
+    function bar(parent, f) {
+      const outer = el(parent, "div", undefined, "track");
+      el(outer, "div", undefined, "fill").style.width =
+        Math.max(0, Math.min(100, f * 100)) + "%";
+    }
+    function stat(label, value, note, warm = false, human = false) {
+      const a = el($("overview"), "article", undefined, warm ? "warm" : "");
+      el(a, "h3", label);
+      el(
+        a,
+        "div",
+        human && value != null ? value.toFixed(2) + "/5" : pct(value),
+        "big",
+      );
+      bar(a, human ? value / 5 : value);
+      el(a, "small", note);
+    }
+    stat("Intent Macro F1", s.macro, s.intent_n + " ข้อความจัดตาราง");
+    stat(
+      "Joint Goal Accuracy",
+      ratio(s.states, s.state_n),
+      s.states + " / " + s.state_n + " ข้อความ",
+    );
+    stat(
+      "Faithfulness",
+      ratio(s.supported, s.claims),
+      s.supported +
+        " / " +
+        s.claims +
+        " ข้ออ้าง · AI ตรวจ " +
+        s.reviewed +
+        " คำตอบ",
+    );
+    stat(
+      "Task Success",
+      ratio(s.success, s.dialogs),
+      s.success + " / " + s.dialogs + " บท",
+      true,
+    );
+    stat(
+      "Naturalness",
+      s.human,
+      s.human_count + " คะแนนจากคน · " + s.rated + " คำตอบ",
+      true,
+      true,
+    );
+    for (const [key, g] of Object.entries(data.groups)) {
+      const row = el($("groups"), "div", undefined, "groupRow");
+      el(row, "span", names[key]);
+      bar(row, g.success / g.dialogs);
+      el(row, "b", g.success + "/" + g.dialogs);
+      $("cohort").add(new Option(names[key], key));
+    }
+    for (const [k, c] of Object.entries(s.classes)) {
+      const row = el($("classes"), "tr");
+      [k, c.support, c.predicted, c.correct, pct(c.f1)].forEach((v) =>
+        el(row, "td", v),
+      );
+    }
+    const sensitivity = el(
+      $("info").parentElement,
+      "p",
+      "ตรวจความไวของเกณฑ์ · หากยอมรับคำค้นที่มีคำเฉลยอยู่ในข้อความ แม้จะมีคำอื่นปนด้วย บริบทจะผ่าน " +
+        s.loose_states +
+        "/" +
+        s.state_n +
+        " ข้อความ และงานจะผ่าน " +
+        s.loose_dialogs +
+        "/" +
+        s.dialogs +
+        " บท เงื่อนไขอื่นคงเดิม",
+    );
+    const issues = Object.entries(s.errors).sort((a, b) => b[1] - a[1]);
+    for (const [k, n] of issues.slice(0, 6)) {
+      const row = el($("errors"), "div", undefined, "groupRow warm");
+      el(row, "span", reason[k] || k);
+      bar(row, n / issues[0][1]);
+      el(row, "b", n);
+    }
+    $("info").textContent =
+      "แหล่งคำตอบหรือผลตีความ " +
+      JSON.stringify(s.engines) +
+      " · ข้อมูล " +
+      data.manifest.dataset;
+    $("info").style.overflowWrap = "anywhere";
+    const draft = new Map();
+    function render(d) {
+      const p = $("detail");
+      p.replaceChildren();
+      for (const b of $("dots").children)
+        b.setAttribute("aria-pressed", String(b.dataset.id === d?.id));
+      if (!d) {
+        el(p, "p", "ไม่พบบทที่ตรงกัน");
+        return;
+      }
+      el(p, "h3", names[d.group] + " · " + d.id);
+      if (d.fixture.profile)
+        el(
+          p,
+          "p",
+          "ข้อมูลจำลอง 09990000–09990004 · " +
+            d.fixture.profile.join(" / ") +
+            (d.fixture.incomplete ? " · ข้อมูลวิชาบังคับก่อนไม่ครบ" : ""),
+          "muted",
+        );
+      if (d.fixture.choices)
+        el(
+          p,
+          "p",
+          d.fixture.choices
+            .map((c) => "ข้อ " + c.number + " " + c.days.join(", "))
+            .join(" · "),
+          "muted",
+        );
+      d.turns.forEach((r, i) => {
+        const a = el(p, "article", undefined, "turn"),
+          line = el(a, "div", undefined, "row");
+        el(line, "b", i + 1 + ". " + r.q);
+        el(
+          line,
+          "small",
+          (r.engine || "error") + " · " + r.seconds + " วินาที",
+        );
+        if (r.message) el(a, "p", r.message, "reply");
+        if (r.local) el(a, "p", r.local.text, "reply");
+        if (!r.message && !r.local)
+          el(
+            a,
+            "p",
+            "ผลตีความ " +
+              (r.prediction || "ไม่มี") +
+              " · " +
+              JSON.stringify(r.actual),
+            "reply",
+          );
+        el(
+          a,
+          "span",
+          r.issues.length
+            ? "× " + r.issues.map((x) => reason[x] || x).join(" · ")
+            : "✓ ผ่านเกณฑ์อัตโนมัติ",
+          "tag " + (r.issues.length ? "bad" : "ok"),
+        );
+        if (r.ratings)
+          el(a, "span", " คะแนนคน " + r.ratings.join(", ") + " / 5");
+        const more = el(a, "details");
+        el(more, "summary", "เทียบเฉลยกับผลจริง");
+        el(
+          more,
+          "pre",
+          "เฉลย " +
+            r.intent +
+            " " +
+            JSON.stringify(r.expected, null, 2) +
+            "\nผล " +
+            (r.prediction || "API ค้นหาไม่แสดง intent") +
+            " " +
+            JSON.stringify(r.actual, null, 2),
+        );
+        if (r.evidence.length) {
+          const facts = el(a, "details");
+          el(
+            facts,
+            "summary",
+            "หลักฐานรายวิชา " + r.evidence.length + " รายการ",
+          );
+          for (const x of r.evidence) {
+            el(facts, "b", x.code + " " + x.name);
+            el(facts, "p", x.desc || "ไม่มีคำอธิบายภาษาไทย");
+            el(facts, "p", x.slots.join(", "), "muted");
+          }
+        }
+        if (r.claims?.length) {
+          const list = el(a, "ul");
+          r.claims.forEach(([ok, label]) =>
+            el(
+              list,
+              "li",
+              (ok ? "✓ มีหลักฐาน · " : "? หลักฐานไม่พอ · ") + label,
+            ),
+          );
+        }
+        if (r.message) {
+          const key = d.id + "#" + i,
+            label = el(a, "label", "ความเป็นธรรมชาติ "),
+            sel = el(label, "select");
+          sel.add(new Option("ยังไม่ให้คะแนน", ""));
+          for (let k = 1; k <= 5; k++)
+            sel.add(new Option(k + " / 5", String(k)));
+          sel.value = draft.get(key)?.naturalness || "";
+          sel.onchange = () => {
+            if (sel.value)
+              draft.set(key, {
+                id: d.id,
+                turn: i + 1,
+                naturalness: Number(sel.value),
+                sha256: r.hash,
+              });
+            else draft.delete(key);
+            $("status").textContent = draft.size + " คะแนนร่าง";
+          };
+        }
+      });
+    }
+    function choose() {
+      const visible = data.dialogs.filter(
+        (d) =>
+          (!$("cohort").value || d.group === $("cohort").value) &&
+          {
+            all: true,
+            failed: !d.success,
+            claims: d.turns.some((t) => t.claims),
+            human: d.turns.some((t) => t.ratings),
+          }[$("filter").value],
+      );
+      $("dots").replaceChildren();
+      for (const d of visible) {
+        const b = el(
+          $("dots"),
+          "button",
+          (d.success ? "✓ " : "× ") + String(data.dialogs.indexOf(d) + 1),
+          d.success ? "ok" : "bad",
+        );
+        b.dataset.id = d.id;
+        b.setAttribute(
+          "aria-label",
+          d.id + (d.success ? " ผ่าน" : " ต้องตรวจ"),
+        );
+        b.onclick = () => render(d);
+      }
+      render(visible.find((d) => !d.success) || visible[0]);
+    }
+    $("save").onclick = () => {
+      const reviewer = $("who").value.trim();
+      if (!reviewer || !draft.size) {
+        $("status").textContent = "ระบุรหัสผู้ประเมินและให้คะแนนก่อน";
+        return;
+      }
+      const file = new Blob(
+        [
+          JSON.stringify(
+            [...draft.values()].map((x) => ({ ...x, reviewer })),
+            null,
+            2,
+          ),
+        ],
+        { type: "application/json" },
+      );
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = "ratings.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    $("cohort").onchange = $("filter").onchange = choose;
+    choose();
+  </script>
+</html>
