@@ -626,17 +626,13 @@ it("routes personal degree questions from general chat without calling course se
   const input = await screen.findByRole("textbox", { name: "Ask about GE courses" });
   await user.type(input, "เหลืออีกกี่หน่วยกิตถึงจบ{enter}");
   const log = within(screen.getByRole("log"));
-  const progressLink = { name: "Ask about your degree plan" };
-  await log.findByRole("link", progressLink);
-  await user.type(input, "ตอนนี้เราขาดวิชาอะไรอีกบ้าง ถึงจะยื่นจบได้{enter}");
-  await waitFor(() => expect(log.getAllByRole("link", progressLink)).toHaveLength(2));
-  await user.type(input, "ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง{enter}");
-  await waitFor(() => expect(log.getAllByRole("link", progressLink)).toHaveLength(3));
-  const link = log.getAllByRole("link", progressLink).at(-1);
+  await log.findByText(/can’t access your record/);
+  await user.type(input,"ตอนนี้เราขาดวิชาอะไรอีกบ้าง ถึงจะยื่นจบได้{enter}");
+  await user.type(input,"ตอนนี้ gened ของเราครบตามหลักสูตรแล้วหรือยัง{enter}");
+  expect(log.getAllByText(/can’t access your record/)).toHaveLength(3);
   expect(requests).toEqual([]);
-  await user.click(link);
-  await screen.findByRole("heading", { name: "Degree progress" });
-  expect(window.location.hash).toBe("#degree-chat");
+  expect(log.queryByRole("link")).toBeNull();
+  expect(window.location.pathname).toBe("/");
 });
 
 it("answers SKE questions by informal course name in general chat", async () => {
@@ -669,6 +665,7 @@ it("answers SKE questions by informal course name in general chat", async () => 
   render(<App />);
   const input = await screen.findByRole("textbox", { name: "ถามเรื่องรายวิชา GE" });
   await user.type(input, "ถ้าถอน วิชาโปรแกรมมิ่ง 1 จะกระทบอะไรมั้ย ต้องเรียนเพิ่มปีมั้ย{enter}");
+  await user.type(input, "เดโม{enter}");
   const log = within(screen.getByRole("log"));
   const answer = await log.findByText(/เดโม SKE 2565/);
   expect(answer).toHaveTextContent("01219116");
@@ -1277,14 +1274,24 @@ it("keeps private questions and grades out of search and clears the connected pl
   const input = () =>
     screen.getByRole("textbox", { name: "Ask about GE courses" });
   await screen.findByRole("textbox", { name: "Ask about GE courses" });
-  await user.type(input(), "ถ้าถอนคอม 1 จะเกิดอะไรขึ้น{enter}");
-  await user.selectOptions(await screen.findByLabelText("Semester"), "2");
+  const original="ถ้า F คอมโปร 1 จะเกิดอะไรขึ้น ต้องเรียนเพิ่มอีกกี่ปี";
+  await user.type(input(), original+"{enter}");
+  await screen.findByText(/required course or an elective/);
+  await user.type(input(),"วิชาบังคับครับ{enter}");
+  await screen.findByText(/once a year/);
+  await user.type(input(),"เปิดทุกเทอม{enter}");
+  await screen.findByText(/dependent courses still fit/);
+  await user.type(input(),"เทอม 2/2569{enter}");
+  expect(await screen.findByLabelText("Semester")).toHaveValue("2");
+  expect(screen.getByLabelText("Academic year (BE)")).toHaveValue(2569);
   await user.type(screen.getByLabelText("10-digit student ID"), "6500000001");
   await user.click(screen.getByRole("checkbox", { name: /Allow KU-PAS/ }));
   await user.type(screen.getByLabelText("Personal grade access code"), key);
   await user.click(screen.getByText("Use my plan"));
   await screen.findByText(/Private course/);
   expect(header).toBe(key);
+  expect(screen.getAllByText(original)).toHaveLength(1);
+  expect(screen.getByText(/01219114 = F/)).toBeVisible();
   await user.type(input(), "แล้วจะจบช้าไหม{enter}");
   await waitFor(() =>
     expect(screen.getAllByText(/Private course/)).toHaveLength(2),
@@ -1295,7 +1302,7 @@ it("keeps private questions and grades out of search and clears the connected pl
   expect(calls[0].history).toEqual([]);
   expect(calls[0].omit_course_bases).toContain("01219117");
   expect(JSON.stringify(calls)).not.toMatch(
-    /6500000001|Private course|Confidential|B\+|test-only|ถอนคอม/,
+    /6500000001|Private course|Confidential|B\+|test-only|คอมโปร|เปิดทุกเทอม|2\/2569/,
   );
   await user.click(screen.getByText("Clear private data"));
   expect(screen.queryByText(/Private course/)).toBeNull();

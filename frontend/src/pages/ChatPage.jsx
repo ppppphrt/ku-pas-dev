@@ -1,3 +1,4 @@
+import { planPrompt, planFollowUp, chatTerm } from "../utils/planConversation";
 import ConnectPlan from "../components/ConnectPlan";
 import {
   academicIntent,
@@ -239,9 +240,12 @@ function Conversation({ timetable }) {
   }
 
   function connectReport(data) {
-    const result = advise(connecting, data, planned, null, l);
+    const result = advise(connecting.question, data, planned, null, l);
     timetable.student.setPlan(data);
-    privateReply(connecting, result);
+    setMessages((old) => [
+      ...old,
+      { role: "assistant", privatePlan: true, localOnly: true, ...result },
+    ]);
     setConnecting("");
   }
 
@@ -445,13 +449,35 @@ function Conversation({ timetable }) {
       setMessage("");
       setError(
         l(
-          "กรุณากรอกรหัสนิสิตและรหัสเข้าถึงในหน้าเข้าสู่ระบบเท่านั้นครับ",
-          "Enter student IDs and access codes only on the sign-in page.",
+          "กรอกข้อมูลนี้ในช่องส่วนตัวเท่านั้นครับ ถ้าต้องการเชื่อมผลการเรียน ให้พิมพ์ “ใช้แผนของฉัน”",
+          "Use only the private fields for credentials. Type “my plan” to connect your record.",
         ),
       );
       return;
     }
     const last = messages.at(-1);
+    if (!report && last?.planPrompt) {
+      const follow = planFollowUp(last.planPrompt, text, accessEnabled, l);
+      if (follow?.sample) {
+        const q = last.planPrompt.question;
+        if (scenarioIntent(q).grade)
+          return answerScenario(q, displayText, scenarioIntent(q), null);
+        privateReply(displayText, {
+          text: l(
+            "ลองเลือกเทอมสำหรับแผนตัวอย่างได้เลยครับ",
+            "Choose a term for the sample plan.",
+          ),
+        });
+        setConnecting({ question: q, sample: true });
+        return;
+      }
+      if (follow) {
+        const { connect, ...reply } = follow;
+        privateReply(displayText, reply);
+        if (connect) setConnecting(connect);
+        return;
+      }
+    }
     const parsed = command(
       text,
       last?.action ||
@@ -459,7 +485,10 @@ function Conversation({ timetable }) {
           ? { kind: "collect", action: planning ? "plan" : "add" }
           : null),
     );
-    const explicitPlan = academicIntent(text, last?.scenario);
+    const explicitPlan =
+      text === t("Ask about your degree plan") ||
+      academicIntent(text, last?.scenario) ||
+      /^(?:ใช้|เชื่อม)แผนของฉัน/.test(text.trim());
     const cmd =
       explicitPlan &&
       (last?.action?.kind === "collect" || planning || addingRegistered)
@@ -489,58 +518,30 @@ function Conversation({ timetable }) {
     }
     const activeMode = cmd?.kind === "fit" || fitChat ? "fit" : geMode;
     const geQuery = activeMode ? `&ge_mode=${activeMode}` : "";
-    if (
-      !cmd &&
-      explicitPlan &&
-      (report ||
-        (accessEnabled && !sampleRequested(text) && !last?.scenario?.track))
-    ) {
-      if (!report) {
-        setMessage("");
-        setConnecting(text);
-        setStarter(null);
-        setResponse(null);
-        return;
-      }
+    if (!cmd && explicitPlan && report)
       return privateReply(
         displayText,
         advise(text, report, planned, last?.scenario, l),
       );
-    }
     if (
       !cmd &&
       explicitPlan &&
-      !accessEnabled &&
-      (timetable.metadata.grade_access_enabled ??
-        timetable.metadata.enrollment_enabled) === false &&
-      !sampleRequested(text) &&
-      !last?.scenario?.track
+      !last?.scenario?.track &&
+      !sampleRequested(text)
     ) {
-      privateReply(displayText, {
-        text: l(
-          "ยังไม่ได้เปิดการเชื่อมผลการเรียนส่วนตัวครับ ถ้าต้องการทดลอง ให้พิมพ์ เดโม ตามด้วยคำถามสมมติ",
-          "Private academic access is disabled. Type demo with a hypothetical question to try sample data.",
-        ),
-      });
-      return;
-    }
-    if (
-      !cmd &&
-      explicitPlan &&
-      !sampleRequested(text) &&
-      !scenarioIntent(text).grade &&
-      !last?.scenario &&
-      !degreeProgressIntent(text) &&
-      !scenarioIntent(text).delay
-    ) {
-      privateReply(displayText, {
-        text: l(
-          "ต้องใช้ผลการเรียนของคุณครับ เปิดแผนการเรียนเพื่อเชื่อมข้อมูลก่อน",
-          "Connect your results in the degree plan first.",
-        ),
-        planQuestion: text,
-        localOnly: false,
-      });
+      const period = chatTerm(text);
+      if (
+        accessEnabled &&
+        (period.semester || /^ใช้แผนของฉัน/.test(text.trim()))
+      ) {
+        privateReply(displayText, {
+          text: l(
+            "เชื่อมผลการเรียนในช่องส่วนตัวด้านล่างได้เลยครับ แล้วผมจะตอบคำถามนี้ต่อให้",
+            "Connect your results below and I’ll continue here.",
+          ),
+        });
+        setConnecting({ question: text, ...period });
+      } else privateReply(displayText, planPrompt(text, accessEnabled, l));
       return;
     }
     const intent = scenarioIntent(text);
@@ -560,24 +561,18 @@ function Conversation({ timetable }) {
     ) {
       return answerScenario(text, displayText, intent, previous);
     }
-    if (progress || (!geMode && intent.delay)) {
-      setMessage("");
-      setError("");
-      setNotice("");
-      setResponse(null);
-      setStarter(null);
-      setMessages((old) => [
-        ...old.slice(-18),
-        { role: "user", text: displayText, privatePlan: true },
-        {
-          role: "assistant",
-          text: t(
-            "This question needs your grades and curriculum. Open your degree plan to check the credits and courses you still need.",
-          ),
-          privatePlan: true,
-          planQuestion: text,
-        },
-      ]);
+    if (explicitPlan && !sampleRequested(text)) {
+      privateReply(displayText, planPrompt(text, accessEnabled, l));
+      return;
+    }
+    if (explicitPlan && sampleRequested(text)) {
+      privateReply(displayText, {
+        text: l(
+          "เลือกเทอมสำหรับแผนตัวอย่างได้เลยครับ",
+          "Choose a term for the sample plan.",
+        ),
+      });
+      setConnecting({ question: text, sample: true, ...chatTerm(text) });
       return;
     }
     if (
@@ -680,6 +675,20 @@ function Conversation({ timetable }) {
         // LLM stages/retries share 48s; allow for retrieval, cold starts and network overhead.
         { timeout: 65000 },
       );
+      if (data.degree_plan_required) {
+        const answer = report
+          ? advise(text, report, planned, last?.scenario, l)
+          : planPrompt(text, accessEnabled, l);
+        setMessages((old) => [
+          ...old.map((entry) =>
+            entry.id === userTurn.id ? { ...entry, privatePlan: true } : entry,
+          ),
+          { role: "assistant", localOnly: true, privatePlan: true, ...answer },
+        ]);
+        setStarter(null);
+        setResponse(null);
+        return;
+      }
       const assistantId = crypto.randomUUID();
       setMessages((old) => [
         ...old,
@@ -1179,24 +1188,6 @@ function Conversation({ timetable }) {
                     >
                       {entry.text}
                     </p>
-                    {!entry.localOnly && (
-                      <Link
-                        to={
-                          entry.scenario?.code
-                            ? "/degree-plan"
-                            : "/degree-plan#degree-chat"
-                        }
-                        state={
-                          entry.planQuestion
-                            ? { planQuestion: entry.planQuestion }
-                            : undefined
-                        }
-                      >
-                        {entry.scenario?.code
-                          ? t("Open SKE example")
-                          : t("Ask about your degree plan")}
-                      </Link>
-                    )}
                   </div>
                 ) : entry.results?.length ? (
                   <div className="chat-bubble assistant chat-listed-answer">
@@ -1260,9 +1251,12 @@ function Conversation({ timetable }) {
               >
                 {t("Browse GE by competency")}
               </button>
-              <Link className="button" to="/degree-plan#degree-chat">
+              <button
+                type="button"
+                onClick={() => send(t("Ask about your degree plan"))}
+              >
                 {t("Ask about your degree plan")}
-              </Link>
+              </button>
             </div>
           )}
           {home && (starter?.id === "registered" || addingRegistered) && (
@@ -1386,12 +1380,25 @@ function Conversation({ timetable }) {
           {connecting && (
             <ConnectPlan
               student={timetable.student}
+              period={connecting}
+              sample={connecting.sample}
               controllerRef={scenarioRequest}
               onLoad={connectReport}
               cancel={() => {
                 scenarioRequest.current?.abort();
                 setConnecting("");
-                setMessage(connecting);
+                setMessages((old) => [
+                  ...old,
+                  {
+                    role: "assistant",
+                    privatePlan: true,
+                    localOnly: true,
+                    text: l(
+                      "ยกเลิกการเชื่อมแล้วครับ คุยต่อได้เลย",
+                      "Connection cancelled. We can keep chatting.",
+                    ),
+                  },
+                ]);
               }}
               l={l}
             />

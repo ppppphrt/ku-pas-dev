@@ -4,6 +4,7 @@ import { api } from "../services/courseApi";
 export default function ConnectPlan({
   student,
   sample = false,
+  period,
   onLoad,
   cancel,
   l,
@@ -12,8 +13,10 @@ export default function ConnectPlan({
   useEffect(() => () => controllerRef.current?.abort(), [controllerRef]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [term, setTerm] = useState("");
-  const [year, setYear] = useState(String(new Date().getFullYear() + 543));
+  const [term, setTerm] = useState(period?.semester || "");
+  const [year, setYear] = useState(
+    period?.year || String(new Date().getFullYear() + 543),
+  );
   if (!sample && student?.enabled && !student.authenticated)
     return (
       <p>

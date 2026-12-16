@@ -319,6 +319,16 @@ export function advise(text, report, planned, previous, l) {
       });
     }
     const title = source.name + " (" + source.code + ")";
+    if (source.state === "passed" && grade === "F")
+      return result(
+        l(
+          title +
+            " มีผลผ่านแล้วในแผนของคุณครับ ถ้ากำลังสมมติว่าไม่ผ่าน ยังบอกจำนวนปีที่ต้องเรียนเพิ่มไม่ได้ ต้องดูรอบเปิดสอนและวิชาที่ต้องผ่านตัวนี้ก่อน",
+          title +
+            " is already passed in your record. A hypothetical failure alone cannot establish a graduation delay.",
+        ),
+        { code: source.code, grade: outcome },
+      );
     if (source.state === "passed")
       return result(
         l(
@@ -336,9 +346,23 @@ export function advise(text, report, planned, previous, l) {
     if (report.prerequisites_unavailable) {
       const avoid = [source.code];
       return result(
-        [title, prerequisiteNotice(l), suggest(report, planned, avoid, l)].join(
-          "\n\n",
-        ),
+        [
+          outcome === "F"
+            ? l(
+                "ถ้าได้ F ในวิชา " +
+                  title +
+                  " ยังสรุปไม่ได้ว่าต้องเรียนเพิ่มอีกปีครับ ถ้าเป็นวิชาบังคับ ให้เช็กรอบเปิดสอนครั้งถัดไปก่อน",
+                "If you fail " +
+                  title +
+                  ", check the next offering if it’s required. A full year of delay isn’t certain.",
+              )
+            : title,
+          prerequisiteNotice(l),
+          l(
+            "ถ้าอยากวางแผนต่อ ลองถามว่า “แล้วควรลงอะไรแทน” ได้เลยครับ",
+            "Ask what else you could take to explore other options.",
+          ),
+        ].join("\n\n"),
         { code: source.code, grade: outcome, avoid },
       );
     }

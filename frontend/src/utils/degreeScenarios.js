@@ -122,13 +122,19 @@ export function scenarioIntent(question) {
     /เรียน(?:เพิ่ม|ต่ออีก|เกิน).*ปี|เพิ่ม(?:อีก)?(?:หนึ่ง|1)?ปี|จบ(?:ช้า|ไม่ทัน|ทันไหม|เลื่อน)|เลื่อนจบ|ต้อง.*อีกปี|extra year|graduat.*(?:delay|late)|delay.*graduat/i.test(
       question,
     );
-  const impact = /กระทบ|affected courses?|impact|what.*happen/i.test(question);
+  const impact =
+    /เกิดอะไร|มีผลอะไร|กระทบ|affected courses?|impact|what.*happen/i.test(
+      question,
+    );
   const hypothetical = /ถ้า|สมมติ|จำลอง|what if|suppose/i.test(question);
-  const outcome = /ถอน|ดรอป|withdraw|\bdrop\b/i.test(question)
-    ? "W"
-    : /ได้\s*f\b|ติด\s*f\b|ติดเอฟ|สอบตก|\bfail(?:ed)?\b/i.test(question)
-      ? "F"
-      : null;
+  const outcome =
+    /ถอน|ดรอป|(?:ถ้า|สมมติ|ติด|ได้)\s*w\b|withdraw|\bdrop\b/i.test(question)
+      ? "W"
+      : /(?:ถ้า|สมมติ|ได้|ติด|เกรด)\s*(?:f\b|เอฟ)|(?:^|\s)f(?=\s|$)|สอบตก|\bfail(?:ed)?\b/i.test(
+            question,
+          )
+        ? "F"
+        : null;
   return {
     grade: hypothetical || impact || delay ? outcome : null,
     impact,
