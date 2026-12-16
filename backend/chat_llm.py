@@ -29,6 +29,11 @@ def turn_budget():
         _turn_deadline.reset(token)
 
 
+def time_left():
+    deadline = _turn_deadline.get()
+    return deadline - monotonic() if deadline is not None else TURN_BUDGET_SECONDS
+
+
 def compact_schema(value):
     if isinstance(value, dict):
         return {

@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import re
+from functools import cached_property
 from pathlib import Path
 
 from schemas import Course, Filters
@@ -42,6 +43,13 @@ def section_matches(section, filters):
 
 
 class Catalog:
+    @cached_property
+    def searchable_titles(self):
+        return "\n".join(
+            title.casefold() for course in self.courses if course["campus"] == "บางเขน"
+            for title in (course["subject_name_th"], course["subject_name_en"]) if title
+        )
+
     def __init__(self, path):
         source = Path(path)
         content = (

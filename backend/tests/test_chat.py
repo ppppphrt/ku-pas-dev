@@ -1318,3 +1318,88 @@ def test_interest_after_prompt_retains_day_and_exclusion():
         state = fast_search_plan("สนใจแนว" + topic, friday).state
         assert state.days == ["Fri"] and state.exclude_english
         assert state.interest == topic
+
+
+@pytest.mark.parametrize("topic,academic", [
+    ("คุยกับคนเยอะ ๆ", "การสื่อสารในที่สาธารณะ"),
+    ("เก็บเงินให้อยู่", "การวางแผนการเงิน"),
+    ("แต่งเพลงเอง", "การประพันธ์ดนตรี"),
+    ("เลี้ยงผึ้ง", "การเพาะเลี้ยงผึ้ง"),
+])
+def test_general_advice_uses_catalog_and_conversation(chat_client, monkeypatch, topic, academic):
+    import chat
+
+    monkeypatch.setenv("LLM_API_KEY", "test-only")
+    monkeypatch.setenv("LLM_MODEL", "test")
+    course = chat_client.app.state.catalog.by_code["001-61"]
+    course.update(subject_name_th=academic + "เบื้องต้น", subject_desc_th="เนื้อหาจากแค็ตตาล็อก")
+    history = [{"role": "user", "content": "ยังไม่มีพื้นฐานเลย"}]
+
+    def plan(messages, schema):
+        return {"state": {"interest": topic}, "related_terms": ["ไม่มีชื่อวิชานี้", academic]}
+
+    def advise(messages, *, brief):
+        context = json.loads(messages[-1]["content"])
+        assert brief and context["recent_turns"] == history
+        assert context["courses"][0]["description"] == course["subject_desc_th"]
+        assert context["filters"]["days"] == ["Mon", "Wed"]
+        return "ลองเริ่มจาก “" + context["courses"][0]["title"] + "” ครับ"
+
+    monkeypatch.setattr(chat.chat_llm, "structured", plan)
+    monkeypatch.setattr(chat.chat_llm, "complete", advise)
+    data = ask(chat_client, "อยากหัด" + topic, history=history, state={"days": ["Mon", "Wed"]}).json()
+    assert data["answer_engine"] == "llm-api"
+    assert data["state"]["interest"] == (topic if topic in academic else academic)
+    assert academic in data["message"]
+
+
+def test_planner_error_still_allows_hosted_answer(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    course = chat_client.app.state.catalog.by_code["001-61"]
+    course.update(subject_name_th="ดาราศาสตร์", subject_desc_th="การสังเกตดาว")
+
+    def malformed(*args):
+        raise json.JSONDecodeError("invalid", "", 0)
+
+    def advise(messages, *, brief):
+        context = json.loads(messages[-1]["content"])
+        assert context["courses"][0]["title"] == "ดาราศาสตร์"
+        return "ลองดูดาราศาสตร์ครับ มีเรื่องการสังเกตดาวด้วย"
+
+    monkeypatch.setattr(chat.chat_llm, "structured", malformed)
+    monkeypatch.setattr(chat.chat_llm, "complete", advise)
+    data = ask(chat_client, "อยากเรียนดาราศาสตร์").json()
+    assert data["answer_engine"] == "llm-api" and data["llm_failure"] is None
+    assert data["understanding_failure"]["reason"] == "invalid_json"
+    assert "สังเกตดาว" in data["message"]
+
+
+def test_title_ranking_keeps_versions_and_favors_introductory_course(chat_client):
+    catalog = chat_client.app.state.catalog
+    for course, title in zip(catalog.courses, [
+        "การถ่ายภาพขั้นสูง", "ศิลปะการถ่ายภาพ", "ศิลปะการถ่ายภาพ",
+        "พื้นฐานการถ่ายภาพ", "การถ่ายภาพทางชีววิทยา",
+    ], strict=True):
+        course["subject_name_th"] = title
+    data = ask(chat_client, "อยากเรียนเกี่ยวกับการถ่ายภาพ").json()
+    titles = [r["course"]["subject_name_th"] for r in data["results"]]
+    assert titles[0] == "พื้นฐานการถ่ายภาพ"
+    assert len(set(titles[:4])) == 4 and len(titles) == 5
+
+
+def test_unrequested_expansion_cannot_replace_day_filter(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+
+    def reply(messages, schema):
+        if "state" in schema["properties"]:
+            return {"state": {"interest": "วันจันทร์"}, "related_terms": ["Calculus"]}
+        return {"message": "ลองดูวิชาวันจันทร์ครับ"}
+
+    monkeypatch.setattr(chat.chat_llm, "structured", reply)
+    data = ask(chat_client, "วันจันทร์พอจะมีตัวเลือกบ้างหรือเปล่า").json()
+    assert data["state"]["days"] == ["Mon"]
+    assert data["state"]["interest"] == "" and data["results"]
