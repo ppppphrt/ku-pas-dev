@@ -1418,3 +1418,38 @@ def test_private_recommendation_filter(chat_client):
     assert filtered.headers["cache-control"] == "no-store"
     assert course["subject_code"] not in codes(filtered)
     assert ask(chat_client, question, omit_course_bases=["invalid"]).status_code == 422
+
+
+@pytest.mark.parametrize("request_text, start, end", [
+    ("ถ้าว่างแค่ช่วงบ่ายล่ะ มีตัวไหนบ้าง", "12:00", "17:00"),
+    ("แล้วถ้าเป็นช่วงเช้าล่ะ มีวิชาไหนบ้าง", "08:00", "12:00"),
+    ("what if only afternoon?", "12:00", "17:00"),
+])
+def test_period_followup_preserves_subject(request_text, start, end):
+    from chat import fast_search_plan
+
+    prior = ChatState(interest="ถ่ายภาพ", days=["Wed"])
+    state = fast_search_plan(request_text, prior).state
+    assert state.interest == prior.interest and state.days == prior.days
+    assert (state.start_time, state.end_time) == (start, end)
+    assert fast_search_plan("ช่วงเช้าหรือช่วงบ่าย", prior) is None
+
+
+@pytest.mark.parametrize("codes", [[], ["99999999-67"]])
+def test_empty_search_retries_invalid_json_and_validates_sources(chat_client, monkeypatch, codes):
+    import chat
+
+    calls = []
+    def structured(messages, schema):
+        calls.append(messages)
+        if len(calls) == 1:
+            raise json.JSONDecodeError("invalid", "", 0)
+        return {"message": "ยังไม่เจอหมู่ช่วงบ่าย ลองขยับเวลาเป็นช่วงเช้าได้ครับ", "course_codes": codes}
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    monkeypatch.setattr(chat.chat_llm, "structured", structured)
+    data = ask(chat_client, "ถ้าว่างแค่ช่วงบ่ายล่ะ มีตัวไหนบ้าง", state={"interest": "ถ่ายภาพ", "days": ["Wed"]},
+               history=[{"role": "assistant", "content": "stale recommendation"}]).json()
+    assert data["total_results"] == 0
+    assert len(calls) == 2 and all(len(messages) == 2 for messages in calls)
+    assert data["answer_engine"] == ("local-template" if codes else "llm-api")
