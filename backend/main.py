@@ -295,6 +295,7 @@ def create_app(
             "semantic_ready": c.semantic_ready,
             "demo_mode": demo,
             "enrollment_enabled": app.state.enrollments.enabled,
+            "grade_access_enabled": app.state.enrollments.grade_access_enabled,
             "student_login_enabled": ku_student_available(app),
             "min_credits": minimum,
             "max_credits": maximum,

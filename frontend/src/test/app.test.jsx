@@ -1227,11 +1227,14 @@ it("keeps private questions and grades out of search and clears the connected pl
         enrollment_enabled: true,
       }),
     ),
-    http.post(root + "/degree-plan/report", async ({ request }) => {
+    http.post(root + "/degree-plan/pilot", async ({ request }) => {
+      const { student_code, consent, ...period } = await request.json();
+      expect(student_code).toBe("6500000001");
+      expect(consent).toBe(true);
       header = request.headers.get("X-Enrollment-Key");
       return HttpResponse.json({
         sample: false,
-        period: await request.json(),
+        period,
         enrolled: [],
         groups: [],
         courses: [
@@ -1276,6 +1279,8 @@ it("keeps private questions and grades out of search and clears the connected pl
   await screen.findByRole("textbox", { name: "Ask about GE courses" });
   await user.type(input(), "ถ้าถอนคอม 1 จะเกิดอะไรขึ้น{enter}");
   await user.selectOptions(await screen.findByLabelText("Semester"), "2");
+  await user.type(screen.getByLabelText("10-digit student ID"), "6500000001");
+  await user.click(screen.getByRole("checkbox", { name: /Allow KU-PAS/ }));
   await user.type(screen.getByLabelText("Personal grade access code"), key);
   await user.click(screen.getByText("Use my plan"));
   await screen.findByText(/Private course/);
@@ -1290,7 +1295,7 @@ it("keeps private questions and grades out of search and clears the connected pl
   expect(calls[0].history).toEqual([]);
   expect(calls[0].omit_course_bases).toContain("01219117");
   expect(JSON.stringify(calls)).not.toMatch(
-    /Private course|Confidential|B\+|test-only|ถอนคอม/,
+    /6500000001|Private course|Confidential|B\+|test-only|ถอนคอม/,
   );
   await user.click(screen.getByText("Clear private data"));
   expect(screen.queryByText(/Private course/)).toBeNull();

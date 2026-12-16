@@ -5,6 +5,7 @@ from collections import defaultdict
 from typing import Literal
 
 from fastapi import Header, HTTPException, Request
+from pydantic import Field
 
 from enrollments import SemesterRequest, UpstreamError
 from ku_student import available as student_login_available
@@ -309,6 +310,11 @@ def demo_inputs(period):
     )
 
 
+class PilotLogin(SemesterRequest):
+    student_code: str = Field(pattern=r"^[0-9]{10}$")
+    consent: Literal[True]
+
+
 def install_routes(app):
     def report(period, student=None, track=None):
         catalog = app.state.catalog
@@ -339,6 +345,14 @@ def install_routes(app):
             ) from None
         except (ValueError, TypeError, KeyError):
             raise HTTPException(502, "The curriculum data is incomplete or invalid.") from None
+
+    @app.post("/degree-plan/pilot", tags=["Degree plan"])
+    def pilot_login(body: PilotLogin, key: str | None = Header(None, alias="X-Enrollment-Key", max_length=256)):
+        student = app.state.enrollments.student(key, degree_plan=True)
+        if body.student_code != student:
+            raise HTTPException(403, "Invalid or expired student access code.")
+        # Never forward a user-supplied identifier or extra fields to KU-EDU.
+        return report(SemesterRequest(academic_year=body.academic_year, semester=body.semester), student)
 
     @app.post("/degree-plan/report", tags=["Degree plan"])
     def private_report(period: SemesterRequest, key: str | None = Header(None, alias="X-Enrollment-Key", max_length=256)):

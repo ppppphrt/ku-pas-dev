@@ -56,7 +56,7 @@ function Workspace() {
   if (!ready) return <Loading text={t("Checking your session…")} />;
   return (
     <>
-      <TopBar />
+      <TopBar advisorLogin={metadata?.grade_access_enabled !== undefined} />
       {notice && (
         <p className="notice" role="status">
           {t(notice)}

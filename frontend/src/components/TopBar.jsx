@@ -3,7 +3,7 @@ import Icon from "./Icon";
 import { useLanguage } from "../hooks/useLanguage";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-export default function TopBar() {
+export default function TopBar({ advisorLogin }) {
   const { t, language, setLanguage } = useLanguage();
   const { user, logout, demoStudent, signOutDemo } = useAuth();
   const location = useLocation();
@@ -72,7 +72,9 @@ export default function TopBar() {
                 <button onClick={signOutDemo}>{t("Sign out")}</button>
               </>
             ) : (
-              <Link to="/login">{t("Try demo student")}</Link>
+              <Link to="/login">
+                {t(advisorLogin ? "Sign in" : "Try demo student")}
+              </Link>
             )
           ) : user ? (
             <>

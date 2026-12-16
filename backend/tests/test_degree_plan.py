@@ -75,7 +75,22 @@ def test_report_limits_student_scope_and_applies_rules(client, monkeypatch):
     assert fetch(KEY, {**PERIOD, "student_code": "6500000002"}).status_code == 422
     assert not calls
 
-    response = fetch(KEY)
+    def pilot(student, key=KEY, consent=True):
+        return client.post("/degree-plan/pilot", json={
+            **PERIOD, "student_code": student, "consent": consent,
+        }, headers={"X-Enrollment-Key": key})
+
+    assert client.get("/metadata").json()["grade_access_enabled"]
+    assert pilot("6500000002").status_code == 403
+    assert pilot(STUDENT, LEGACY).status_code == 403
+    assert pilot(STUDENT, consent=False).status_code == 422
+    assert not calls
+    response = pilot(STUDENT)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert STUDENT not in response.text
+    calls.clear()
+    assert fetch(KEY).json() == response.json()
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert STUDENT not in response.text and "synthetic-token" not in response.text
@@ -157,3 +172,16 @@ def test_ske_demo_follows_both_curriculum_plans_without_catalog_credits(client):
         assert ("01219490" in course_by_code) == (track == "coop")
         assert ("01219399" in course_by_code) == (track == "exchange")
     assert client.post("/degree-plan/demo?track=invalid", json=PERIOD).status_code == 422
+
+
+def test_grade_availability_requires_active_scoped_grant(client):
+    service = client.app.state.enrollments
+    service.username = service.password = "synthetic"
+    now = datetime.now(UTC)
+    service.grants = {
+        "expired": (STUDENT, now - timedelta(days=1), True),
+        "enrollment": (STUDENT, now + timedelta(days=1), False),
+    }
+    metadata = client.get("/metadata").json()
+    assert metadata["enrollment_enabled"] and not metadata["grade_access_enabled"]
+    assert STUDENT not in json.dumps(metadata)

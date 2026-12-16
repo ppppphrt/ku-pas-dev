@@ -123,7 +123,11 @@ export default function ChatPage() {
   const timetable = useTimetable();
   return (
     <Conversation
-      key={timetable.student?.authenticated ? "ku" : "guest"}
+      key={
+        String(timetable.student?.authenticated) +
+        "-" +
+        timetable.student?.revision
+      }
       timetable={timetable}
     />
   );
@@ -132,11 +136,13 @@ export default function ChatPage() {
 function Conversation({ timetable }) {
   const { t, language } = useLanguage();
   const l = (th, en) => (language === "th" ? th : en);
-  const [report, setReport] = useState(null);
+  const report = timetable.student?.plan;
   const [connecting, setConnecting] = useState("");
   const [fitChat, setFitChat] = useState(false);
   const accessEnabled = Boolean(
-    timetable.student?.enabled || timetable.metadata.enrollment_enabled,
+    timetable.student?.enabled ||
+    (timetable.metadata.grade_access_enabled ??
+      timetable.metadata.enrollment_enabled),
   );
   const privateItems = report
     ? registrationItems({ ...report.period, courses: report.enrolled })
@@ -207,7 +213,7 @@ function Conversation({ timetable }) {
   function resetChat() {
     scenarioRequest.current?.abort();
     setConnecting("");
-    setReport(null);
+    if (report) timetable.student.clearPlan();
     setFitChat(false);
     setState(initial);
     setMessages([]);
@@ -218,11 +224,6 @@ function Conversation({ timetable }) {
     setNotice("");
     setConversationId(crypto.randomUUID());
   }
-  useEffect(() => {
-    if (!report) return;
-    const timer = setTimeout(resetChat, 15 * 60 * 1000);
-    return () => clearTimeout(timer);
-  }, [report]);
 
   function privateReply(text, result) {
     setMessages((old) => [
@@ -239,7 +240,7 @@ function Conversation({ timetable }) {
 
   function connectReport(data) {
     const result = advise(connecting, data, planned, null, l);
-    setReport(data);
+    timetable.student.setPlan(data);
     privateReply(connecting, result);
     setConnecting("");
   }
@@ -440,6 +441,16 @@ function Conversation({ timetable }) {
 
   async function send(text = message, displayText = text) {
     if (!text.trim() || pending.current || connecting) return;
+    if (/(?:^|[^0-9])[0-9]{10}(?![0-9])|[A-Za-z0-9_-]{40,}/.test(text)) {
+      setMessage("");
+      setError(
+        l(
+          "กรุณากรอกรหัสนิสิตและรหัสเข้าถึงในหน้าเข้าสู่ระบบเท่านั้นครับ",
+          "Enter student IDs and access codes only on the sign-in page.",
+        ),
+      );
+      return;
+    }
     const last = messages.at(-1);
     const parsed = command(
       text,
@@ -500,7 +511,8 @@ function Conversation({ timetable }) {
       !cmd &&
       explicitPlan &&
       !accessEnabled &&
-      timetable.metadata.enrollment_enabled === false &&
+      (timetable.metadata.grade_access_enabled ??
+        timetable.metadata.enrollment_enabled) === false &&
       !sampleRequested(text) &&
       !last?.scenario?.track
     ) {
@@ -733,7 +745,7 @@ function Conversation({ timetable }) {
   }
   if (
     geMode === "fit" &&
-    timetable.registeredItems?.some((item) => !item.section.schedule_complete)
+    registered.some((item) => !item.section.schedule_complete)
   )
     return (
       <main id="main" className="container">
@@ -745,7 +757,7 @@ function Conversation({ timetable }) {
         <Link to="/timetable">{t("Timetable Planner")}</Link>
       </main>
     );
-  if (geMode === "fit" && timetable.ready && !timetable.items.length)
+  if (geMode === "fit" && timetable.ready && !effectiveItems.length)
     return (
       <main id="main" className="container">
         <h1>{t("Find GE around your timetable")}</h1>
@@ -953,6 +965,51 @@ function Conversation({ timetable }) {
           className="chat-conversation"
           aria-label={t("บทสนทนาค้นหา GE")}
         >
+          {report && (
+            <div className="plan-status">
+              <div>
+                <strong>
+                  {report.sample
+                    ? l(
+                        "แผนตัวอย่าง · เกรดสมมติ",
+                        "Sample plan · fictional grades",
+                      )
+                    : l("เชื่อมผลการเรียนแล้ว", "Academic record connected")}
+                </strong>
+                <div>
+                  {report.program} · {l("เทอม ", "Term ")}
+                  {report.period.semester}/{report.period.academic_year}
+                </div>
+                <div>
+                  {l("ผ่านแล้ว ", "Passed ")}
+                  {report.completed_bases?.length ??
+                    report.courses.filter((c) => c.state === "passed").length}
+                  {l(" วิชา · ลงไว้ ", " courses · enrolled ")}
+                  {report.enrolled.length}
+                  {l(" วิชา", " courses")}
+                  {Number.isFinite(report.remaining) &&
+                    l(
+                      " · เหลือตามแผน " + report.remaining + " หน่วยกิต",
+                      " · " + report.remaining + " credits remaining",
+                    )}
+                </div>
+                {(report.review_codes?.length > 0 ||
+                  report.requirements_incomplete) && (
+                  <small>
+                    {l(
+                      "บางวิชาต้องตรวจสอบกับหลักสูตรเพิ่มเติม",
+                      "Some requirements need review.",
+                    )}
+                  </small>
+                )}
+              </div>
+              <button onClick={resetChat}>
+                {report.sample
+                  ? l("ออกจากตัวอย่าง", "Exit sample")
+                  : l("ล้างข้อมูลส่วนตัว", "Clear private data")}
+              </button>
+            </div>
+          )}
           {!messages.length && !connecting && (
             <div className="chat-intro">
               <div className="chat-avatar">
@@ -960,7 +1017,30 @@ function Conversation({ timetable }) {
                 <span aria-hidden="true">✦</span>
               </div>
               {geMode && <Link to="/">{t("Back to choices")}</Link>}
-              <h1>{t("หาวิชาที่ใช่ ในเวลาที่ชอบ")}</h1>
+              <h1>
+                {report
+                  ? l("เทอมนี้วางแผนยังไงดี", "Plan your semester")
+                  : t("หาวิชาที่ใช่ ในเวลาที่ชอบ")}
+              </h1>
+              {report ? (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    send(
+                      l("เทอมนี้ควรลงอะไรดี", "What should I take this term?"),
+                    )
+                  }
+                >
+                  {l("แนะนำวิชาที่ยังขาด", "Suggest courses I still need")}
+                </button>
+              ) : (
+                <Link className="button" to="/login">
+                  {l(
+                    "เข้าสู่ระบบเพื่อดูแผนของฉัน",
+                    "Sign in for personal advice",
+                  )}
+                </Link>
+              )}
               <p>
                 {t(
                   "เล่าความสนใจของคุณ แล้วให้ Chat GE ช่วยค้นหาและวางแผนตารางเรียน",
@@ -1292,15 +1372,6 @@ function Conversation({ timetable }) {
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-          {report && (
-            <div className="plan-status">
-              {l("ใช้แผนส่วนตัว เทอม ", "Personal plan, term ")}
-              {report.period.semester}/{report.period.academic_year}{" "}
-              <button disabled={busy} onClick={resetChat}>
-                {l("ล้างข้อมูลส่วนตัว", "Clear private data")}
-              </button>
             </div>
           )}
           {connecting && (

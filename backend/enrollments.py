@@ -103,6 +103,13 @@ class EnrollmentService:
     def enabled(self):
         return self.has_service_account and bool(self.grants)
 
+    @property
+    def grade_access_enabled(self):
+        now = datetime.now(UTC)
+        return self.has_service_account and any(
+            allowed and expiry > now for _, expiry, allowed in self.grants.values()
+        )
+
     def student(self, key, *, degree_plan=False):
         if not self.enabled:
             raise HTTPException(503, "Enrollment lookup is not configured.")

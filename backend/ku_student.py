@@ -87,7 +87,7 @@ class KUStudentLogin:
             return None
         return session
 
-    def authorize(self):
+    def authorize(self, chat=False):
         state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         query = dict(
@@ -98,7 +98,7 @@ class KUStudentLogin:
             query["scope"] = self.scope
         response = RedirectResponse(f"{self.authorize_url}?{urlencode(query)}", 303)
         clear_cookie(response, STUDENT_COOKIE)
-        set_cookie(response, LOGIN_COOKIE, self.encode({"state": state, "verifier": verifier}, "student-login", LOGIN_SECONDS), LOGIN_SECONDS)
+        set_cookie(response, LOGIN_COOKIE, self.encode({"state": state, "verifier": verifier, "chat": chat}, "student-login", LOGIN_SECONDS), LOGIN_SECONDS)
         return response
 
     def exchange(self, code, verifier):
@@ -162,10 +162,10 @@ def install_routes(app):
         return {"authenticated": bool(authenticated), "expires_at": authenticated["exp"] if authenticated else None}
 
     @app.get("/ku-student/login", tags=["KU student"])
-    def sign_in():
+    def sign_in(chat: bool = False):
         if not available(app):
             raise HTTPException(503, "University student sign-in is not configured.")
-        return app.state.ku_student.authorize()
+        return app.state.ku_student.authorize(chat)
 
     @app.get("/ku-student/callback", tags=["KU student"])
     def callback(request: HttpRequest):
@@ -187,7 +187,7 @@ def install_routes(app):
             student = login.exchange(code, transaction["verifier"])
         except (KeyError, TypeError, ValueError, OSError):
             return response
-        response.headers["Location"] = "/degree-plan"
+        response.headers["Location"] = "/login" if transaction.get("chat") else "/degree-plan"
         set_cookie(response, STUDENT_COOKIE, login.encode({"sub": student}, "student", SESSION_SECONDS), SESSION_SECONDS)
         return response
 
