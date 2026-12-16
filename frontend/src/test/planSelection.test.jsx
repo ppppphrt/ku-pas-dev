@@ -262,17 +262,15 @@ it("distinguishes missing data from timetable conflicts and omits circular self 
 it("uses ordinal context for free-form edits, never shares the record or saves without confirmation", async () => {
   window.history.replaceState({}, "", "/login");
   localStorage.setItem("ku-language", "th");
-  const get = vi
-    .spyOn(api, "get")
-    .mockResolvedValue({
-      data: {
-        dataset_version: "test",
-        faculties: [],
-        planner_enabled: true,
-        grade_access_enabled: true,
-        max_credits: 22,
-      },
-    });
+  const get = vi.spyOn(api, "get").mockResolvedValue({
+    data: {
+      dataset_version: "test",
+      faculties: [],
+      planner_enabled: true,
+      grade_access_enabled: true,
+      max_credits: 22,
+    },
+  });
   const prompts = [],
     checks = [];
   const decisions = [
@@ -336,5 +334,48 @@ it("uses ordinal context for free-form edits, never shares the record or saves w
     post.mockRestore();
     sessionStorage.clear();
     localStorage.clear();
+  }
+});
+
+it("recovers from a planner timeout without guessing a course or losing the pending list", async () => {
+  const { plannerReply } = await import("../utils/plannerConversation");
+  const mock = vi.spyOn(api, "post").mockImplementation(async (path) => {
+    if (path === "/chat/planner")
+      return {
+        data: { action: "unavailable", failure: { reason: "timeout" } },
+      };
+    if (path === "/timetable/validate") return { data: { conflicts: [] } };
+    throw Error("unexpected route");
+  });
+  try {
+    const send = (text, last) =>
+      plannerReply({
+        text,
+        language: "th",
+        last,
+        report,
+        planned: [],
+        l: th,
+        table: { items: [], metadata: { max_credits: 22 } },
+        required: true,
+      });
+    const start = await send("ขอให้ช่วยจัดตารางเทอมหน้าที");
+    expect(start.text).toContain("AI ตอบไม่ทัน");
+    expect(start.action).toBeUndefined();
+    const choices = await send("ช่วยเลือกให้", start);
+    expect(choices.scenario.list).toHaveLength(3);
+    const failed = await send("ไม่เอาตัวที่เรียนไกล", choices);
+    expect(failed.text).toContain("ยังเก็บรายการเดิม");
+    expect(failed.action).toBeUndefined();
+    const result = await send("1, 3", failed);
+    expect(result.scenario.selected).toEqual([0, 2]);
+    expect(result.action.kind).toBe("confirm");
+    expect(
+      mock.mock.calls.every(
+        ([url]) => url === "/chat/planner" || url === "/timetable/validate",
+      ),
+    ).toBe(true);
+  } finally {
+    mock.mockRestore();
   }
 });

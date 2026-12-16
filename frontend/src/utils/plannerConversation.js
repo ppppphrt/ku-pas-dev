@@ -1,8 +1,8 @@
 import { api } from "../services/courseApi";
 import { alternativesFor } from "./adviser";
-import { runCommand } from "./chatActions";
+import { command, runCommand } from "./chatActions";
 import { dayNames } from "./planAnswer";
-import { selectionAnswer } from "./planSelection";
+import { planSelection, selectionAnswer } from "./planSelection";
 import { planPrompt } from "./planConversation";
 import { fitsLimits } from "./scheduling";
 import { refs } from "./timetable";
@@ -145,6 +145,46 @@ export function planFromRecord(
   };
 }
 
+// If inference times out, only accept existing unambiguous UI commands.
+// Never reinterpret arbitrary prose as a course name or commit a pending write.
+function recoverTurn(input, scenario, l) {
+  const notice = l(
+    "AI ตอบไม่ทันครับ ตอนนี้ใช้ข้อมูลตารางโดยตรง",
+    "AI timed out. Using timetable data directly.",
+  );
+  const fallback = { message: notice, limits: input.limits };
+  const cmd = command(input.message, { kind: "collect", action: "plan" });
+  const selection = planSelection(input.message, scenario);
+  if (
+    selection?.kind === "selection" &&
+    selection.indices?.length &&
+    selection.indices.every((i) => scenario?.list?.[i])
+  )
+    return {
+      ...fallback,
+      action: "select",
+      indices: selection.indices.map((i) => i + 1),
+    };
+  if (cmd?.kind === "suggestPlan") return { ...fallback, action: "suggest" };
+  if (cmd?.kind === "plan" && /^\d{8}(?:-\d{2})?$/.test(cmd.arg))
+    return { ...fallback, action: "lookup", courses: [cmd.arg] };
+  let help = l(
+    "ส่งรหัสวิชาที่อยากลง หรือพิมพ์ “ช่วยเลือกให้” เพื่อดูวิชาจากแผนได้เลยครับ",
+    "Send a course code or type “choose for me” to use your plan.",
+  );
+  if (input.stage === "opening")
+    help = l(
+      "มีวิชาที่อยากลงไหมครับ? ส่งรหัสวิชาหรือให้ผมช่วยเลือกจากแผนได้เลย",
+      "Do you have a course code, or should I use your degree plan?",
+    );
+  if (input.choices.length)
+    help = l(
+      "ยังเก็บรายการเดิมไว้ครับ พิมพ์เลขข้อที่อยากได้ทั้งหมด เช่น 1, 2 หรือส่งคำขอเดิมอีกครั้งได้เลย",
+      "I kept your list. Enter the option numbers you want or retry your request.",
+    );
+  return { ...fallback, action: "ask", message: notice + "\n" + help };
+}
+
 export async function plannerReply({
   text,
   language,
@@ -175,13 +215,28 @@ export async function plannerReply({
   try {
     ({ data: decision } = await api.post("/chat/planner", input, {
       signal,
-      timeout: 55000,
+      timeout: required ? 55000 : 9000,
     }));
-  } catch {
-    return required ? clarify() : null;
+  } catch (error) {
+    if (signal?.aborted) return null;
+    decision = {
+      action: "unavailable",
+      failure: {
+        reason: error.code === "ECONNABORTED" ? "timeout" : "connection_error",
+      },
+    };
   }
-  if (decision.action === "unavailable")
-    return required || decision.engine === "private" ? clarify() : null;
+  if (decision.action === "unavailable") {
+    if (decision.engine === "private") return clarify();
+    if (!required) return null;
+    if (
+      !["timeout", "connection_error", "provider_http_error"].includes(
+        decision.failure?.reason,
+      )
+    )
+      return clarify();
+    decision = recoverTurn(input, last?.scenario, l);
+  }
   if (decision.action === "other") return null;
   const { action, indices, limits, message } = decision;
   const planner = {
