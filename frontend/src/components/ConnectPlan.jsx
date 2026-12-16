@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { api } from "../services/courseApi";
 
 export default function ConnectPlan({
@@ -11,6 +11,7 @@ export default function ConnectPlan({
   controllerRef,
 }) {
   useEffect(() => () => controllerRef.current?.abort(), [controllerRef]);
+  const accessHint = useId();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [term, setTerm] = useState(period?.semester || "");
@@ -108,26 +109,33 @@ export default function ConnectPlan({
               "Choose the term to assess. We use earlier grades and this term’s enrollment. Credentials and grades stay out of AI prompts.",
             )}
       </p>
-      <label>
-        {l("ปีการศึกษา พ.ศ.", "Academic year (BE)")}{" "}
-        <input
-          type="number"
-          min="2500"
-          max="2700"
-          required
-          value={year}
-          onChange={(e) => setYear(e.target.value)}
-        />
-      </label>
-      <label>
-        {l("ภาคเรียน", "Semester")}{" "}
-        <select required value={term} onChange={(e) => setTerm(e.target.value)}>
-          <option value="">{l("เลือกเทอม", "Select term")}</option>
-          <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="3">{l("ฤดูร้อน", "Summer")}</option>
-        </select>
-      </label>
+      <div className="plan-period">
+        <label>
+          {l("ปีการศึกษา พ.ศ.", "Academic year (BE)")}{" "}
+          <input
+            type="number"
+            inputMode="numeric"
+            min="2500"
+            max="2700"
+            required
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+          />
+        </label>
+        <label>
+          {l("ภาคเรียน", "Semester")}{" "}
+          <select
+            required
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          >
+            <option value="">{l("เลือกเทอม", "Select term")}</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">{l("ฤดูร้อน", "Summer")}</option>
+          </select>
+        </label>
+      </div>
       {pilot && (
         <>
           <label>
@@ -147,12 +155,13 @@ export default function ConnectPlan({
               type="password"
               autoComplete="off"
               name="access"
+              aria-describedby={accessHint}
               minLength={32}
               maxLength={256}
               required
             />
           </label>
-          <small>
+          <small id={accessHint}>
             {l(
               "ใช้รหัสที่ได้รับจากผู้ดูแลโครงการ กรุณาอย่าใส่รหัสผ่าน KU หรือส่งรหัสในแชต",
               "Use the code issued by the pilot administrator. Keep your KU password and codes out of chat.",
@@ -171,17 +180,19 @@ export default function ConnectPlan({
           </span>
         </label>
       )}
-      <button type="submit" disabled={loading} className="primary">
-        {loading
-          ? l("กำลังโหลด…", "Loading…")
-          : sample
-            ? l("ลองแชตด้วยแผนตัวอย่าง", "Chat with sample plan")
-            : l("ใช้แผนของฉัน", "Use my plan")}
-      </button>
-      <button type="button" onClick={cancel}>
-        {l("ยกเลิก", "Cancel")}
-      </button>
       {error && <p role="alert">{error}</p>}
+      <div className="plan-actions">
+        <button type="submit" disabled={loading} className="primary">
+          {loading
+            ? l("กำลังโหลด…", "Loading…")
+            : sample
+              ? l("ลองแชตด้วยแผนตัวอย่าง", "Chat with sample plan")
+              : l("ใช้แผนของฉัน", "Use my plan")}
+        </button>
+        <button type="button" onClick={cancel}>
+          {l("ยกเลิก", "Cancel")}
+        </button>
+      </div>
     </form>
   );
 }

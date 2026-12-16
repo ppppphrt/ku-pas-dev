@@ -159,19 +159,19 @@ export default function AccountPage({ register = false }) {
                   </p>
                 )
               )}
-              <button
-                onClick={() => {
-                  request.current?.abort();
-                  setSample(!sample);
-                }}
-              >
-                {sample
-                  ? l("กลับไปหน้าเข้าสู่ระบบ", "Back to sign-in")
-                  : l("ลองแผนการเรียนด้วยเกรดสมมติ", "Try fictional grades")}
-              </button>
-              <Link className="button" to="/">
-                {t("Continue as guest")}
-              </Link>
+              <div className="advisor-alternatives">
+                <button
+                  onClick={() => {
+                    request.current?.abort();
+                    setSample(!sample);
+                  }}
+                >
+                  {sample
+                    ? l("กลับไปหน้าเข้าสู่ระบบ", "Back to sign-in")
+                    : l("ลองแผนการเรียนด้วยเกรดสมมติ", "Try fictional grades")}
+                </button>
+                <Link to="/">{t("Continue as guest")}</Link>
+              </div>
               <details>
                 <summary>
                   {l("ทดลองนำเข้าตารางเรียน", "Try a sample timetable")}

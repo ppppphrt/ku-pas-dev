@@ -381,91 +381,148 @@
   overflow-wrap: anywhere;
 }
 
-.plan-connect,
-.plan-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.plan-status,
+.plan-connect {
   gap: 0.75rem;
   padding: 1rem;
   border: 1px solid #92bdbe;
   border-radius: 1rem;
   background: var(--surface, white);
 }
-.plan-connect p {
-  flex-basis: 100%;
-  margin: 0;
-}
-.plan-connect label {
-  display: grid;
-  gap: 0.25rem;
-  max-width: 100%;
-  min-width: 0;
-}
-.plan-connect input,
-.plan-connect select {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0.5rem;
-  border: 1px solid #779698;
-  border-radius: 0.5rem;
-  font: inherit;
-}
 .plan-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
 }
-@media (max-width: 560px) {
-  .plan-connect label {
-    width: 100%;
-  }
-  .plan-connect {
-    max-height: 50dvh;
-    overflow: auto;
-  }
+
+/* The same form is embedded in chat and on the account page. */
+.plan-connect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.plan-connect p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.plan-period {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+.plan-connect label {
+  min-width: 0;
+  gap: 0.25rem;
+}
+.plan-connect input:not([type="checkbox"]),
+.plan-connect select {
+  min-height: 46px;
+  padding: 0.5rem 0.75rem;
+  border-color: #779698;
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--teal);
+}
+.plan-connect small {
+  margin-top: -0.375rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.plan-connect label.plan-consent {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+.plan-connect .plan-consent input {
+  margin: 0.125rem 0 0;
+  flex: none;
+}
+.plan-actions,
+.advisor-alternatives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.plan-actions .primary {
+  flex: 1 1 12rem;
+}
+.plan-connect [role="alert"],
+.advisor-login [role="alert"] {
+  color: #842119;
+  font-weight: 600;
 }
 .advisor-login {
-  max-width: 620px;
+  max-width: 580px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-width: 0;
   align-self: start;
+  padding: clamp(1rem, 4vw, 2rem);
+  border-radius: 1rem;
+  box-shadow: none;
 }
 .advisor-login h1,
 .advisor-login p {
   margin: 0;
 }
+.advisor-login h1 {
+  font-size: clamp(1.5rem, 4vw, 1.875rem);
+  line-height: 1.35;
+  letter-spacing: normal;
+}
 .advisor-login .plan-connect {
-  max-height: none;
+  gap: 1rem;
   padding: 0;
   border: 0;
 }
-.advisor-login .plan-connect label {
-  flex: 1 1 42%;
+.advisor-login .button {
+  text-align: center;
 }
-.plan-connect label.plan-consent {
-  display: flex;
-  flex-basis: 100%;
-  align-items: flex-start;
-  gap: 0.75rem;
-  font-weight: 400;
+.advisor-alternatives {
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
 }
-.plan-connect .plan-consent input {
-  min-height: 0;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  accent-color: var(--teal);
-}
+.advisor-alternatives a,
 .advisor-login summary {
-  cursor: pointer;
+  padding-block: 0.625rem;
   color: var(--teal);
+  cursor: pointer;
+  font-weight: 600;
+}
+.advisor-login details {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-top: -0.5rem;
+}
+.advisor-login details p {
+  margin-bottom: 0.75rem;
 }
 @media (max-width: 560px) {
-  .advisor-login .plan-connect label {
-    flex-basis: 100%;
+  .chat-conversation .plan-connect {
+    max-height: 50dvh;
+    overflow: auto;
   }
-  .advisor-login {
-    padding: 1rem;
+  .advisor-alternatives {
+    display: grid;
+    gap: 0.25rem;
+    justify-content: stretch;
+    text-align: center;
+  }
+  .advisor-login details {
+    text-align: center;
+  }
+  .plan-actions button {
+    flex-grow: 1;
   }
 }
