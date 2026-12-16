@@ -130,6 +130,7 @@ def create_app(
                     ("disabled", "disabled"),
                     ("certificate", "tls"),
                 ) if marker in str(error).lower()), "unknown")
+                app.state.catalog_error_category = reason
                 log.error("db_main load failed (%s) reason=%s", type(error).__name__, reason)
                 if (
                     allow_catalog_fallback and demo and isinstance(error, OperationalError)
@@ -139,6 +140,7 @@ def create_app(
                 return
             prepare_semantic(loaded)
             app.state.ge = ge
+            app.state.catalog_error_category = None
             app.state.data_error = None
             app.state.catalog = loaded
         finally:
@@ -150,6 +152,7 @@ def create_app(
         app.state.ku_student = KUStudentLogin()
         app.state.catalog = None
         app.state.data_error = None
+        app.state.catalog_error_category = None
         app.state.ge = None
         app.state.accounts = None if demo else Accounts(database_path, os.getenv("JWT_SECRET"))
         if db_main_dsn:
@@ -274,6 +277,7 @@ def create_app(
         return {
             "status": "ok" if c and not app.state.data_error else "degraded",
             "catalog_fallback": bool(c and c.metadata.get("catalog_fallback")),
+            "catalog_error_category": app.state.catalog_error_category,
             "courses_loaded": len(c.courses) if c else 0,
             "semantic_ready": bool(c and c.semantic_ready),
             "detail": app.state.data_error or (c.semantic_error if c else None),

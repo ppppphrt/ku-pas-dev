@@ -1,7 +1,13 @@
 """Build the catalog and GE index from a consistent, read-only db_main snapshot."""
 
+import gzip
+import hashlib
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 from urllib.parse import urlsplit
+from zlib import error as ZlibError
 
 import psycopg
 from psycopg.rows import dict_row
@@ -35,6 +41,55 @@ def catalog_provenance(batch):
     }
 
 
+@lru_cache(maxsize=128)
+def _jsonb_order(keys):
+    return sorted(keys, key=lambda key: (len(key.encode()), key.encode()))
+
+
+def _jsonb_object(row):
+    # Match PostgreSQL jsonb text ordering. Any serialization difference is a cache miss.
+    return {key: row[key] for key in _jsonb_order(tuple(row))}
+
+
+def _seed_cache():
+    """Reconstruct only the immutable course array used by bootstrap_db_main."""
+    path = Path(__file__).parent / "data/catalog.json.gz"
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as source:
+            payload = json.load(source, object_hook=_jsonb_object)
+        courses = [c for c in payload["courses"] if c["campus"] == BANGKHEN]
+        for course in courses:
+            course["sections"] = [s for s in course["sections"] if s["campus"] == BANGKHEN]
+        return courses, hashlib.sha256(json.dumps(courses, ensure_ascii=False).encode()).hexdigest()
+    except (OSError, EOFError, ZlibError, TypeError, KeyError, ValueError):
+        return None, None
+
+
+def _load_seed(connection):
+    # Always read the live row. Only omit the large array when Postgres verifies
+    # its exact bytes. No version-only shortcut, writes, extensions or extra grants.
+    cached, digest = _seed_cache()
+    seed = connection.execute(
+        """
+        SELECT catalog->'metadata' AS metadata, ge, master_names,
+               CASE WHEN %s::text IS NOT NULL AND
+                    encode(sha256(convert_to((catalog->'courses')::text, 'UTF8')), 'hex') = %s
+                    THEN NULL ELSE catalog->'courses' END AS courses,
+               jsonb_typeof(catalog->'courses') AS courses_type
+        FROM catalog.kupas_snapshot WHERE singleton
+        """, (digest, digest),
+    ).fetchone()
+    if not seed or seed["courses_type"] != "array" or not isinstance(seed["metadata"], dict):
+        raise ValueError("Missing or malformed db_main seed")
+    hit = seed["courses"] is None
+    catalog = Catalog.from_payload({
+        "metadata": seed["metadata"], "courses": cached if hit else seed["courses"],
+    })
+    catalog.metadata["catalog_read"] = "postgres-verified-cache" if hit else "postgres-full"
+    ge = GEExport.model_validate(seed["ge"])
+    return catalog, GEData.from_export(catalog, ge, course_names() | seed["master_names"])
+
+
 def load_db_main(dsn, batch_sha=None):
     with psycopg.connect(dsn, connect_timeout=5, row_factory=dict_row) as connection:
         connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -55,14 +110,7 @@ def load_db_main(dsn, batch_sha=None):
         ).fetchone()
         if batch is None:
             if batch_sha is None:
-                seed = connection.execute(
-                    "SELECT catalog, ge, master_names FROM catalog.kupas_snapshot WHERE singleton"
-                ).fetchone()
-                if seed:
-                    catalog = Catalog.from_payload(seed["catalog"])
-                    ge = GEExport.model_validate(seed["ge"])
-                    names = course_names() | seed["master_names"]
-                    return catalog, GEData.from_export(catalog, ge, names)
+                return _load_seed(connection)
             raise ValueError("No matching Bangkhen catalog batch in db_main")
 
         params = {"sha": batch["sha256"], "campus": BANGKHEN}

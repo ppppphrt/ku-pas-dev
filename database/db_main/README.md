@@ -54,3 +54,22 @@ Its SHA-256 matches the deployed snapshot's schedule workbook. It contains one
 schedule sheet with section IDs, times and weekday flags. No academic period
 appears in its columns or custom properties.
 [KU Drive share](https://kudrive.ku.ac.th/index.php/s/s8ccWBcJLGAGDaT)
+
+### Catalog transfer and recovery
+
+When no imported Bangkhen batch exists, the reader checks the live singleton in
+`catalog.kupas_snapshot` inside the read-only transaction. PostgreSQL returns metadata,
+GE data and master names. It also compares the SHA-256 of the UTF-8 JSONB text of
+the course array against the local bootstrap array. An exact match lets the client
+reuse those bytes (`catalog_read=postgres-verified-cache`). A different hash or a
+missing local cache fetches the complete array (`postgres-full`). Imported batches
+continue to take priority. No permissions, database writes or extensions are required.
+
+During an operational failure the public demo may temporarily return
+`catalog_fallback=true`. Check `/api/health` for the sanitized
+`catalog_error_category` and the database provider for the specific limit. After the
+provider restores service, request `/api/metadata` to trigger a retry (15-second
+per-instance cooldown). Check `catalog_backend=db_main` and confirm
+`catalog_fallback=false` on `/api/health`. Reload old browser tabs after the
+dataset changes. The bootstrap dataset is a workbook snapshot, so a healthy
+connection alone does not establish current-term enrollment or seat availability.

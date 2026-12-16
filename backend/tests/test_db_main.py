@@ -25,6 +25,7 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
     with TestClient(create_app(semantic=False, demo=True)) as client:
         metadata = client.get("/metadata").json()
         assert metadata["catalog_backend"] == "db_main"
+        assert metadata["catalog_read"] == "postgres-verified-cache"
         assert metadata["dataset_version"].startswith("db-main-seed-v1:")
         assert metadata["counts"]["subject_rows"] > 0
         response = client.post("/chat?quick=true", json={
@@ -41,6 +42,20 @@ def test_db_main_serves_bangkhen_catalog_and_approved_ge(monkeypatch):
         })
         lookup.raise_for_status()
         assert "พื้นฐานพฤกษศาสตร์ (00000005-67)" in lookup.json()["message"]
+
+    # Change a course without updating the version. A version-only cache would serve stale data.
+    with psycopg.connect(ADMIN_DSN) as connection:
+        connection.execute("""
+            UPDATE catalog.kupas_snapshot SET catalog =
+                jsonb_set(catalog, '{courses,0,subject_name_th}', to_jsonb('ฐานข้อมูลทดสอบ'::text))
+        """)
+    live, _ = db_main.load_db_main(dsn)
+    assert live.metadata["catalog_read"] == "postgres-full"
+    assert live.courses[0]["subject_name_th"] == "ฐานข้อมูลทดสอบ"
+    with monkeypatch.context() as patch:
+        patch.setattr(db_main, "_seed_cache", lambda: (None, None))
+        uncached, _ = db_main.load_db_main(dsn)
+        assert uncached.courses[0]["subject_name_th"] == "ฐานข้อมูลทดสอบ"
 
     with psycopg.connect(ADMIN_DSN) as connection:
         connection.execute("""
@@ -145,7 +160,8 @@ def test_catalog_recovers_after_transient_startup_failure(monkeypatch):
         assert len(calls) == 2
 
 
-def test_public_demo_serves_backup_then_recovers(monkeypatch):
+@pytest.mark.parametrize("reason, category", [("connection refused", "refused"), ("quota exceeded", "quota")])
+def test_public_demo_serves_backup_then_recovers(monkeypatch, reason, category):
     from types import SimpleNamespace
 
     import main
@@ -156,7 +172,7 @@ def test_public_demo_serves_backup_then_recovers(monkeypatch):
     def load(*args):
         calls.append(args)
         if len(calls) == 1:
-            raise psycopg.OperationalError("connection refused")
+            raise psycopg.OperationalError(reason)
         return SimpleNamespace(metadata={"dataset_version": "live"}, courses=[],
                                semantic_ready=False, semantic_error=None), object()
 
@@ -169,6 +185,7 @@ def test_public_demo_serves_backup_then_recovers(monkeypatch):
     with TestClient(create_app(semantic=False, demo=True, allow_catalog_fallback=True)) as client:
         meta = client.get("/metadata").json()
         assert meta["catalog_fallback"]
+        assert client.get("/health").json()["catalog_error_category"] == category
         assert client.get("/health").json()["status"] == "degraded"
         request = {"message": "01001317-67", "dataset_version": meta["dataset_version"]}
         assert client.post("/chat", json=request).json()["results"]
@@ -176,4 +193,5 @@ def test_public_demo_serves_backup_then_recovers(monkeypatch):
         clock[0] = 16
         assert client.get("/metadata").json()["dataset_version"] == "live"
         assert client.get("/health").json()["status"] == "ok"
+        assert client.get("/health").json()["catalog_error_category"] is None
         assert client.post("/chat", json=request).status_code == 409
