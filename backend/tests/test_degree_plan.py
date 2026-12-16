@@ -185,3 +185,53 @@ def test_grade_availability_requires_active_scoped_grant(client):
     metadata = client.get("/metadata").json()
     assert metadata["enrollment_enabled"] and not metadata["grade_access_enabled"]
     assert STUDENT not in json.dumps(metadata)
+
+
+def test_grade_check_is_scoped_and_never_returns_records(client, monkeypatch):
+    expiry = (datetime.now(UTC) + timedelta(hours=2)).isoformat()
+    def grant(key, allowed):
+        return {hashlib.sha256(key.encode()).hexdigest(): {
+            "student_code": STUDENT, "expires_at": expiry, "degree_plan": allowed,
+        }}
+
+    monkeypatch.setenv("KUEDU_USERNAME", "synthetic")
+    monkeypatch.setenv("KUEDU_PASSWORD", "synthetic")
+    monkeypatch.setenv("KUEDU_STUDENT_ACCESS", json.dumps(grant(LEGACY, False)))
+    monkeypatch.setenv("KUEDU_GRADE_PILOT", json.dumps({**grant(KEY, True), **grant(LEGACY, True)}))
+    service = client.app.state.enrollments = EnrollmentService()
+    assert service.student(LEGACY) == STUDENT
+    assert service.grade_access_enabled
+    calls = []
+    results = []
+    def post(path, body, token=None):
+        calls.append(path)
+        if path == "/token/pair":
+            return {"access": "synthetic-token"}
+        assert path == "/std/grades" and body == {"student_code": STUDENT}
+        assert token == "synthetic-token"
+        return results
+
+    monkeypatch.setattr(enrollments, "post_json", post)
+    def check(key=KEY, student=STUDENT, consent=True):
+        return client.post("/degree-plan/grade-check", json={"student_code": student, "consent": consent},
+                           headers={"X-Enrollment-Key": key})
+
+    assert check(LEGACY).status_code == 403
+    assert check("").status_code == 403
+    assert check(student="6500000002").status_code == 403
+    assert check(consent=False).status_code == 422
+    assert not calls
+    assert check().json() == {"source": "KU-EDU", "has_records": False, "has_results": False}
+    results.append({"subject_code": PASSED, "grade": "B+", **PERIOD})
+    response = check()
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"source": "KU-EDU", "has_records": True, "has_results": True}
+    results.append({"bad": "private"})
+    assert check().json()["error"]["message"] == "grades:unexpected_response"
+
+    def deny(*args):
+        raise enrollments.UpstreamError(403)
+    monkeypatch.setattr(enrollments, "post_json", deny)
+    assert check().json()["error"]["message"] == "grades:forbidden"
+    service.access = None
+    assert check().json()["error"]["message"] == "service_login:forbidden"

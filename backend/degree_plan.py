@@ -10,6 +10,7 @@ from pydantic import Field
 from enrollments import SemesterRequest, UpstreamError
 from ku_student import available as student_login_available
 from kuedu_academic import Grade, Group, PlanSubject, Relation, load_inputs, parse_rows
+from schemas import StrictModel
 from ske_demo import demo_rows
 
 PASSING = {"A", "B+", "B", "C+", "C", "D+", "D", "S", "P"}
@@ -310,9 +311,13 @@ def demo_inputs(period):
     )
 
 
-class PilotLogin(SemesterRequest):
+class GradeAccess(StrictModel):
     student_code: str = Field(pattern=r"^[0-9]{10}$")
     consent: Literal[True]
+
+
+class PilotLogin(GradeAccess, SemesterRequest):
+    pass
 
 
 def install_routes(app):
@@ -346,11 +351,35 @@ def install_routes(app):
         except (ValueError, TypeError, KeyError):
             raise HTTPException(502, "The curriculum data is incomplete or invalid.") from None
 
-    @app.post("/degree-plan/pilot", tags=["Degree plan"])
-    def pilot_login(body: PilotLogin, key: str | None = Header(None, alias="X-Enrollment-Key", max_length=256)):
+    def authorized_student(body, key):
         student = app.state.enrollments.student(key, degree_plan=True)
         if body.student_code != student:
             raise HTTPException(403, "Invalid or expired student access code.")
+        return student
+
+    @app.post("/degree-plan/grade-check", tags=["Degree plan"])
+    def grade_check(body: GradeAccess, key: str | None = Header(None, alias="X-Enrollment-Key", max_length=256)):
+        """Check the scoped KU-EDU call independently, without returning a transcript."""
+        student = authorized_student(body, key)
+        service = app.state.enrollments
+        stage = "service_login"
+        try:
+            service.token()
+            stage = "grades"
+            rows = service.request("/std/grades", {"student_code": student})
+            grades = parse_rows(Grade, rows)
+        except UpstreamError as exc:
+            reason = {401: "unauthorized", 403: "forbidden", 404: "not_found",
+                      422: "invalid_request", 504: "timeout"}.get(exc.status, "unavailable")
+            raise HTTPException(504 if exc.status == 504 else 502, f"{stage}:{reason}") from None
+        except (TypeError, ValueError):
+            raise HTTPException(502, "grades:unexpected_response") from None
+        return {"source": "KU-EDU", "has_records": bool(grades),
+                "has_results": any(row.grade.strip() not in ("", "-") for row in grades)}
+
+    @app.post("/degree-plan/pilot", tags=["Degree plan"])
+    def pilot_login(body: PilotLogin, key: str | None = Header(None, alias="X-Enrollment-Key", max_length=256)):
+        student = authorized_student(body, key)
         # Never forward a user-supplied identifier or extra fields to KU-EDU.
         return report(SemesterRequest(academic_year=body.academic_year, semester=body.semester), student)
 

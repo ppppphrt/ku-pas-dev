@@ -78,8 +78,17 @@ class EnrollmentService:
         self.refresh = None
         self.expires = 0
         self.lock = threading.Lock()
+        # Keep the original, write-only Vercel secret intact when adding pilot access.
+        self.grants = self.read_grants("KUEDU_STUDENT_ACCESS")
+        for digest, grant in self.read_grants("KUEDU_GRADE_PILOT").items():
+            if grant[2]:
+                self.grants.setdefault(digest, grant)
+
+    @staticmethod
+    def read_grants(variable):
+        parsed = {}
         try:
-            grants = json.loads(os.getenv("KUEDU_STUDENT_ACCESS", "{}"))
+            grants = json.loads(os.getenv(variable, "{}"))
             if not isinstance(grants, dict):
                 raise ValueError("Invalid access configuration")
             for digest, grant in grants.items():
@@ -90,10 +99,11 @@ class EnrollmentService:
                 expiry = datetime.fromisoformat(grant["expires_at"])
                 if expiry.tzinfo is None:
                     raise ValueError("Access expiry needs a timezone")
-                self.grants[digest] = (grant["student_code"], expiry, grant.get("degree_plan") is True)
+                parsed[digest] = (grant["student_code"], expiry, grant.get("degree_plan") is True)
         except (ValueError, TypeError, KeyError, AttributeError):
             # Fail closed without logging secrets or preventing catalog startup.
-            self.grants = {}
+            return {}
+        return parsed
 
     @property
     def has_service_account(self):
