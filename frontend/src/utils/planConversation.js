@@ -80,6 +80,15 @@ export function planFollowUp(pending, reply, enabled, l) {
       planPrompt: pending,
     };
   if (sampleRequested(q) || /^ตัวอย่าง$/.test(q)) return { sample: true };
+  // An answer about summer offerings is not a request to load summer grades.
+  if (
+    pending.offering &&
+    !year &&
+    !/^(?:ใช้|ดู|เชื่อม|เช็ก|เช็ค)|ผลการเรียน|เกรดจริง/.test(q)
+  ) {
+    const reply = offeringReply(pending, q, l);
+    if (reply) return reply;
+  }
   if (
     semester ||
     /^(?:ใช้|ดู|เชื่อม|เช็ก|เช็ค)?(?:แผนของฉัน|เกรดจริง|ผลการเรียนจริง|ข้อมูลจริง|แผนจริง|เทอมนี้|my plan|my grades|this term)/i.test(
@@ -140,7 +149,11 @@ export function planFollowUp(pending, reply, enabled, l) {
             "ถ้าเปิดทุกเทอม ลองวางตัวนี้ไว้เทอมหน้า แล้วเช็กว่าวิชาที่ต้องรอให้ผ่านยังลงทันก่อนจบไหมครับ ยังสรุปไม่ได้ว่าต้องเพิ่มปีจากข้อมูลแค่นี้",
             "If offered every term, try scheduling it next term and check whether dependent courses still fit before graduation.",
           ),
-      planPrompt: follow,
+      planPrompt: {
+        ...follow,
+        offering: annual ? "annual" : "regular",
+        askingDependency: false,
+      },
     };
   if (required)
     return {
@@ -159,4 +172,59 @@ export function planFollowUp(pending, reply, enabled, l) {
       planPrompt: pending,
     };
   return null;
+}
+
+function offeringReply(pending, q, l) {
+  const annual = pending.offering === "annual";
+  const unsure = /ไม่แน่ใจ|ไม่ชัวร์|ไม่รู้|ไม่ทราบ|not sure/i.test(q);
+  if (
+    /^(?:อยาก(?:หา|เรียน)|สนใจ|หา(?:ราย)?วิชา|แนะนำ|มี(?:ราย)?วิชาอะไร|ค้นหา|find |search |recommend )/i.test(
+      q,
+    )
+  )
+    return null;
+  if (pending.askingDependency) {
+    const none = /^(?:ไม่น่ามี|ไม่มี|ไม่ต้อง|ไม่ใช่|no\b)/i.test(q);
+    const dependent = /^(?:ใช่|มี|ต้องผ่าน|yes\b)/i.test(q);
+    if (none || dependent || unsure) {
+      const text = none
+        ? l(
+            "ถ้าไม่มีวิชาอื่นต้องรอตัวนี้ ลองเทียบรอบที่เรียนซ้ำได้กับเทอมที่ตั้งใจจบครับ ถ้าเก็บทันและหน่วยกิตครบ ก็ยังมีโอกาสจบตามเดิมครับ",
+            "If nothing depends on it, check whether you can retake it before your planned final term. You may still finish on time.",
+          )
+        : dependent
+          ? l(
+              "งั้นลองไล่จากเทอมที่กลับมาเก็บวิชานี้ได้ แล้วดูว่าวิชาต่อเนื่องเปิดครั้งถัดไปเมื่อไหร่ครับ ถ้ารอบนั้นเลยเทอมที่ตั้งใจจบ ก็มีโอกาสจบช้า แต่ยังบอกจำนวนปีแน่นอนไม่ได้",
+              "Check the next offering of the dependent course after your retake. If that falls beyond your final term, graduation could be delayed.",
+            )
+          : l(
+              "ลองดูช่องวิชาบังคับก่อนของวิชาที่จะลงเทอมหน้าครับ ระหว่างนี้วางแผนเก็บตัวที่เรียนได้เลยไว้ก่อน จะได้ไม่เสียเวลาไปรอทั้งเทอม",
+              "Check the prerequisites of next term’s courses. Meanwhile, plan courses you can take independently.",
+            );
+      return { text, planPrompt: { ...pending, askingDependency: false } };
+    }
+  }
+  const unavailable =
+    /(?:ไม่(?:น่า|ได้|มี|ค่อย)?|คงไม่|ไม่น่าจะ|น่าจะไม่|คงจะไม่|ไม่มีทาง).{0,8}เปิด|เปิด(?:ไม่ได้|ไม่ทัน)|ไม่มีซัมเมอร์|ไม่มีรอบ|ไม่มีตัวแทน|ไม่จัดสอน|ไม่มีวิชาเทียบ|won['’]t (?:be )?offer|unlikely|not offered/i.test(
+      q,
+    );
+  if (
+    !unavailable &&
+    !(
+      annual &&
+      (unsure ||
+        /^(?:ไม่มี|ไม่ได้|ไม่น่า|คงไม่|no\b)(?:ครับ|ค่ะ|นะ|หรอก|อะ)?$/i.test(q))
+    )
+  )
+    return null;
+  const text = annual
+    ? l(
+        "ถ้าซัมเมอร์ไม่เปิด ก็อาจต้องรอเรียนซ้ำปีหน้าครับ แต่ยังไม่แน่ว่าจะจบช้าไปทั้งปี มีวิชาไหนที่ต้องผ่านตัวนี้ก่อนถึงจะลงได้บ้างครับ?",
+        "If there’s no summer section, plan for next year’s offering. You can work on other courses in the meantime. Does any later course require this one?",
+      )
+    : l(
+        "ถ้าเทอมหน้าไม่เปิด ลองกันวิชาที่เรียนได้เลยไว้ลงก่อนครับ มีวิชาที่ต้องรอให้ผ่านตัวนี้ก่อนถึงจะลงได้ไหมครับ?",
+        "If it’s unavailable next term, consider independent courses first. Does anything require this course?",
+      );
+  return { text, planPrompt: { ...pending, askingDependency: true } };
 }

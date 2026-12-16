@@ -1453,3 +1453,41 @@ def test_empty_search_retries_invalid_json_and_validates_sources(chat_client, mo
     assert data["total_results"] == 0
     assert len(calls) == 2 and all(len(messages) == 2 for messages in calls)
     assert data["answer_engine"] == ("local-template" if codes else "llm-api")
+
+
+@pytest.mark.parametrize("intro", [True, False])
+@pytest.mark.parametrize("recover", [True, False])
+def test_han_in_generated_reply_is_retried_then_checked(chat_client, monkeypatch, intro, recover):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    calls = []
+    valid = "ลองดูวิชาด้านล่างได้เลยครับ" if intro else "สวัสดีครับ สนใจด้าน AI บอกได้เลยครับ"
+
+    def respond(messages, *args, **kwargs):
+        calls.append(messages[0]["content"])
+        text = valid if recover and len(calls) == 2 else "สนใจเรื่องอะไร具体ที่สุดครับ"
+        return text if intro else {"message": text, "course_codes": []}
+
+    monkeypatch.setattr(chat.chat_llm, "complete" if intro else "structured", respond)
+    data = ask(chat_client, "แนะนำวิชาตามเงื่อนไข" if intro else "สวัสดี").json()
+    assert len(calls) == 2 and "Rewrite" in calls[-1]
+    assert not chat.HAN.search(data["message"])
+    assert (data["answer_engine"] == "llm-api") == recover
+    if recover:
+        assert data["message"] == valid
+    else:
+        assert data["message"]
+        assert data["llm_failure"]["stage"] == "answer"
+
+
+def test_language_guard_respects_time_budget(chat_client, monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    monkeypatch.setattr(chat.chat_llm, "time_left", lambda: 2)
+    responses = iter([{"message": "ลองเรียน一下ดูครับ"}])
+    monkeypatch.setattr(chat.chat_llm, "structured", lambda *args: next(responses))
+    data = ask(chat_client, "สวัสดี").json()
+    assert data["answer_engine"] == "local-template"
+    assert not chat.HAN.search(data["message"])
