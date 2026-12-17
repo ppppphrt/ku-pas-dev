@@ -1607,3 +1607,37 @@ def test_relevance_uses_goal_and_grounds_selection(monkeypatch):
         assert select_relevant(*args) == []
     monkeypatch.setattr(chat_llm, "time_left", lambda: 2)
     assert select_relevant(*args) == []
+
+
+@pytest.mark.parametrize("reply", ["ลองวันพุธ 14:30–16:00 ครับ", "ลองวันศุกร์แทนได้ครับ"])
+def test_empty_search_rejects_unsupported_schedule(chat_client, monkeypatch, reply):
+    import chat_llm
+
+    monkeypatch.setattr(chat_llm, "provider", lambda: "llm-api")
+    monkeypatch.setattr(chat_llm, "structured", lambda *a: {"message": reply, "course_codes": []})
+    data = ask(chat_client, "ช่วงบ่าย", state={"interest": "ถ่ายภาพ", "days": ["Wed"]}).json()
+    assert not data["results"] and data["answer_engine"] == "local-template"
+    assert reply not in data["message"] and data["llm_failure"]["stage"] == "answer"
+
+
+def test_model_sees_distinct_titles_and_cannot_replace_intro_with_advanced(monkeypatch):
+    import chat_llm
+    from chat_relevance import select_relevant
+
+    titles = ["ภาพถ่ายขั้นสูง", "ภาพถ่ายขั้นสูง", "ภาพถ่ายเบื้องต้น", "ภาพถ่ายเบื้องต้น", "ภาพถ่ายดิจิทัล"]
+    rows = [dict(course=dict(subject_name_th=t, subject_name_en=""), sections=[1] if i == 3 else [])
+            for i, t in enumerate(titles)]
+    body = SimpleNamespace(language="th", message="อยากฝึกถ่ายรูป", history=[])
+
+    def choose(messages, schema):
+        data = json.loads(messages[-1]["content"])
+        if data["advanced_requested"]:
+            assert len(data["courses"]) == 3
+            return {"direct": [1]}
+        assert [c[1] for c in data["courses"]] == titles[3:]
+        return {"direct": [2]}
+
+    monkeypatch.setattr(chat_llm, "structured", choose)
+    args = (rows, ["ภาพถ่าย"], body, "ถ่ายภาพ", "llm-api")
+    assert select_relevant(*args, disambiguate=True) == rows[3:]
+    assert select_relevant(*args, disambiguate=True, advanced=True) == rows[:1]

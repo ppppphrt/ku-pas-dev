@@ -49,18 +49,44 @@ class Selection(StrictModel):
     direct: list[StrictInt] = Field(max_length=12)
 
 
-def select_relevant(rows, terms, body, topic, provider, *, disambiguate=False):
+def distinct_courses(rows):
+    """Prefer a scheduled version for each title, preserving topic order."""
+    choices = {}
+    for row in rows:
+        title = row["course"]["subject_name_th"] or row["course"]["subject_name_en"]
+        if title not in choices or (not choices[title].get("sections") and row.get("sections")):
+            choices[title] = row
+    return list(choices.values())
+
+
+def select_relevant(rows, terms, body, topic, provider, *, disambiguate=False, advanced=False):
     """Keep only grounded matches. A model can select rows, never add or edit them."""
     direct, weak = [], []
     for row in rows:
         (direct if title_matches(row["course"], terms) else weak).append(row)
     if not disambiguate and (not weak or len(direct) >= 8):
         return direct
-    if not provider or chat_llm.time_left() < 10:
+    if not provider:
         return direct
-    candidates = (direct + weak)[:12]
+    candidates = distinct_courses(direct + weak)
+    fallback = distinct_courses(direct)
+    if disambiguate and not advanced:
+        # An advanced syllabus often lists all the basics too. Do not let the
+        # model replace introductory options with advanced catalog editions.
+        ordinary = [
+            row for row in candidates
+            if not re.search(r"ขั้นสูง|\badvanced\b",
+                             row["course"]["subject_name_th"] + " " + row["course"]["subject_name_en"], re.I)
+        ]
+        if ordinary:
+            candidates = ordinary
+            fallback = [row for row in fallback if row in ordinary]
+    if chat_llm.time_left() < 10:
+        return fallback
+    candidates = candidates[:12]
     context = {
         "topic": topic,
+        "advanced_requested": advanced,
         "question": body.message,
         "recent_requests": [t.content[:250] for t in body.history if t.role == "user"][-3:],
         "courses": [
@@ -88,8 +114,17 @@ def select_relevant(rows, terms, body, topic, provider, *, disambiguate=False):
             ], Selection.model_json_schema())
         ids = Selection.model_validate(raw).direct
         if len(set(ids)) != len(ids) or not all(1 <= i <= len(candidates) for i in ids):
-            return direct
-        return [candidates[i - 1] for i in ids]
+            return fallback
+        chosen = [candidates[i - 1] for i in ids]
+        if disambiguate and not advanced:
+            # Preserve a directly named introduction as an option for general searches.
+            basics = [r for r in fallback if re.search(
+                r"เบื้องต้น|พื้นฐาน|introduct|fundamentals|basic",
+                r["course"]["subject_name_th"] + " " + r["course"]["subject_name_en"], re.I,
+            )]
+            if basics:
+                return basics + [r for r in chosen if r not in basics]
+        return chosen
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         chat_llm.failure_details(error, "relevance")
-        return direct
+        return fallback
