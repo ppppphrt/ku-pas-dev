@@ -1549,3 +1549,61 @@ def test_stream_idle_routes_only_schedule_requests_and_blocks_private_data(chat_
     assert len(calls) == 1
     res = chat_client.post("/chat?stream=true", json={"message": "test", "dataset_version": "old"})
     assert res.status_code == 409
+
+
+def test_photography_senses_across_day_changes(chat_client):
+    catalog = chat_client.app.state.catalog
+    for course, (title, day) in zip(catalog.courses, [
+        ("สวัสดีซีฟู้ด", "Thu"), ("การถ่ายภาพรังสีทางการพยาบาลสัตว์", "Thu"),
+        ("การสำรวจด้วยภาพถ่าย I", "Thu"), ("การถ่ายภาพขั้นสูง", "Wed"),
+        ("การผลิตภาพถ่ายเบื้องต้นทางการศึกษา", "Wed"),
+    ], strict=True):
+        course.update(subject_name_th=title, subject_name_en="", subject_desc_th="ตกแต่งจานและถ่ายภาพ")
+        for section in course["sections"]:
+            section.update(schedule_complete=True, time_slots=[
+                dict(day=day, start="09:00", end="11:00", location=None)
+            ])
+
+    def titles(data):
+        return [r["course"]["subject_name_th"] for r in data["results"]]
+
+    msg = "ช่วยหาวิชาถ่ายภาพที่เรียนวันพฤหัสบดีให้หน่อย"
+    first = ask(chat_client, msg).json()
+    assert first["state"]["days"] == ["Thu"] and not titles(first)
+    assert "วันพุธ" in first["message"]
+    second = ask(chat_client, "วันพุธ", state=first["state"], history=[
+        {"role": "user", "content": msg}, {"role": "assistant", "content": first["message"]},
+    ]).json()
+    assert titles(second) == ["การผลิตภาพถ่ายเบื้องต้นทางการศึกษา", "การถ่ายภาพขั้นสูง"]
+    assert titles(ask(chat_client, "อยากถ่ายรูป ไม่เอาถ่ายภาพรังสี").json()) == titles(second)
+    assert titles(ask(chat_client, "อยากเรียนถ่ายภาพรังสี").json()) == ["การถ่ายภาพรังสีทางการพยาบาลสัตว์"]
+    assert titles(ask(chat_client, "photogrammetry").json()) == ["การสำรวจด้วยภาพถ่าย I"]
+    assert titles(ask(chat_client, "สวัสดีซีฟู้ด").json()) == ["สวัสดีซีฟู้ด"]
+
+
+def test_relevance_uses_goal_and_grounds_selection(monkeypatch):
+    import chat_llm
+    from chat_relevance import select_relevant
+
+    rows = [{"course": dict(subject_name_th=name, subject_name_en="", subject_desc_th=desc)}
+            for name, desc in [("การตลาด", "ใช้สื่อตัดต่อวิดีโอ"), ("ภาพยนตร์", "ฝึกตัดต่อวิดีโอตลอดภาค")]]
+    body = SimpleNamespace(language="th", message="เน้นลงมือทำ", history=[
+        SimpleNamespace(role="user", content="อยากตัดต่อวิดีโอ"),
+        SimpleNamespace(role="assistant", content="unrelated"),
+    ])
+    responses = iter([[2], [0], [3], [1, 1], [True], []])
+
+    def select(messages, schema):
+        context = json.loads(messages[-1]["content"])
+        assert context["recent_requests"] == ["อยากตัดต่อวิดีโอ"]
+        assert context["question"] == "เน้นลงมือทำ"
+        assert len(context["courses"]) == 2
+        return {"direct": next(responses)}
+
+    monkeypatch.setattr(chat_llm, "structured", select)
+    args = (rows, ["ตัดต่อวิดีโอ"], body, "ตัดต่อวิดีโอ", "llm-api")
+    assert select_relevant(*args) == rows[1:]
+    for _ in range(5):
+        assert select_relevant(*args) == []
+    monkeypatch.setattr(chat_llm, "time_left", lambda: 2)
+    assert select_relevant(*args) == []

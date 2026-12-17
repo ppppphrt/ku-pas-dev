@@ -144,6 +144,8 @@ def complete(messages, schema=None, *, brief=False):
     temperature = 0.0 if routing else 0.2 if planning else 0.5
     if routing:
         max_tokens = 220
+    if 'direct' in (schema or {}).get('properties', {}):
+        temperature, max_tokens = 0.0, 64
     # A card introduction has no planning stage. Allow more time while users read
     # their results, without extending the 48-second turn budget.
     timeout_limit = 42 if brief else REQUEST_TIMEOUT_SECONDS
