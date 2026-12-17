@@ -20,9 +20,9 @@ _turn_deadline = ContextVar("llm_turn_deadline", default=None)
 
 
 @contextmanager
-def turn_budget():
+def turn_budget(deadline=None):
     """Each request gets an isolated budget shared by both LLM stages and retries."""
-    token = _turn_deadline.set(monotonic() + TURN_BUDGET_SECONDS)
+    token = _turn_deadline.set(deadline if deadline is not None else monotonic() + TURN_BUDGET_SECONDS)
     try:
         yield
     finally:
@@ -176,7 +176,7 @@ def complete(messages, schema=None, *, brief=False):
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
-    request = Request(endpoint, data=json.dumps(payload).encode(), headers=headers)
+    request = Request(endpoint, data=json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(), headers=headers)
     result = request_json(request, deadline, timeout_limit=timeout_limit)
     if engine == "ollama":
         content = result["message"]["content"]

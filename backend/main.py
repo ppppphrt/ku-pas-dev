@@ -9,9 +9,10 @@ from time import monotonic, perf_counter
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg import Error as PostgresError
 from psycopg import OperationalError
@@ -20,8 +21,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import chat_llm
 from accounts import Accounts
 from catalog import Catalog
-from chat import ChatRequest, GEData, classification_for, respond
-from chat_planner import PlannerTurn, interpret
+from chat import ChatRequest, GEData, PendingAnswer, classification_for, respond
+from chat_planner import PlannerTurn, interpret, private_message
 from course_classification import program_classification
 from db_main import load_db_main
 from degree_plan import install_routes as install_degree_plan_routes
@@ -297,6 +298,7 @@ def create_app(
             "semantic_ready": c.semantic_ready,
             "demo_mode": demo,
             "planner_enabled": bool(chat_llm.provider()),
+            "chat_stream": True,
             "enrollment_enabled": app.state.enrollments.enabled,
             "grade_access_enabled": app.state.enrollments.grade_access_enabled,
             "student_login_enabled": ku_student_available(app),
@@ -430,27 +432,55 @@ def create_app(
     def planner(body: PlannerTurn):
         return interpret(body)
 
+    def chat_result(body, result):
+        log.info(
+            "Chat routing understanding=%s answer=%s attempted=%s skip=%s",
+            result["understanding_engine"], result["answer_engine"],
+            result["llm_answer_attempted"], result.get("skip_reason"),
+        )
+        result["feedback_receipt"] = None
+        if app.state.feedback is not None and not result.get("answer_pending"):
+            result["feedback_receipt"] = app.state.feedback.receipt(body, result)
+        return result
+
+    def stream_results(body, result, started):
+        def encode(data):
+            data.setdefault("timing_ms", {})["elapsed"] = round((perf_counter() - started) * 1000)
+            return JSONResponse(jsonable_encoder(data)).body + b"\n"
+
+        if isinstance(result, PendingAnswer):
+            yield encode(result.preview)
+            result = result.finish()
+        if not result.get("planner_required"):
+            result = chat_result(body, result)
+        yield encode(result)
+
     @app.post("/chat", tags=["Chat"])
-    def chat(body: ChatRequest, quick: bool = False, ge_mode: Literal["browse", "fit"] | None = None):
+    def chat(body: ChatRequest, quick: bool = False, ge_mode: Literal["browse", "fit"] | None = None,
+             stream: bool = False, idle: bool = False):
+        started = perf_counter()
         c = catalog()
         if body.dataset_version != c.metadata["dataset_version"]:
             raise HTTPException(409, "ข้อมูลเปลี่ยนแล้ว กรุณาโหลดหน้าใหม่และตรวจตารางอีกครั้ง")
         if not body.message.strip():
             raise HTTPException(422, "กรุณาพิมพ์คำถาม")
         try:
-            result = respond(
-                body, c, ge_for(c) or GEData.unavailable(c),
-                quick=quick, ge_mode=ge_mode, max_credits=maximum, use_semantic=semantic_chat,
-            )
-            log.info(
-                "Chat routing understanding=%s answer=%s attempted=%s skip=%s",
-                result["understanding_engine"], result["answer_engine"],
-                result["llm_answer_attempted"], result.get("skip_reason"),
-            )
-            result["feedback_receipt"] = None
-            if app.state.feedback is not None and not result.get("answer_pending"):
-                result["feedback_receipt"] = app.state.feedback.receipt(body, result)
-            return result
+            route = stream and idle and not ge_mode
+            if route and private_message(body.message):
+                # Preserve the private planner guard before any external model call.
+                result = {"planner_required": True}
+            else:
+                result = respond(
+                    body, c, ge_for(c) or GEData.unavailable(c),
+                    quick=quick and not stream, ge_mode=ge_mode, max_credits=maximum,
+                    use_semantic=semantic_chat, stream=stream, route=route,
+                )
+            if stream:
+                return StreamingResponse(
+                    stream_results(body, result, started), media_type="application/x-ndjson",
+                    headers={"X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff"},
+                )
+            return chat_result(body, result)
         except ValueError as exc:
             raise HTTPException(422, "ตรวจเงื่อนไขวัน เวลา หน่วยกิต และรายการในตารางอีกครั้ง") from exc
 

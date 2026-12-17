@@ -187,12 +187,18 @@ def validate_decision(raw, turn):
     return {**decision.model_dump(), "limits": limits.model_dump()}
 
 
+def private_message(message):
+    return re.search(
+        r"\d{10}|[A-Za-z0-9_-]{40,}|รหัสนิสิต|รหัสผ่าน|เกรด|ผลการเรียน|\b(?:grade|gpax?|password)\b",
+        message, re.I,
+    )
+
+
 def interpret(turn):
     if not chat_llm.provider():
         return {"action": "unavailable", "engine": "offline"}
     # Do not put credentials or personal academic statements into the model context.
-    if re.search(r"\d{10}|[A-Za-z0-9_-]{40,}|รหัสนิสิต|รหัสผ่าน|เกรด|ผลการเรียน|\b(?:grade|gpax?|password)\b",
-                 turn.message, re.I):
+    if private_message(turn.message):
         return {"action": "unavailable", "engine": "private"}
     prompt = PROMPT + "\n" + STAGES[turn.stage] + (" Reply in natural Thai with ครับ." if turn.language == "th" else " Reply in English.")
     question = model_context(turn)

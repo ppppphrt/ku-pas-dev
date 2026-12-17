@@ -1491,3 +1491,61 @@ def test_language_guard_respects_time_budget(chat_client, monkeypatch):
     data = ask(chat_client, "สวัสดี").json()
     assert data["answer_engine"] == "local-template"
     assert not chat.HAN.search(data["message"])
+
+
+@pytest.mark.parametrize("timeout", [True, False])
+def test_stream_plans_once_and_preserves_cards_and_context(chat_client, monkeypatch, timeout):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    history = [{"role": "user", "content": "อยากหัดเขียนโค้ด"},
+               {"role": "assistant", "content": "สะดวกวันไหนครับ"}]
+    stages = []
+
+    def reply(messages, schema):
+        assert messages[1:3] == history
+        if "state" in schema["properties"]:
+            stages.append("plan")
+            return {"intent": "explain", "state": {"days": ["Mon"]}}
+        stages.append("answer")
+        if timeout:
+            raise TimeoutError
+        return {"message": "ลอง Programming II ครับ", "course_codes": ["002-61"]}
+
+    monkeypatch.setattr(chat.chat_llm, "structured", reply)
+    res = chat_client.post("/chat?stream=true", json={
+        "message": "จันทร์พอมีไหม", "dataset_version": "test-v1",
+        "state": {"interest": "Programming"}, "history": history,
+    })
+    assert res.headers["content-type"].startswith("application/x-ndjson")
+    assert res.headers["cache-control"] == "no-store"
+    preview, final = map(json.loads, res.iter_lines())
+    assert stages == ["plan", "answer"]
+    assert preview["answer_pending"] and not final.get("answer_pending")
+    assert preview["feedback_receipt"] is None and not preview["llm_answer_attempted"]
+    assert preview["results"] == final["results"] and preview["results"]
+    assert final["state"]["days"] == ["Mon"] and final["state"]["interest"] == "Programming"
+    assert final["understanding_engine"] == "llm-api"
+    assert final["answer_engine"] == ("local-template" if timeout else "llm-api")
+    assert "answer" in final["timing_ms"]
+
+
+def test_stream_idle_routes_only_schedule_requests_and_blocks_private_data(chat_client, monkeypatch):
+    import chat
+
+    calls = []
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+
+    def route(messages, schema):
+        assert "timetable_request" in schema["properties"]
+        calls.append(messages)
+        return {"timetable_request": True, "state": {}}
+
+    monkeypatch.setattr(chat.chat_llm, "structured", route)
+    for query in ["จัดคาบให้ลงตัวทีได้ไหม", "รหัสผ่านของฉัน"]:
+        res = chat_client.post("/chat?stream=true&idle=true",
+                               json={"message": query, "dataset_version": "test-v1"})
+        assert res.json()["planner_required"]
+    assert len(calls) == 1
+    res = chat_client.post("/chat?stream=true", json={"message": "test", "dataset_version": "old"})
+    assert res.status_code == 409

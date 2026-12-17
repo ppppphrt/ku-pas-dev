@@ -34,6 +34,7 @@ import {
   scenarioNameReply,
   simulateSetbacks,
 } from "../utils/degreeScenarios";
+import { chatReplies } from "../services/chatStream";
 import { api, errorMessage } from "../services/courseApi";
 import { useTimetable } from "../hooks/useTimetable";
 const groups = [
@@ -529,7 +530,7 @@ function Conversation({ timetable }) {
     const schedule = parsed?.kind === "plan" || parsed?.kind === "suggestPlan";
     // Explicit application controls (especially writes) and private academic
     // questions bypass the model. Free-form scheduling turns are model-first.
-    if (
+    const checkPlanner =
       timetable.metadata.planner_enabled &&
       (schedule ||
         (inPlanner && parsed?.kind === "pick") ||
@@ -541,25 +542,33 @@ function Conversation({ timetable }) {
       !last?.scenario?.grade &&
       !last?.scenario?.choices &&
       text !== t("Ask about your degree plan") &&
-      !/^เงื่อนไขการค้นหา$|^search filters$/i.test(text.trim())
-    ) {
+      !/^เงื่อนไขการค้นหา$|^search filters$/i.test(text.trim());
+    const streaming =
+      timetable.metadata.chat_stream && typeof ReadableStream !== "undefined";
+    const idle = streaming && checkPlanner && !inPlanner && !schedule;
+    const askPlanner = (signal, required) =>
+      plannerReply({
+        text,
+        language,
+        last,
+        table: { ...timetable, items: effectiveItems },
+        report,
+        planned,
+        accessEnabled,
+        l,
+        signal,
+        required,
+      });
+    if (checkPlanner && !idle) {
       const controller = new AbortController();
       scenarioRequest.current = controller;
       pending.current = true;
       setBusy(true);
       try {
-        const result = await plannerReply({
-          text,
-          language,
-          last,
-          table: { ...timetable, items: effectiveItems },
-          report,
-          planned,
-          accessEnabled,
-          l,
-          signal: controller.signal,
-          required: inPlanner || schedule,
-        });
+        const result = await askPlanner(
+          controller.signal,
+          inPlanner || schedule,
+        );
         if (controller.signal.aborted) return;
         if (result) return privateReply(displayText, result);
         if (schedule) parsed = null;
@@ -633,7 +642,6 @@ function Conversation({ timetable }) {
       text = "แนะนำวิชาตามเงื่อนไข";
     }
     const activeMode = cmd?.kind === "fit" || fitChat ? "fit" : geMode;
-    const geQuery = activeMode ? `&ge_mode=${activeMode}` : "";
     if (!cmd && explicitPlan && report)
       return privateReply(
         displayText,
@@ -791,72 +799,74 @@ function Conversation({ timetable }) {
           ({ course }) => course.subject_code,
         ),
       };
-      const { data } = await api.post(
-        `/chat?quick=true${geQuery}`,
-        requestBody,
-        // LLM stages/retries share 48s; allow for retrieval, cold starts and network overhead.
-        { timeout: 65000 },
-      );
-      if (data.degree_plan_required) {
-        const answer = report
-          ? advise(
-              text,
-              report,
-              planned,
-              last?.scenario,
-              l,
-              timetable.metadata.max_credits,
-            )
-          : planPrompt(text, accessEnabled, l);
-        setMessages((old) => [
-          ...old.map((entry) =>
-            entry.id === userTurn.id ? { ...entry, privatePlan: true } : entry,
-          ),
-          { role: "assistant", localOnly: true, privatePlan: true, ...answer },
-        ]);
-        setStarter(null);
-        setResponse(null);
-        return;
-      }
       const assistantId = crypto.randomUUID();
-      setMessages((old) => [
-        ...old,
-        {
+      for await (const data of chatReplies(
+        requestBody,
+        activeMode,
+        streaming,
+        idle,
+      )) {
+        if (data.planner_required) {
+          const controller = new AbortController();
+          scenarioRequest.current = controller;
+          const reply = await askPlanner(controller.signal, true);
+          if (controller.signal.aborted) return;
+          setMessages((old) => old.filter((entry) => entry.id !== userTurn.id));
+          return privateReply(
+            displayText,
+            reply || {
+              text: l(
+                "ได้ครับ อยากให้ช่วยเลือกวิชาหรือมีวิชาในใจแล้วครับ?",
+                "Do you have courses in mind or should I help choose?",
+              ),
+              planner: { limits: {} },
+            },
+          );
+        }
+        if (data.degree_plan_required) {
+          const answer = report
+            ? advise(
+                text,
+                report,
+                planned,
+                last?.scenario,
+                l,
+                timetable.metadata.max_credits,
+              )
+            : planPrompt(text, accessEnabled, l);
+          setMessages((old) => [
+            ...old.map((entry) =>
+              entry.id === userTurn.id
+                ? { ...entry, privatePlan: true }
+                : entry,
+            ),
+            {
+              role: "assistant",
+              localOnly: true,
+              privatePlan: true,
+              ...answer,
+            },
+          ]);
+          setStarter(null);
+          setResponse(null);
+          return;
+        }
+        const assistant = {
           role: "assistant",
           id: assistantId,
           text: data.message,
           feedbackReceipt: data.feedback_receipt,
           results: data.needs_clarification ? [] : data.results,
-        },
-      ]);
-      setResponse(data);
-      setState(data.state);
-      answerShown = true;
-      setStarter(null);
-      if (data.answer_pending) {
-        const { data: finalAnswer } = await api.post(
-          activeMode ? `/chat?ge_mode=${activeMode}` : "/chat",
-          requestBody,
-          {
-            timeout: 65000,
-          },
-        );
+        };
         setMessages((old) =>
-          old.map((entry) =>
-            entry.id === assistantId
-              ? {
-                  ...entry,
-                  text: finalAnswer.message,
-                  feedbackReceipt: finalAnswer.feedback_receipt,
-                  results: finalAnswer.needs_clarification
-                    ? []
-                    : finalAnswer.results,
-                }
-              : entry,
-          ),
+          old.some((entry) => entry.id === assistantId)
+            ? old.map((entry) => (entry.id === assistantId ? assistant : entry))
+            : [...old, assistant],
         );
-        setResponse(finalAnswer);
-        setState(finalAnswer.state);
+        setResponse(data);
+        setState(data.state);
+        answerShown = true;
+        setStarter(null);
       }
     } catch (e) {
       if (answerShown) {
@@ -1558,7 +1568,7 @@ function Conversation({ timetable }) {
                     starter?.example ||
                       "เช่น สนใจธุรกิจ ว่างวันพุธ 09:00-16:00",
                   )}
-                  disabled={busy}
+                  disabled={busy && !response?.answer_pending}
                 />
                 <button
                   className="primary chat-send"
