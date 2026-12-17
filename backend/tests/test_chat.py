@@ -1641,3 +1641,27 @@ def test_model_sees_distinct_titles_and_cannot_replace_intro_with_advanced(monke
     args = (rows, ["ภาพถ่าย"], body, "ถ่ายภาพ", "llm-api")
     assert select_relevant(*args, disambiguate=True) == rows[3:]
     assert select_relevant(*args, disambiguate=True, advanced=True) == rows[:1]
+
+
+def test_beginner_followup_rewrites_unverified_prerequisites(chat_client, monkeypatch):
+    import chat_llm
+
+    course = chat_client.app.state.catalog.courses[0]
+    course.update(subject_name_th="พื้นฐานการถ่ายภาพ", subject_desc_th="การใช้กล้องและจัดแสง")
+    prompts = []
+
+    def respond(messages, schema=None, *, brief=False):
+        if schema and "state" in schema["properties"]:
+            return json.dumps({"intent": "explain", "beginner": True, "state": {}})
+        assert brief
+        prompts.append(messages[0]["content"])
+        if len(prompts) == 1:
+            return "พื้นฐานการถ่ายภาพ ไม่ต้องมีพื้นฐานมาก่อนครับ"
+        return "ลองพื้นฐานการถ่ายภาพครับ จะได้ฝึกใช้กล้องและจัดแสง"
+
+    monkeypatch.setattr(chat_llm, "provider", lambda: "llm-api")
+    monkeypatch.setattr(chat_llm, "complete", respond)
+    data = ask(chat_client, "มีตัวไหนเหมาะกับมือใหม่บ้าง", state={"interest": "ถ่ายภาพ"},
+               history=[{"role": "user", "content": "อยากเรียนถ่ายภาพ"}]).json()
+    assert data["answer_engine"] == "llm-api" and len(prompts) == 2
+    assert "จัดแสง" in data["message"] and "ไม่ต้องมีพื้นฐาน" not in data["message"]

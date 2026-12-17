@@ -1126,7 +1126,7 @@ def answer(body, payload, saved, intent):
         "to explain what limited the search. Never invent alternatives. "
         "Ground ALL course facts in the supplied retrieved context, never history or your "
         "own knowledge. If evidence is missing, say so. Do not invent difficulty, reviews, "
-        "teachers, current seats, eligibility or registration success. Never assume there are no prerequisites.  Catalog results "
+        "teachers, current seats, eligibility or registration success. Never assume there are no prerequisites. Catalog results "
         "cannot establish a student's earned credits or graduation progress. Refer questions "
         "about personal curriculum completion to the degree plan and omit course recommendations. "
         "Mock classifications and offerings are NOT verified. NEVER state seat counts or claim there are enough seats; "
@@ -1334,6 +1334,11 @@ def code_lookup_message(codes, results, language, master):
     return "\n\n".join(summary)
 
 
+UNVERIFIED_PREREQUISITE = re.compile(
+    r"ไม่(?:จำเป็น)?ต้องมีพื้นฐาน|ไม่ต้องผ่านวิชา|ไม่มีวิชาบังคับก่อน|no prerequisites", re.I,
+)
+
+
 def search_intro(body, payload):
     """Search cards already show verified fields. Only request a short lead-in."""
     language = "Thai" if body.language == "th" else "English"
@@ -1361,7 +1366,8 @@ def search_intro(body, payload):
             "the supplied descriptions. If the user has chosen a direction, help them get "
             "started instead of asking again. If the goal is broad, offer a choice of "
             "directions based on the retrieved content. No codes, schedules, or invented content. "
-            "Keep it under 220 characters."
+            "Never say prior experience or prerequisites are unnecessary. "
+            "For beginners name a basic skill they will practise. Keep it under 220 characters."
         )
     elif context["ask_topic"]:
         # The cards already carry the facts. Do not invite guesses about individual courses.
@@ -1395,8 +1401,12 @@ def search_intro(body, payload):
         text = chat_llm.complete([{"role": "system", "content": prompt}, question], brief=True)
         if ("courses" in context and not _attempt and chat_llm.time_left() >= 10
                 and not HAN.search(text)
-                and not any(c["title"] and c["title"] in text for c in context["courses"])):
-            correction = prompt + " Include one exact title from courses, verbatim. Plain text, no course code."
+                and (UNVERIFIED_PREREQUISITE.search(text)
+                     or not any(c["title"] and c["title"] in text for c in context["courses"]))):
+            correction = prompt + (
+                " Include one exact title from courses, verbatim. Give one skill from its description. "
+                "Do not discuss prior experience or prerequisites. Plain text, no course code."
+            )
             text = chat_llm.complete([{"role": "system", "content": correction}, question], brief=True)
         return ChatAnswer(message=text.strip())
 
@@ -1470,8 +1480,7 @@ def generate_reply(body, payload, saved, intent, provider, *, defer=False):
                          for slot in item["section"]["time_slots"] for key in ("start", "end")}
                 if any(f"{int(h):02d}:{m}" not in times for h, m in clocks):
                     raise ValueError("Unsupported course time")
-            if re.search(r"ไม่(?:จำเป็น)?ต้องมีพื้นฐาน|ไม่ต้องผ่านวิชา|ไม่มีวิชาบังคับก่อน|no prerequisites",
-                         reply.message, re.I):
+            if UNVERIFIED_PREREQUISITE.search(reply.message):
                 raise ValueError("Unsupported prerequisite claim")
         if intent != "clarify" and asks_for_confirmation(reply.message):
             raise ValueError("Unnecessary follow-up")
@@ -1933,7 +1942,7 @@ def respond_with_budget(
                      or focus in LANGUAGES or state.competency or state.group)
             and (provider or not semantic_scores)):
         results = select_relevant(
-            results, terms, body, focus, provider, disambiguate=bool(sense and (len(results) > 2 or plan.beginner)),
+            results, terms, body, focus, provider, disambiguate=bool(sense and len(results) > 1),
             advanced=advanced,
         )
         relevance_empty = not results
@@ -1991,7 +2000,7 @@ def respond_with_budget(
         "sources": {"catalog": catalog.metadata, "ge": ge.metadata},
         "message": (
             "ดูรายวิชาที่แนะนำด้านล่างครับ ผมเรียงตามความเกี่ยวข้อง"
-            if prefer_relevance
+            if prefer_relevance and not (sense or plan.beginner)
             else search_fallback(results, state, body)
         ) if results
         else "ยังไม่เจอวิชาที่ตรงกับเงื่อนไขนี้ครับ ลองเปลี่ยนคำค้นหรือขยายช่วงเวลาเรียนดูได้ครับ",
@@ -2112,7 +2121,10 @@ def respond_with_budget(
             payload["message"] + " " + diagnosis["message"]
             if exact_in_catalog else diagnosis["message"]
         )
-    if (provider == "llm-api" and intent == "search" and results and not career and not ge_mode
+    # A skill-level follow-up needs a recommendation, not a full comparison of
+    # all section details. The cards already carry the verified schedule.
+    recommendation = intent == "search" or (intent == "explain" and plan.beginner)
+    if (provider == "llm-api" and recommendation and results and not career and not ge_mode
             and state.interest and not reference and not fields and not from_course
             and not re.search(r"กี่|เวลา|วันไหน|ตาราง|หมู่|หน่วยกิต|เปรียบเทียบ|ต่างกัน|ชน|ว่าง|ลงได้|when|credits?|compare|schedule|conflict|available", message, re.I)
             and results[0]["course"].get("subject_desc_" + body.language)):
