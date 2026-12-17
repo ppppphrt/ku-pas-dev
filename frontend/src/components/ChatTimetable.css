@@ -4,23 +4,18 @@
   max-width: 100%;
 }
 .chat-week {
-  container-type: inline-size;
+  container: week / inline-size;
   margin: 0;
-  padding: clamp(12px, 2vw, 18px) clamp(12px, 2vw, 18px) 4px;
+  padding: 12px 12px 0;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: white;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
-  --day-width: 5rem;
-  --lane-height: 34px;
 }
 .chat-week figcaption,
-.chat-week figcaption strong,
-.chat-week li {
+.chat-week figcaption strong {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -29,7 +24,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.125rem 1rem;
-  margin-bottom: 12px;
+  margin: 0 4px 10px;
   color: var(--teal);
 }
 .chat-week figcaption span,
@@ -38,105 +33,142 @@
   font-size: 0.875rem;
   color: var(--muted);
 }
+.chat-week-grid {
+  --day-width: 5rem;
+  --rule: #42474e;
+  background: #202327;
+  color: #f2f5f7;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.chat-week-hours,
+.chat-week-day {
+  display: grid;
+  grid-template-columns: var(--day-width) minmax(0, 1fr);
+}
 .chat-week-hours {
+  display: var(--axis, grid);
+  font-size: 0.75rem;
+  line-height: 2.4;
+  background: #30343a;
+  text-align: center;
+}
+.chat-week-hours div {
   display: flex;
   justify-content: space-between;
-  margin: 0 1.25rem 4px var(--day-width);
-  color: var(--muted);
-  font-size: 0.75rem;
 }
-.chat-week-hours span {
+.chat-week-hours div span {
   width: 0;
   display: flex;
   justify-content: center;
 }
-.chat-week-day {
-  display: grid;
-  grid-template-columns: var(--day-width) 1fr;
-  align-items: center;
-  padding-right: 1.25rem;
-  font-size: 0.8125rem;
-  border-top: 1px solid #e7eeee;
+.chat-week-hours div span:first-child {
+  justify-content: flex-start;
+  text-indent: 4px;
 }
-.chat-week-day:last-child {
-  border-bottom: 1px solid #e7eeee;
+.chat-week-hours div span:last-child {
+  justify-content: flex-end;
+  transform: translateX(-4px);
+}
+.chat-week-day {
+  border-top: 1px solid var(--rule);
+  color: #17262b;
+  font-size: 0.8125rem;
+}
+.chat-week-day[data-day="Mon"] {
+  --fill: #faf7c2;
+}
+.chat-week-day[data-day="Tue"] {
+  --fill: #fcd6e8;
+}
+.chat-week-day[data-day="Wed"] {
+  --fill: #bdf4cd;
+}
+.chat-week-day[data-day="Thu"] {
+  --fill: #ffd6b8;
+}
+.chat-week-day[data-day="Fri"] {
+  --fill: #b4e4ee;
+}
+.chat-week-day[data-day="Sat"] {
+  --fill: #dac6eb;
+}
+.chat-week-day[data-day="Sun"] {
+  --fill: #ffa4b7;
+}
+.chat-week-label {
+  display: grid;
+  place-items: center;
+  min-height: 1.875rem;
+  background: var(--fill);
+  font-weight: 700;
 }
 .chat-week-track {
-  position: relative;
-  height: calc(var(--lanes) * var(--lane-height));
-  background: linear-gradient(to right, #e1ebec 1px, transparent 1px) 0 0 /
-    var(--tick-width) 100%;
-  box-shadow: 1px 0 #e1ebec;
+  background: var(
+      --lines,
+      linear-gradient(to right, var(--rule) 1px, transparent 1px)
+    )
+    0 0 / var(--tick-width) 100%;
 }
-.chat-week [data-color="1"] {
-  --fill: #a5e3d5;
-}
-.chat-week [data-color="2"] {
-  --fill: #ffdb93;
-}
-.chat-week [data-color="3"] {
-  --fill: #bbd7fd;
-}
-.chat-week [data-color="4"] {
-  --fill: #e0cefc;
-}
-.chat-week [data-color="5"] {
-  --fill: #f9c9ce;
-}
-.chat-week [data-color="0"] {
-  --fill: #d6eaa2;
+.chat-week-lane {
+  display: flex;
+  flex-direction: var(--stack, row);
+  row-gap: 4px;
+  padding-block: 2px;
 }
 .chat-week-slot {
-  position: absolute;
-  container-type: inline-size;
-  height: calc(var(--lane-height) - 6px);
-  border-radius: 6px;
-  background: var(--fill);
-  box-shadow: inset 0 0 0 1px #21383421;
-  color: #183433;
+  margin-left: var(--offset, var(--gap));
+  flex: 0 0 var(--size, var(--span));
+  min-width: 0;
+  border-inline: 2px solid transparent;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--fill) padding-box;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  overflow: hidden;
-  font-size: 0.8125rem;
+  flex-direction: column;
+  gap: 2px;
 }
-.chat-week-slot span {
+.chat-week-slot strong {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.chat-week-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 4px;
   font-size: 0.75rem;
-  white-space: nowrap;
 }
-@container (max-width: 105px) {
-  .chat-week-slot span {
-    display: none;
-  }
+.chat-week-meta:last-child {
+  margin-top: auto;
+}
+.chat-week-grid[data-density="compact"] .chat-week-slot {
+  padding-inline: 5px;
 }
 .chat-week ol {
-  list-style: none;
   padding: 0;
-  display: grid;
-  gap: 5px;
-  margin: 12px 0 6px;
+  list-style: none;
+  margin: 8px 0 0;
   font-size: 0.875rem;
 }
 .chat-week li {
-  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.chat-week li b {
-  flex: none;
-  min-width: 1.4rem;
-  text-align: center;
-  border-radius: 6px;
-  background: var(--fill);
+.chat-week li span {
+  display: block;
 }
 .chat-week button {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
   gap: 6px;
   background: transparent;
   border: none;
-  padding: 0;
+  padding: 0 4px;
+  min-height: 44px;
   color: var(--teal);
   font-weight: 600;
   font-size: 0.875rem;
@@ -148,23 +180,25 @@
 .chat-week button[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
-.chat-week li span {
-  display: block;
+
+/* Keep the day colours and all meeting details where a timeline won't fit. */
+.chat-week-grid[data-density="agenda"] {
+  --stack: column;
+  --axis: none;
+  --lines: none;
+  --offset: 0;
+  --size: auto;
 }
-@container (max-width: 650px) {
-  .chat-week-hours .minor {
-    visibility: hidden;
-  }
-}
-@container (max-width: 420px) {
+@container week (max-width: 40rem) {
   .chat-week-grid {
-    --day-width: 4rem;
-    --lane-height: 31px;
+    --stack: column;
+    --axis: none;
+    --lines: none;
+    --offset: 0;
+    --size: auto;
+    --day-width: 4.25rem;
   }
   .chat-week-day {
     font-size: 0.75rem;
-  }
-  .chat-week-hours span:not(.major) {
-    visibility: hidden;
   }
 }

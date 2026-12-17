@@ -18,10 +18,11 @@ function snapshot(items) {
     credits: course.credits,
     section: source === "KU-EDU" ? null : section.section_code,
     complete: section.schedule_complete,
-    slots: section.time_slots.map(({ day, start, end }) => ({
+    slots: section.time_slots.map(({ day, start, end, location }) => ({
       day,
       start,
       end,
+      location,
     })),
   }));
 }
@@ -45,9 +46,6 @@ export default function ChatTimetable({ items }) {
   const slots = rows.flatMap((row) =>
     row.slots.map((slot) => ({ ...slot, number: row.number })),
   );
-  const days = DAYS.filter(
-    (day, i) => i < 5 || slots.some((s) => s.day === day),
-  );
   const start = Math.min(
     8,
     ...slots.map((s) => Math.floor(minutes(s.start) / 120) * 2),
@@ -57,10 +55,17 @@ export default function ChatTimetable({ items }) {
     ...slots.map((s) => Math.ceil(minutes(s.end) / 120) * 2),
   );
   const duration = (end - start) * 60;
+  const step = end - start > 10 ? 2 : 1;
   const ticks = Array.from(
-    { length: (end - start) / 2 + 1 },
-    (_, i) => start + 2 * i,
+    { length: (end - start) / step + 1 },
+    (_, i) => start + step * i,
   );
+  const shortest = Math.min(
+    ...slots.map((s) => (minutes(s.end) - minutes(s.start)) / duration),
+  );
+  // When an hour is too narrow for a time range, let each class use the row.
+  const density =
+    shortest < 0.14 ? "agenda" : shortest < 0.16 ? "compact" : "normal";
   const credits = rows.every((row) => row.credits != null)
     ? rows.reduce((sum, row) => sum + row.credits, 0)
     : null;
@@ -89,70 +94,75 @@ export default function ChatTimetable({ items }) {
       {!!slots.length && (
         <div
           className="chat-week-grid"
-          aria-hidden="true"
+          data-density={density}
           style={{ "--tick-width": 100 / (ticks.length - 1) + "%" }}
         >
-          <div className="chat-week-hours">
-            {ticks.map((hour, i) => (
-              <span
-                key={hour}
-                className={
-                  i === 0 ||
-                  i === ticks.length - 1 ||
-                  i === Math.floor((ticks.length - 1) / 2)
-                    ? "major"
-                    : i % 2
-                      ? "minor"
-                      : ""
-                }
-              >
-                {clock(hour)}
-              </span>
-            ))}
+          <div className="chat-week-hours" aria-hidden="true">
+            <span>{th ? "วัน / เวลา" : "Day / Time"}</span>
+            <div>
+              {ticks.map((hour) => (
+                <span key={hour}>{clock(hour)}</span>
+              ))}
+            </div>
           </div>
-          {days.map((day) => {
+          {DAYS.map((day) => {
             const lanes = lanesFor(slots.filter((s) => s.day === day));
             return (
-              <div className="chat-week-day" key={day}>
-                <span>{t(day)}</span>
-                <div
-                  className="chat-week-track"
-                  style={{ "--lanes": Math.max(1, lanes.length) }}
-                >
-                  {lanes.map((lane, index) =>
-                    lane.map(({ start: from, end: to, number }) => {
-                      const row = rows[number - 1];
-                      return (
-                        <span
-                          key={number + "-" + from + "-" + index}
-                          className="chat-week-slot"
-                          data-color={number % 6}
-                          title={
-                            courseText(row.name, "name") +
-                            " · " +
-                            from +
-                            "–" +
-                            to
-                          }
-                          style={{
-                            left:
-                              ((minutes(from) - start * 60) / duration) * 100 +
-                              "%",
-                            width:
-                              ((minutes(to) - minutes(from)) / duration) * 100 +
-                              "%",
-                            top:
-                              "calc(" + index + " * var(--lane-height) + 3px)",
-                          }}
-                        >
-                          <b>{number}</b>
-                          <span>
-                            {from}–{to}
-                          </span>
-                        </span>
-                      );
-                    }),
-                  )}
+              <div className="chat-week-day" data-day={day} key={day}>
+                <div className="chat-week-label">{t(day)}</div>
+                <div className="chat-week-track">
+                  {lanes.map((lane, index) => (
+                    <div className="chat-week-lane" key={index}>
+                      {lane.map(
+                        ({ start: from, end: to, number, location }, i) => {
+                          const row = rows[number - 1];
+                          const prev = i
+                            ? minutes(lane[i - 1].end)
+                            : start * 60;
+                          const name = courseText(row.name, "name");
+                          return (
+                            <div
+                              key={number + "-" + from}
+                              className="chat-week-slot"
+                              style={{
+                                "--gap":
+                                  ((minutes(from) - prev) / duration) * 100 +
+                                  "%",
+                                "--span":
+                                  ((minutes(to) - minutes(from)) / duration) *
+                                    100 +
+                                  "%",
+                              }}
+                            >
+                              <div className="chat-week-meta">
+                                {name && <span>{row.code.split("-")[0]}</span>}
+                                <span>
+                                  {from}–{to}
+                                </span>
+                              </div>
+                              <strong>{name || row.code}</strong>
+                              {(row.section || location) && (
+                                <div className="chat-week-meta">
+                                  {location && (
+                                    <span>
+                                      {th ? "ห้อง " : "Room "}
+                                      {location}
+                                    </span>
+                                  )}
+                                  {row.section && (
+                                    <span>
+                                      {t("Section ")}
+                                      {row.section}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        },
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
             );
@@ -168,33 +178,34 @@ export default function ChatTimetable({ items }) {
       )}
       {!!rows.length && (
         <>
-          <ol>
-            {rows.map((row) => (
-              <li key={row.number}>
-                <b aria-hidden="true" data-color={row.number % 6}>
-                  {row.number}
-                </b>
-                <div>
-                  {courseText(row.name, "name") || row.code}
-                  {expanded && (
-                    <>
-                      <span>
-                        {row.code} ·{" "}
-                        {row.section == null
-                          ? "KU-EDU"
-                          : t("Section ") + row.section}
-                      </span>
-                      {row.slots.map(({ day, start, end }, i) => (
-                        <span key={i}>
-                          {t(day)} {start}–{end}
-                        </span>
-                      ))}
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
+          {(expanded || incomplete) && (
+            <ol>
+              {rows
+                .filter((row) => expanded || !row.slots.length || !row.complete)
+                .map((row) => (
+                  <li key={row.number}>
+                    <div>
+                      {courseText(row.name, "name") || row.code}
+                      {expanded && (
+                        <>
+                          <span>
+                            {row.code} ·{" "}
+                            {row.section == null
+                              ? "KU-EDU"
+                              : t("Section ") + row.section}
+                          </span>
+                          {row.slots.map(({ day, start, end }, i) => (
+                            <span key={i}>
+                              {t(day)} {start}–{end}
+                            </span>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  </li>
+                ))}
+            </ol>
+          )}
           <button
             type="button"
             aria-expanded={expanded}
