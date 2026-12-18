@@ -120,12 +120,18 @@ def test_view_saved_table_is_a_read_even_during_selection(hosted, monkeypatch):
     (["timetable", "curriculum"], "continue", "curriculum"),
     (["timetable", "search"], "continue", "clarify"),
     ([], "curriculum", "clarify"),
-    (["timetable"], "clarify", "clarify"),
+    (["timetable", "timetable", "curriculum"], "timetable", "curriculum"),
+    (["curriculum", "curriculum", "timetable"], "curriculum", "timetable"),
 ])
 def test_plan_scope_context(client, hosted, monkeypatch, recent, model, expected):
     def classify(messages, schema):
-        assert json.loads(messages[-1]["content"]) == {"message": "ขอดูแผนเรียนหน่อย", "recent": recent}
-        assert len(messages) == 2 and "continue" in schema["properties"]["action"]["enum"]
+        assert messages[-1] == {"role": "user", "content": "ขอดูแผนเรียนหน่อย"}
+        if recent and recent[-1] in ("timetable", "curriculum"):
+            assert len(messages) == 3 and messages[1]["role"] == "assistant"
+            assert ("รายสัปดาห์" if recent[-1] == "timetable" else "หลักสูตร") in messages[1]["content"]
+        else:
+            assert len(messages) == 2
+        assert "continue" in schema["properties"]["action"]["enum"]
         return {"action": model}
 
     monkeypatch.setattr(chat_llm, "structured", classify)
@@ -144,6 +150,8 @@ def test_scope_safe_transitions(client, hosted, monkeypatch):
     assert post("แผนเรียน", history=["transcript"]).status_code == 422
     monkeypatch.setattr(chat_llm, "structured", lambda *_: {"action": "curriculum"})
     assert post("เปลี่ยนเป็นแผนเรียนตามหลักสูตร", recent=["timetable"]).json()["action"] == "curriculum"
+    monkeypatch.setattr(chat_llm, "structured", lambda *_: {"action": "clarify"})
+    assert post("ไม่แน่ใจว่าแผนเรียนแบบไหน", recent=["timetable"]).json()["action"] == "clarify"
     monkeypatch.setattr(chat_llm, "structured", lambda *_: {"action": "remove"})
     assert post("ดูแผนเรียนที่ลงไว้").json()["action"] == "clarify"
 

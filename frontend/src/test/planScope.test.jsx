@@ -26,7 +26,7 @@ it("minimizes context and keeps private academic questions out of the model", as
   ];
   expect(scopeInput(q, history)).toEqual({
     message: q,
-    recent: ["search", "curriculum", "timetable"],
+    recent: ["timetable"],
   });
   for (const msg of [
     "ถ้าได้ F จะกระทบแผนเรียนไหม",
@@ -36,6 +36,12 @@ it("minimizes context and keeps private academic questions out of the model", as
     "ต้องเก็บอีกกี่ตัวถึงจะยื่นจบได้",
   ])
     expect(scopeInput(msg, history)).toBeNull();
+  const question = [{ role: "assistant", scopeQuestion: q }];
+  expect(scopeInput("แบบหลังครับ", question)).toEqual({
+    choice: "curriculum",
+    question: q,
+  });
+  expect(scopeInput("อันแรกค่ะ", question)).toEqual({ choice: "timetable" });
   expect(await resolveScope(scopeInput(q, history), false)).toBe("clarify");
 });
 
@@ -105,7 +111,7 @@ it("uses the latest plan context, asks on uncertainty, and handles numbered answ
     await ask(same, choose, 3);
     await ask("ผมหมายถึงอันที่จัดไว้แล้ว", empty, 3);
     expect(calls[6].recent.at(-1)).toBe("clarification");
-    expect(calls[6].recent.length).toBe(3);
+    expect(calls[6].recent.length).toBe(1);
     expect(replies).toHaveLength(0);
   } finally {
     cleanup();

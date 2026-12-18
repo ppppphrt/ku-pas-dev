@@ -1,7 +1,7 @@
 import { api } from "../services/courseApi";
 import { academicIntent, sampleRequested } from "./adviser";
 
-// The only context sent to the intent model is a sequence of UI topics.
+// The only context sent to the intent model is the last UI topic.
 // Never serialize these private messages, reports, choices or timetable rows.
 function topic(turn) {
   if (turn.scopeQuestion) return "clarification";
@@ -23,10 +23,14 @@ export function scopeInput(message, messages) {
   if (!pending && !planWords.test(q)) return null;
   if (pending) {
     const choice = q.replace(/(?:ครับ|ค่ะ|คะ|นะ|หน่อย|[?!]|\s)+$/u, "");
-    if (/^(?:ข้อ\s*)?(?:1|๑|ตาราง(?:เรียน)?|timetable)$/i.test(choice))
+    if (
+      /^(?:(?:ข้อ|แบบ|อัน|อย่าง|ตัวเลือก)(?:ที่)?\s*)?(?:1|๑|แรก|หนึ่ง|ตาราง(?:เรียน)?|timetable)$/i.test(
+        choice,
+      )
+    )
       return { choice: "timetable" };
     if (
-      /^(?:ข้อ\s*)?(?:2|๒|(?:ตาม)?หลักสูตร|แผนหลักสูตร|curriculum)$/i.test(
+      /^(?:(?:ข้อ|แบบ|อัน|อย่าง|ตัวเลือก)(?:ที่)?\s*)?(?:2|๒|หลัง|สอง|(?:ตาม)?หลักสูตร|แผนหลักสูตร|curriculum)$/i.test(
         choice,
       )
     )
@@ -42,7 +46,7 @@ export function scopeInput(message, messages) {
     return null;
   const recent = messages
     .filter((turn) => turn.role === "assistant")
-    .slice(-3)
+    .slice(-1)
     .map(topic);
   return { message: q, recent };
 }
