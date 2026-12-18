@@ -105,3 +105,11 @@ def test_opening_acknowledges_before_asking():
     for prefix in ("", "ได้ครับ "):
         result = validate_decision({"action": "ask", "message": prefix + "สนใจวิชาไหนครับ?"}, turn)
         assert result["message"] == "ได้ครับ สนใจวิชาไหนครับ?"
+
+
+def test_view_saved_table_is_a_read_even_during_selection(hosted, monkeypatch):
+    monkeypatch.setattr(chat_llm, "structured", lambda *a: {
+        "action": "view_timetable", "message": "เพิ่มแล้ว", "indices": [2],
+    })
+    turn = PlannerTurn(stage="list", message="สรุปของที่มีอยู่ที")
+    assert interpret(turn) == {"action": "view_timetable", "engine": "typhoon"}

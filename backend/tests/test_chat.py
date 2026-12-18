@@ -834,6 +834,12 @@ def test_grounding_summarizes_all_matching_sections_not_only_first_two(chat_clie
     monkeypatch.setattr(chat.chat_llm, "structured", reply)
     data = ask(chat_client, "อยากเรียนญี่ปุ่น มีวันไหนบ้าง").json()
     assert data["engine"] == "ollama"
+    assert data["show_course_times"] and captured == ["plan"]
+    assert all(day in data["message"] for day in ("จันทร์", "อังคาร", "ศุกร์"))
+    # The general adviser still receives all matching days for comparison questions.
+    captured.clear()
+    data = ask(chat_client, "อยากเรียนญี่ปุ่น ช่วยเปรียบเทียบหมู่ให้หน่อย").json()
+    assert data["engine"] == "ollama"
     context = captured[-1]["courses"][0]
     assert context["classification"]["status"] == "unknown"
     assert len(context["sections"]) == 2
@@ -1838,3 +1844,33 @@ def test_clarification_must_not_invent_alternatives(chat_client, monkeypatch):
     monkeypatch.setattr(chat_llm, "structured", lambda *args: next(replies))
     result = ask(chat_client, "ช่วยหาให้หน่อยนะ").json()
     assert result["answer_engine"] == "local-template" and "PSY" not in result["message"]
+
+
+def test_read_timetable_handoff_ignores_previous_search(chat_client, monkeypatch):
+    import chat_llm
+
+    monkeypatch.setenv("CHAT_OLLAMA_MODEL", "test")
+    calls = []
+
+    def recognize(messages, schema):
+        calls.append(messages)
+        assert "view_timetable" in schema["properties"]["intent"]["enum"]
+        return {"intent": "view_timetable", "state": {"interest": "ถ่ายภาพ"}}
+
+    monkeypatch.setattr(chat_llm, "structured", recognize)
+    response = chat_client.post("/chat?stream=true", json={
+        "dataset_version": "test-v1", "state": {"interest": "ถ่ายภาพ"},
+        "history": [{"role": "user", "content": "สนใจถ่ายภาพ"}],
+        "message": "เช็กให้ทีว่าตอนนี้เราใส่อะไรไว้แล้วมั่ง",
+    }).json()
+    assert response["view_timetable"] and not response["results"]
+    assert response["retrieval"] == "not-run" and len(calls) == 1
+    assert response["state"]["interest"] == "ถ่ายภาพ"
+
+
+def test_class_times_followup_keeps_topic_and_lists_real_days(chat_client):
+    japanese_fixture(chat_client)
+    data = ask(chat_client, "แล้วมีวันไหนบ้างครับ", state={"interest": "ญี่ปุ่น"}).json()
+    assert data["show_course_times"] and data["state"]["interest"] == "ญี่ปุ่น"
+    assert "ศุกร์" in data["message"] and "วันไหน" not in data["message"]
+    assert data["answer_sources"] == [r["course"]["subject_code"] for r in data["results"]]

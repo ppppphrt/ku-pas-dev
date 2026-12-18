@@ -379,6 +379,21 @@
   font-size: 0.875em;
 }
 
+.chat-section-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+  padding-block: 0.3rem;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-section-time strong {
+  color: var(--text);
+}
+
 .chat-scenario-answer {
   white-space: pre-line;
   overflow-wrap: anywhere;

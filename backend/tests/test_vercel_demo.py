@@ -265,3 +265,17 @@ def test_software_to_game_advice_with_and_without_provider(monkeypatch):
         assert fallback["answer_engine"] == "local-template"
         assert fallback["llm_answer_attempted"]
         assert fallback["message"] == second["message"]
+
+
+def test_game_class_times_do_not_ask_for_a_preferred_day(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    deployment = importlib.import_module("app")
+    with TestClient(deployment.app) as client:
+        version = client.get("/api/metadata").json()["dataset_version"]
+        result = client.post("/api/chat?stream=true", json={
+            "dataset_version": version, "message": "อยากเรียนเขียนเกม มีวันไหนบ้าง",
+        }).json()
+        assert result["show_course_times"] and result["results"]
+        assert all("เกม" in r["course"]["subject_name_th"] for r in result["results"])
+        assert "MyKU" in result["message"] and "วันไหน" not in result["message"]
+        assert "ยังไม่มีหมู่" in result["message"]

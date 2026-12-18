@@ -1,6 +1,6 @@
 import { api } from "../services/courseApi";
 import { alternativesFor } from "./adviser";
-import { command, runCommand } from "./chatActions";
+import { command, runCommand, timetableReply } from "./chatActions";
 import { dayNames } from "./planAnswer";
 import { planSelection, selectionAnswer } from "./planSelection";
 import { planPrompt } from "./planConversation";
@@ -237,6 +237,7 @@ export async function plannerReply({
       return clarify();
     decision = recoverTurn(input, last?.scenario, l);
   }
+  if (decision.action === "view_timetable") return timetableReply(table, l);
   if (decision.action === "other") return null;
   const { action, indices, limits, message } = decision;
   const planner = {

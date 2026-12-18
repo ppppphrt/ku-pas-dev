@@ -315,6 +315,16 @@ it("chats with context, labels mocks and shares the existing timetable", async (
   expect(
     screen.getByRole("figure", { name: "ตารางเรียนรายสัปดาห์" }),
   ).toHaveTextContent("1 วิชา · 3 หน่วยกิต");
+  const count = requests.length;
+  await user.type(input, "ขอดูตารางหน่อย ตอนนี้มีวิชาอะไรแล้วบ้าง{enter}");
+  await screen.findByText("นี่คือตารางเรียนตอนนี้ครับ");
+  const charts = screen.getAllByRole("figure", {
+    name: "ตารางเรียนรายสัปดาห์",
+  });
+  expect(charts).toHaveLength(2);
+  expect(charts[1]).toHaveTextContent("วิชาทดสอบ");
+  expect(charts[1]).toHaveTextContent("09:00–11:00");
+  expect(requests).toHaveLength(count);
   expect(
     JSON.parse(localStorage.getItem("ku-timetable-v2")).items,
   ).toHaveLength(1);
@@ -1447,5 +1457,62 @@ it("asks about courses before searching and lets a guest choose a plan or name c
     "01219114-65",
   );
   expect(queries).toEqual(["Computer Programming"]);
+  expect(screen.queryByRole("figure")).toBeNull();
+});
+
+it("keeps a course's multiple times separate from the student's timetable", async () => {
+  const queries = [];
+  server.use(
+    http.post(`${root}/chat`, async ({ request }) => {
+      const body = await request.json();
+      queries.push(body);
+      if (queries.length === 2)
+        return HttpResponse.json({ view_timetable: true, message: "ignore" });
+      const section = courses[0].sections[0];
+      return HttpResponse.json({
+        state: { ...body.state, interest: "photography" },
+        engine: "llm-api",
+        show_course_times: true,
+        total_results: 1,
+        message: "There are two sections.",
+        results: [
+          {
+            course: courses[0],
+            classification: { status: "unknown", groups: [], competencies: [] },
+            sections: [
+              { section },
+              {
+                section: {
+                  ...section,
+                  section_id: "s2",
+                  section_code: "2",
+                  time_slots: [{ day: "Wed", start: "13:00", end: "15:00" }],
+                },
+              },
+            ],
+          },
+        ],
+      });
+    }),
+  );
+  window.history.replaceState({}, "", "/chat");
+  const user = userEvent.setup();
+  render(<App />);
+  const input = await screen.findByRole("textbox", {
+    name: "Ask about GE courses",
+  });
+  await user.type(input, "When is the class?{enter}");
+  const list = await screen.findByRole("list", { name: "Matching courses" });
+  expect(list).toHaveTextContent("09:00–11:00");
+  expect(list).toHaveTextContent("13:00–15:00");
+  await user.type(input, "ขอดูตารางหน่อย ตอนนี้มีวิชาอะไรแล้วบ้าง{enter}");
+  await screen.findByText(/Your timetable is empty/);
+  expect(queries).toHaveLength(1);
+  await user.type(input, "Remind me what I put in already{enter}");
+  await waitFor(() =>
+    expect(screen.getAllByText(/Your timetable is empty/)).toHaveLength(2),
+  );
+  expect(queries[1].history).toHaveLength(2);
+  expect(screen.queryByText("ignore")).toBeNull();
   expect(screen.queryByRole("figure")).toBeNull();
 });

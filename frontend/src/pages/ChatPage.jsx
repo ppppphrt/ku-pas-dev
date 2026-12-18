@@ -8,7 +8,7 @@ import {
   omittedSubjects,
   sampleRequested,
 } from "../utils/adviser";
-import { command, runCommand } from "../utils/chatActions";
+import { command, runCommand, timetableReply } from "../utils/chatActions";
 import { registrationItems } from "../utils/registeredTimetable";
 import { competencies } from "../utils/ge";
 import SectionSwitches from "../components/SectionSwitches";
@@ -493,6 +493,14 @@ function Conversation({ timetable }) {
       return;
     }
     const last = messages.at(-1);
+    const pendingAction =
+      last?.action ||
+      (planning || addingRegistered
+        ? { kind: "collect", action: planning ? "plan" : "add" }
+        : null);
+    let parsed = command(text, pendingAction);
+    // A read must not consume a pending selection or trigger a confirmation.
+    if (parsed?.kind === "list") return actionReply(displayText, parsed);
     if (!report && last?.planPrompt) {
       const follow = planFollowUp(last.planPrompt, text, accessEnabled, l);
       if (follow?.sample) {
@@ -520,12 +528,6 @@ function Conversation({ timetable }) {
         return;
       }
     }
-    const pendingAction =
-      last?.action ||
-      (planning || addingRegistered
-        ? { kind: "collect", action: planning ? "plan" : "add" }
-        : null);
-    let parsed = command(text, pendingAction);
     const inPlanner = !!(last?.planner || last?.scenario?.list || planning);
     const schedule = parsed?.kind === "plan" || parsed?.kind === "suggestPlan";
     // Explicit application controls (especially writes) and private academic
@@ -806,6 +808,13 @@ function Conversation({ timetable }) {
         streaming,
         idle,
       )) {
+        if (data.view_timetable) {
+          setMessages((old) => old.filter((entry) => entry.id !== userTurn.id));
+          return privateReply(
+            displayText,
+            timetableReply({ ...timetable, items: effectiveItems }, l),
+          );
+        }
         if (data.planner_required) {
           const controller = new AbortController();
           scenarioRequest.current = controller;
@@ -857,6 +866,7 @@ function Conversation({ timetable }) {
           text: data.message,
           feedbackReceipt: data.feedback_receipt,
           results: data.needs_clarification ? [] : data.results,
+          showCourseTimes: data.show_course_times,
         };
         setMessages((old) =>
           old.some((entry) => entry.id === assistantId)
@@ -1333,7 +1343,10 @@ function Conversation({ timetable }) {
                     {!(
                       response?.answer_pending && i === messages.length - 1
                     ) && <p>{entry.text}</p>}
-                    <ChatCourseList results={entry.results} />
+                    <ChatCourseList
+                      results={entry.results}
+                      showTimes={entry.showCourseTimes}
+                    />
                   </div>
                 ) : (
                   <p className={`chat-bubble ${entry.role}`}>{entry.text}</p>
@@ -1660,24 +1673,22 @@ function Conversation({ timetable }) {
     </main>
   );
 }
-function ChatCourseList({ results }) {
+function ChatCourseList({ results, showTimes }) {
   const { t, courseText } = useLanguage();
   return (
     <ul className="chat-answer-courses" aria-label={t("Matching courses")}>
       {results.map(({ course, sections }) => {
-        const options = new Set(
-          sections
-            .filter(
-              ({ section }) =>
-                section.schedule_complete && section.time_slots.length,
-            )
-            .map(({ section }) =>
-              section.time_slots
-                .map(({ day, start, end }) => `${t(days[day])} ${start}–${end}`)
-                .join(" · "),
-            ),
-        );
-        const firstTimes = options.values().next().value;
+        const options = new Map();
+        for (const { section } of sections) {
+          if (!section.schedule_complete || !section.time_slots.length)
+            continue;
+          const times = section.time_slots
+            .map(({ day, start, end }) => `${t(days[day])} ${start}–${end}`)
+            .join(" · ");
+          if (!options.has(times)) options.set(times, new Set());
+          options.get(times).add(section.section_code);
+        }
+        const firstTimes = options.keys().next().value;
         return (
           <li key={course.subject_code}>
             <Link to={`/courses/${encodeURIComponent(course.subject_code)}`}>
@@ -1685,12 +1696,22 @@ function ChatCourseList({ results }) {
               <span>({course.subject_code})</span>
             </Link>
             <span className="chat-answer-course-time">
-              {options.size > 1
-                ? [
-                    firstTimes,
-                    t("Multiple schedules · see course details"),
-                  ].join(" · ")
-                : firstTimes || t("No complete schedule in the snapshot")}
+              {showTimes && options.size
+                ? Array.from(options, ([times, codes]) => (
+                    <span className="chat-section-time" key={times}>
+                      <span>
+                        {t("Section ")}
+                        {[...codes].join(", ")}
+                      </span>
+                      <strong>{times}</strong>
+                    </span>
+                  ))
+                : options.size > 1
+                  ? [
+                      firstTimes,
+                      t("Multiple schedules · see course details"),
+                    ].join(" · ")
+                  : firstTimes || t("No complete schedule in the snapshot")}
             </span>
           </li>
         );

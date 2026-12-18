@@ -196,3 +196,26 @@ it("keeps scheduling context for short replies and respects explicit commands", 
   expect(command("ยกเลิก", pending).kind).toBe("cancel");
   expect(command("ดูตาราง", pending).kind).toBe("list");
 });
+
+it("separates requests for the saved timetable from course times, planning and changes", () => {
+  const pending = { kind: "collect", action: "plan" };
+  for (const q of [
+    "ขอดูตารางหน่อย ตอนนี้มีวิชาอะไรแล้วบ้าง",
+    "ขอดูตารางเรียนของผมหน่อยครับ",
+    "ช่วยเปิดตารางให้หน่อย ตอนนี้ลงวิชาอะไรไปแล้วบ้าง",
+    "ตอนนี้ในตารางมีอะไรบ้าง",
+    "ตอนนี้เราลงวิชาอะไรไว้บ้าง",
+    "Show me my current schedule please",
+  ]) {
+    expect(command(q, pending), q).toEqual({ kind: "list" });
+  }
+  for (const q of [
+    "ขอดูตารางเรียนของวิชาภาษาญี่ปุ่น",
+    "ช่วยจัดตารางเรียนเทอมนี้หน่อย",
+    "อยากเรียนเขียนเกม มีวันไหนบ้าง",
+    "ขอดูตารางแล้วเพิ่มวิชา 01219114",
+    "หาวิชา GE ที่ไม่ชนตาราง",
+    "ตอนนี้มีวิชาอะไรให้ลงบ้าง",
+  ])
+    expect(command(q)?.kind, q).not.toBe("list");
+});

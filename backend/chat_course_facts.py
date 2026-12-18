@@ -18,7 +18,8 @@ FACT_QUESTIONS = {
         re.I,
     ),
     "schedule": re.compile(
-        r"เรียน(?:วันไหน|วันอะไร|เวลาไหน|กี่โมง)|เวลาเรียน|ตารางเรียนของ"
+        r"(?:เรียน|สอน|เปิดสอน|มี)\s*(?:วันไหน|วันอะไร|เวลาไหน|กี่โมง)|เวลาเรียน|ตาราง(?:เรียน)?(?:ของ|วิชา)"
+        r"|(?:วันไหน|วันอะไร)บ้าง|เรียนตอนไหน|เปิดวันไหน"
         r"|\b(?:class times?|when (?:is|are|does).*\b(?:class|course|it)|schedule for)\b",
         re.I,
     ),
@@ -84,6 +85,29 @@ def fact_references(message, current_interest, catalog):
             return [], versions
         codes.extend(versions or [ref])
     return codes, []
+
+
+def class_times_intro(rows, language):
+    """Summarize the sections actually attached to the visible course cards."""
+    thai = language == "th"
+    days = {
+        slot["day"]
+        for row in rows for item in row["sections"]
+        if item["section"]["schedule_complete"]
+        for slot in item["section"]["time_slots"]
+    }
+    if not days:
+        return (
+            "เจอวิชาที่เกี่ยวข้องครับ แต่ยังไม่มีหมู่ที่ระบุวันและเวลาเรียนครบ "
+            "ลองใช้รหัสวิชาด้านล่างเช็กตารางเทอมนี้ใน MyKU ได้เลยครับ"
+            if thai else "I found related courses, but no complete class times. Check MyKU with the course codes below."
+        )
+    labels = [name[0 if thai else 1] for day, name in DAY_NAMES.items() if day in days]
+    return (
+        "มีเรียนวัน" + " วัน".join(labels) + "ครับ ดูเวลาแยกตามหมู่ด้านล่างได้เลย "
+        "อย่าลืมเช็กตารางเทอมนี้ใน MyKU อีกครั้งนะครับ"
+        if thai else "Classes meet on " + ", ".join(labels) + ". See section times below and verify this term in MyKU."
+    )
 
 
 def format_facts(codes, rows, fields, language, master):

@@ -57,6 +57,32 @@ function scheduleCommand(q, previous) {
   };
 }
 
+// Direct read-only controls stay in the browser even during course search.
+// Require a personal inventory or a standalone timetable request. Course
+// names, proposed changes and availability filters go to their own routes.
+function asksForTimetable(q) {
+  const compact = q.replace(/[\s,，]+/gu, "");
+  const request = compact.match(
+    /^(?:งั้น|แล้ว)?(?:ตอนนี้)?(?:รบกวน|ช่วย|อยาก|ขอ)?(?:ช่วย)?(?:ดู|เปิด|เช็ก|เช็ค|แสดง|สรุป)?ตาราง(?:เรียน)?(?:ของ)?(?:ฉัน|ผม|เรา|หนู)?/u,
+  );
+  const rest = compact
+    .slice(request?.[0].length || 0)
+    .replace(/^(?:ให้หน่อย|หน่อย|ให้ดู|ที|ด้วย|นะครับ|ครับ|ค่ะ|คะ)*/u, "")
+    .replace(/(?:ได้ไหม|ได้มั้ย|ที|ด้วย|บ้างนะ|นะ|หน่อย)+$/u, "");
+  if (request && /^(?:ตอนนี้|ที่บันทึกไว้|ปัจจุบัน|เทอมนี้)?$/u.test(rest))
+    return true;
+  const inventory =
+    /^(?:ตอนนี้|เทอมนี้)?(?:ในตาราง(?:เรียน)?(?:ของฉัน|ของผม)?|เรา|ผม|ฉัน|หนู)?(?:มี|ลง|ลงทะเบียน|ใส่|เพิ่ม|เลือก)(?:ราย)?(?:วิชา|ตัว)?(?:อะไร|ไหน|กี่วิชา|กี่ตัว)(?:ไว้|ไป|แล้ว|ในตาราง|บ้าง)*$/u;
+  if (
+    inventory.test(rest) &&
+    (request || /ในตาราง|(?:ลง|เพิ่ม|เลือก).*(?:ไว้|ไป|แล้ว)/u.test(rest))
+  )
+    return true;
+  return /^(?:(?:show|open|view|check)(?: me)? )?my (?:current |saved )?(?:timetable|schedule)(?: please)?$|^what(?:'s| is| courses are) (?:on|in) my (?:timetable|schedule)$/i.test(
+    q,
+  );
+}
+
 export function command(text, previous) {
   const q = text
     .trim()
@@ -65,12 +91,7 @@ export function command(text, previous) {
   if (/^(?:ยกเลิก|ไม่เอาแล้ว|cancel)$/i.test(q)) return { kind: "cancel" };
   if (/^(?:เริ่มใหม่|เริ่มบทสนทนาใหม่|reset)$/i.test(q))
     return { kind: "reset" };
-  if (
-    /^(?:ขอ)?(?:ดู|เปิด|เช็ก|เช็ค)?ตาราง(?:เรียน)?(?:ของฉัน|ของผม|ของเรา)?$|^my timetable$/i.test(
-      q,
-    )
-  )
-    return { kind: "list" };
+  if (asksForTimetable(q)) return { kind: "list" };
   if (
     /^(?:ขอ|ช่วย)?(?:หา|แนะนำ|ค้นหา)?(?:วิชา)?\s*(?:ge|เจนเอด|ศึกษาทั่วไป)\s*(?:เพิ่ม)?\s*(?:ที่)?(?:ไม่ชน|ตาม|จาก|ใช้|ให้เข้ากับ).*ตาราง|^find ge using my timetable/i.test(
       q,
@@ -117,6 +138,25 @@ export function command(text, previous) {
   return null;
 }
 
+export function timetableReply(table, l) {
+  if (table.ready === false)
+    return {
+      text: l(
+        "กำลังโหลดตารางเรียนครับ ลองอีกครั้งสักครู่",
+        "Your timetable is loading. Please try again shortly.",
+      ),
+    };
+  return {
+    showTimetable: table.items.length > 0,
+    text: table.items.length
+      ? l("นี่คือตารางเรียนตอนนี้ครับ", "Here’s your current timetable.")
+      : l(
+          "ยังไม่มีวิชาในตารางครับ พิมพ์ “เพิ่มวิชา” ตามด้วยชื่อหรือรหัสได้เลย",
+          "Your timetable is empty. Type add course followed by a name or code.",
+        ),
+  };
+}
+
 export async function runCommand(cmd, previous, table, report, l, signal) {
   const reply = (text, action) => ({ text, action });
   const show = ({ course, section }) =>
@@ -135,21 +175,7 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
         "Cancelled. Your timetable is unchanged.",
       ),
     );
-  if (cmd.kind === "list")
-    return table.items.length
-      ? {
-          text: l(
-            "นี่คือตารางเรียนตอนนี้ครับ",
-            "Here’s your current timetable.",
-          ),
-          showTimetable: true,
-        }
-      : reply(
-          l(
-            "ยังไม่มีวิชาในตาราง พิมพ์ “เพิ่มวิชา” ตามด้วยชื่อหรือรหัสได้เลยครับ",
-            "Your timetable is empty. Type add course followed by a name or code.",
-          ),
-        );
+  if (cmd.kind === "list") return timetableReply(table, l);
   if (cmd.kind === "confirm") {
     const saved = previous.remove
       ? await table.remove(previous.remove)
