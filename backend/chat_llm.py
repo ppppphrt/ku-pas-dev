@@ -144,6 +144,8 @@ def complete(messages, schema=None, *, brief=False):
     max_tokens = 160 if brief else 512 if planning else 450
     routing = "action" in (schema or {}).get("properties", {})
     temperature = 0.0 if routing else 0.2 if planning else 0.5
+    if "choice" in (schema or {}).get("properties", {}):
+        temperature, max_tokens = 0.1, 112
     if routing:
         max_tokens = 220
     if "direct" in (schema or {}).get("properties", {}):

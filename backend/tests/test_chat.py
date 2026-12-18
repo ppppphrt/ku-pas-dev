@@ -1776,3 +1776,65 @@ def test_empty_combined_search_never_claims_offerings_on_the_requested_day(chat_
     assert not result["results"] and result["state"]["days"] == ["Tue"]
     assert "ยังไม่เจอ" in result["message"] and "วันพุธ" in result["message"]
     assert result["answer_engine"] == "local-template"
+
+
+@pytest.mark.parametrize("invalid", [
+    "ลองเรียน PSY 201 หรือ PSY 345 ดูครับ", "try CS-310", "ลองดูวิชาเศรษฐศาสตร์เบื้องต้น",
+    "ลอง “พฤติกรรมผู้บริโภค” ครับ", "ลองเรียน 01234567-61", "PSY２０１", "ลองวิชา 01234567",
+])
+def test_unretrieved_references_are_rejected_even_without_citations(invalid):
+    from chat_grounding import validate_mentions
+
+    with pytest.raises(ValueError):
+        validate_mentions(invalid, [])
+    with pytest.raises(ValueError):
+        validate_mentions("เริ่มจากการเงินครับ " + invalid, [
+            {"course": {"subject_name_th": "การเงิน", "subject_code": "01111111-61"}}
+        ])
+
+
+def test_hosted_plan_repairs_first_turn_and_filters_optional_hints(monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    replies = iter([{"intent": "oops"}, {"state": {"interest": "อาหาร", "days": "Wed"},
+                                        "related_terms": [None, "a", "การทำอาหาร"]}])
+    monkeypatch.setattr(chat.chat_llm, "structured", lambda *args: next(replies))
+    plan, engine = chat.parse("เรียนอาหารวันพุธ", ChatState(), route=True)
+    assert engine == "llm-api"
+    assert plan.state.interest == "อาหาร" and plan.state.days == ["Wed"]
+    assert plan.related_terms == ["การทำอาหาร"]
+
+
+def test_stream_choice_uses_context_and_visible_id_only(monkeypatch):
+    import chat
+
+    monkeypatch.setattr(chat.chat_llm, "provider", lambda: "llm-api")
+    body = chat.ChatRequest(message="เอาที่ได้ฝึกวาด", dataset_version="v",
+                            history=[{"role": "user", "content": "สนใจศิลปะ"}])
+    rows = [{"course": {"subject_name_th": "ศิลปะ", "subject_code": "01111111-61",
+                        "subject_desc_th": "ฝึกวาดเส้น"}, "sections": []}]
+    responses = iter([{"choice": 25}, {"choice": 1, "reason": "ได้ฝึกวาดเส้นครับ"}])
+
+    def model(messages, schema):
+        assert "choice" in schema["properties"]
+        ctx = json.loads(messages[-1]["content"])
+        assert ctx["history"] == [["user", "สนใจศิลปะ"]]
+        assert ctx["courses"] == [[1, "ศิลปะ", "ฝึกวาดเส้น"]]
+        return next(responses)
+
+    monkeypatch.setattr(chat.chat_llm, "structured", model)
+    result = chat.generate_reply(body, {"state": ChatState(interest="ศิลปะ"), "results": rows,
+                                        "timing_ms": {}, "message": "safe"}, [], "search", "llm-api")
+    assert result["answer_retried"] and result["answer_engine"] == "llm-api"
+    assert result["answer_sources"] == ["01111111-61"] and "ศิลปะ" in result["message"]
+
+
+def test_clarification_must_not_invent_alternatives(chat_client, monkeypatch):
+    import chat_llm
+
+    monkeypatch.setattr(chat_llm, "provider", lambda: "llm-api")
+    replies = iter([{"intent": "clarify", "state": {}}, {"message": "เรียน PSY 201 ดูไหมครับ"}])
+    monkeypatch.setattr(chat_llm, "structured", lambda *args: next(replies))
+    result = ask(chat_client, "ช่วยหาให้หน่อยนะ").json()
+    assert result["answer_engine"] == "local-template" and "PSY" not in result["message"]

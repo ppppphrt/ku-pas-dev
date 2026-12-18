@@ -59,7 +59,7 @@ def distinct_courses(rows):
     return list(choices.values())
 
 
-def select_relevant(rows, terms, body, topic, provider, *, disambiguate=False, advanced=False):
+def select_relevant(rows, terms, body, topic, provider, *, disambiguate=False, advanced=False, diagnostics=None):
     """Keep only grounded matches. A model can select rows, never add or edit them."""
     direct, weak = [], []
     for row in rows:
@@ -114,7 +114,7 @@ def select_relevant(rows, terms, body, topic, provider, *, disambiguate=False, a
             ], Selection.model_json_schema())
         ids = Selection.model_validate(raw).direct
         if len(set(ids)) != len(ids) or not all(1 <= i <= len(candidates) for i in ids):
-            return fallback
+            raise ValueError("Invalid relevance selection")
         chosen = [candidates[i - 1] for i in ids]
         if disambiguate and not advanced:
             # Preserve a directly named introduction as an option for general searches.
@@ -126,7 +126,9 @@ def select_relevant(rows, terms, body, topic, provider, *, disambiguate=False, a
                 return basics + [r for r in chosen if r not in basics]
         return chosen
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
-        chat_llm.failure_details(error, "relevance")
+        detail = chat_llm.failure_details(error, "relevance")
+        if diagnostics is not None:
+            diagnostics.update(detail)
         return fallback
 
 
