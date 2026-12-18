@@ -38,10 +38,17 @@ function lanesFor(slots) {
   return lanes;
 }
 
-export default function ChatTimetable({ items }) {
+export default function ChatTimetable({ items, sources = [] }) {
   const { language, t, courseText } = useLanguage();
   const th = language === "th";
   const [rows] = useState(() => snapshot(items));
+  const [origins] = useState(sources);
+  const labels = {
+    browser: th ? "ตารางทดลองในเบราว์เซอร์นี้" : "Draft in this browser",
+    account: th ? "แผนที่บันทึกในบัญชีแอป" : "Draft in app account",
+    demo: th ? "ข้อมูลตัวอย่าง" : "Sample data",
+    kuedu: th ? "นำเข้าจาก KU-EDU" : "Imported from KU-EDU",
+  };
   const [expanded, setExpanded] = useState(false);
   const slots = rows.flatMap((row) =>
     row.slots.map((slot) => ({ ...slot, number: row.number })),
@@ -88,6 +95,9 @@ export default function ChatTimetable({ items }) {
               (th ? " หน่วยกิต" : credits === 1 ? " credit" : " credits")}
         </span>
       </figcaption>
+      {!!origins.length && (
+        <small>{origins.map((key) => labels[key]).join(" · ")}</small>
+      )}
       {!rows.length && (
         <p>{th ? "ตอนนี้ตารางว่างแล้วครับ" : "Your timetable is now empty."}</p>
       )}

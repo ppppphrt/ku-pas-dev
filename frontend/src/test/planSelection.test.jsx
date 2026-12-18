@@ -283,6 +283,7 @@ it("uses ordinal context for free-form edits, never shares the record or saves w
   ];
   const post = vi.spyOn(api, "post").mockImplementation(async (url, body) => {
     if (url === "/degree-plan/demo?track=coop") return { data: report };
+    if (url === "/chat/plan-scope") return { data: { action: "other" } };
     if (url === "/chat/planner") {
       prompts.push(body);
       return { data: { limits: {}, ...decisions.shift() } };

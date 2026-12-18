@@ -192,6 +192,7 @@ export function TimetableProvider({ metadata, children }) {
   const value = {
     ...state,
     items: allItems,
+    storage: demoStudent ? "demo" : user ? "account" : "browser",
     catalogItems,
     student,
     verifiedScheduleConflict,

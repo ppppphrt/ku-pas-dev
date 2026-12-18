@@ -40,6 +40,9 @@ it("shows the cards before generation finishes and reuses the final turn on the 
     http.post(root + "/timetable/validate", () =>
       HttpResponse.json({ items: [], conflicts: [], total_credits: 0 }),
     ),
+    http.post(root + "/chat/plan-scope", () =>
+      HttpResponse.json({ action: "other" }),
+    ),
     http.post(root + "/chat", async ({ request }) => {
       const url = new URL(request.url);
       calls.push([url.pathname + url.search, await request.json()]);

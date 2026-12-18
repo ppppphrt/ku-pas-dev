@@ -161,3 +161,23 @@ def test_scope_safe_transitions(client, hosted, monkeypatch):
     monkeypatch.setattr(chat_llm, "structured", unavailable)
     result = post("อยากดูแผนเรียน").json()
     assert result["action"] == "clarify" and result["failure"]["reason"] == "timeout"
+
+
+def test_explanation_frame_is_bounded_and_read_only(client, hosted, monkeypatch):
+    body = {"message": "คนอื่นจะเห็นด้วยไหม", "recent": ["timetable"],
+            "sources": ["kuedu", "browser"], "focus": "origin"}
+
+    def classify(messages, schema):
+        assert "KU-EDU" in messages[1]["content"]
+        assert "เบราว์เซอร์" in messages[1]["content"]
+        assert "ที่มาของข้อมูล" in messages[1]["content"]
+        assert messages[2]["content"] == body["message"]
+        return {"action": "access"}
+
+    monkeypatch.setattr(chat_llm, "structured", classify)
+    path = "/chat/plan-scope"
+    assert client.post(path, json=body).json()["action"] == "access"
+    for update in ({"sources": ["raw record"]}, {"focus": "delete"}, {"items": ["private"]}):
+        assert client.post(path, json={**body, **update}).status_code == 422
+    monkeypatch.setattr(chat_llm, "structured", lambda *_: pytest.fail("private"))
+    assert client.post(path, json={**body, "message": "GPA 3.12"}).json()["engine"] == "private"

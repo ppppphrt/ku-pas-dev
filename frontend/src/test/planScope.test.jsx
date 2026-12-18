@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import App from "../App";
+import { answerContext, explainAnswer } from "../utils/answerContext";
 import { scopeInput, resolveScope } from "../utils/planScope";
 
 it("minimizes context and keeps private academic questions out of the model", async () => {
@@ -59,6 +60,10 @@ it("uses the latest plan context, asks on uncertainty, and handles numbered answ
     "timeout",
     "clarify",
     "timetable",
+    "origin",
+    "storage",
+    "access",
+    "enrollment",
   ];
   const server = setupServer(
     http.get(root + "/metadata", () =>
@@ -112,6 +117,16 @@ it("uses the latest plan context, asks on uncertainty, and handles numbered answ
     await ask("ผมหมายถึงอันที่จัดไว้แล้ว", empty, 3);
     expect(calls[6].recent.at(-1)).toBe("clarification");
     expect(calls[6].recent.length).toBe(1);
+    await ask("เอามาจากไหนนะ ยังไม่ได้ loginเลย", /แผนทดลองที่บันทึกไว้/);
+    expect(calls[7]).toEqual({
+      message: "เอามาจากไหนนะ ยังไม่ได้ loginเลย",
+      recent: ["timetable"],
+      sources: ["browser"],
+    });
+    await ask("งั้นถ้ากลับไปเปิดในมือถืออะ", /เปลี่ยนเครื่อง/);
+    expect(calls[8].focus).toBe("origin");
+    await ask("แล้วเพื่อนที่ยืมคอมไปล่ะ", /เครื่องร่วมกัน/);
+    await ask("สรุปลงจริงไปแล้วใช่มั้ย", /การจัดตารางในแอปนี้ไม่ได้ลงทะเบียน/);
     expect(replies).toHaveLength(0);
   } finally {
     cleanup();
@@ -119,3 +134,38 @@ it("uses the latest plan context, asks on uncertainty, and handles numbered answ
     localStorage.clear();
   }
 }, 15000);
+
+it("distinguishes displayed sources without sending private rows or prior explanations", () => {
+  const table = { storage: "browser", metadata: { catalog_fallback: true } };
+  const item = { source: "KU-EDU", course: { subject_code: "01234567" } };
+  const chart = { showTimetable: true, role: "assistant", text: "private" };
+  const mixed = answerContext(chart, table, null, [item, {}]);
+  expect(mixed.sources).toEqual(["kuedu", "browser"]);
+  const th = (s) => s;
+  expect(explainAnswer(mixed, "origin", th)).toMatch(/KU-EDU.*เบราว์เซอร์/);
+  expect(answerContext(chart, table, { sample: true }, [item]).sources).toEqual(
+    ["demo"],
+  );
+  expect(
+    answerContext(chart, { ...table, storage: "account" }, null, [{}]).sources,
+  ).toEqual(["account"]);
+  expect(answerContext({ results: [item] }, table, null, []).sources).toEqual([
+    "backup",
+  ]);
+  expect(answerContext({ planPrompt: {} }, table, null, []).sources).toEqual([
+    "unconnected",
+  ]);
+  expect(
+    answerContext({ scope: "curriculum" }, table, { sample: false }, [])
+      .sources,
+  ).toEqual(["kuedu"]);
+  const msg = "How did you know that?";
+  expect(
+    scopeInput(msg, [{ ...chart, context: { ...mixed, focus: "storage" } }]),
+  ).toEqual({
+    message: msg,
+    recent: ["timetable"],
+    sources: ["kuedu", "browser"],
+    focus: "storage",
+  });
+});

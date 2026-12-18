@@ -1,4 +1,9 @@
 import { planFromRecord, plannerReply } from "../utils/plannerConversation";
+import {
+  answerContext,
+  explanations,
+  explainAnswer,
+} from "../utils/answerContext";
 import { askScope, resolveScope, scopeInput } from "../utils/planScope";
 import { planSelection } from "../utils/planSelection";
 import { planPrompt, planFollowUp, chatTerm } from "../utils/planConversation";
@@ -229,7 +234,7 @@ function Conversation({ timetable }) {
     setConversationId(crypto.randomUUID());
   }
 
-  function privateReply(text, result) {
+  function privateReply(text, result, preserve = false) {
     setMessages((old) => [
       ...old.slice(-18),
       { role: "user", text, privatePlan: true },
@@ -241,8 +246,10 @@ function Conversation({ timetable }) {
         ...result,
       },
     ]);
-    setStarter(null);
-    setResponse(null);
+    if (!preserve) {
+      setStarter(null);
+      setResponse(null);
+    }
     setMessage("");
     setError("");
   }
@@ -503,6 +510,9 @@ function Conversation({ timetable }) {
     let parsed = command(text, pendingAction);
     // A read must not consume a pending selection or trigger a confirmation.
     if (parsed?.kind === "list") return actionReply(displayText, parsed);
+    const prior = messages.findLast((turn) => turn.role === "assistant");
+    const frame =
+      prior && answerContext(prior, timetable, report, effectiveItems);
     const scope =
       text !== t("Ask about your degree plan") &&
       ![
@@ -510,11 +520,12 @@ function Conversation({ timetable }) {
         "reset",
         "confirm",
         "pick",
+        "select",
         "fit",
         "starter",
         "competency",
       ].includes(parsed?.kind) &&
-      scopeInput(text, messages);
+      scopeInput(text, messages, frame);
     let curriculum = false;
     if (scope) {
       const controller = new AbortController();
@@ -528,16 +539,33 @@ function Conversation({ timetable }) {
           controller.signal,
         );
         if (controller.signal.aborted) return;
+        if (explanations.includes(meaning)) {
+          const context = {
+            ...(frame || { topic: "other", sources: [] }),
+            focus: meaning,
+          };
+          // A question about an answer doesn't consume its options or start a new search.
+          return privateReply(
+            displayText,
+            {
+              context,
+              text: explainAnswer(context, meaning, l),
+              scenario: prior?.scenario,
+              planner: prior?.planner,
+              planPrompt: prior?.planPrompt,
+              action: prior?.action,
+              scopeQuestion: prior?.scopeQuestion,
+            },
+            true,
+          );
+        }
         if (meaning === "timetable")
           return privateReply(
             displayText,
             timetableReply({ ...timetable, items: effectiveItems }, l),
           );
         const question = scope.question || last?.scopeQuestion || text;
-        if (
-          meaning === "clarify" ||
-          (meaning === "other" && !last?.scopeQuestion)
-        )
+        if (meaning === "clarify")
           return privateReply(displayText, askScope(question, l));
         if (meaning === "curriculum") {
           // Keep the original question for the adviser, not the option number.
@@ -1412,7 +1440,13 @@ function Conversation({ timetable }) {
                   <p className={`chat-bubble ${entry.role}`}>{entry.text}</p>
                 )}
                 {entry.showTimetable && (
-                  <ChatTimetable items={effectiveItems} />
+                  <ChatTimetable
+                    items={effectiveItems}
+                    sources={
+                      answerContext(entry, timetable, report, effectiveItems)
+                        .sources
+                    }
+                  />
                 )}
                 {entry.role === "assistant" && (
                   <ChatFeedback receipt={entry.feedbackReceipt} />
