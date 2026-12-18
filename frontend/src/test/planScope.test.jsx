@@ -159,6 +159,8 @@ it("distinguishes displayed sources without sending private rows or prior explan
     answerContext({ scope: "curriculum" }, table, { sample: false }, [])
       .sources,
   ).toEqual(["kuedu"]);
+  const results = answerContext({ results: [item] }, table, null, []);
+  expect(explainAnswer(results, "reliability", th)).toContain("ปีและเทอม");
   const msg = "How did you know that?";
   expect(
     scopeInput(msg, [{ ...chart, context: { ...mixed, focus: "storage" } }]),

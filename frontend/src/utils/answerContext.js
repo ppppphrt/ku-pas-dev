@@ -85,6 +85,16 @@ export function explainAnswer(context, focus, l) {
       "ตารางนี้ใช้วางแผนเบื้องต้นครับ หมู่เรียนและเวลาอาจเปลี่ยนได้ ก่อนลงจริงให้เช็กกับ MyKU ของเทอมนั้นอีกครั้ง",
       "This is a draft. Confirm sections and meeting times in MyKU for the relevant term.",
     );
+  if (topic === "search" && focus === "reliability")
+    return l(
+      "ยังยืนยันไม่ได้ครับ ลองค้นรหัสวิชาใน MyKU แล้วเลือกปีและเทอมที่ต้องการ จากนั้นเช็กว่ามีหมู่เปิดสอนและเหลือที่นั่งไหมครับ",
+      "I can’t confirm current availability. Look up the course code for the right year and term in MyKU, then check the sections and seats.",
+    );
+  if (topic === "search" && focus === "enrollment")
+    return l(
+      "ที่เห็นเป็นผลค้นหาครับ การเปิดดูรายวิชาหรือเพิ่มลงตารางในแอปยังไม่มีผลกับการลงทะเบียนใน MyKU",
+      "These are search results. Viewing or planning classes here doesn’t register you in MyKU.",
+    );
   const facts = [];
   if (linked)
     facts.push(

@@ -181,3 +181,16 @@ def test_explanation_frame_is_bounded_and_read_only(client, hosted, monkeypatch)
         assert client.post(path, json={**body, **update}).status_code == 422
     monkeypatch.setattr(chat_llm, "structured", lambda *_: pytest.fail("private"))
     assert client.post(path, json={**body, "message": "GPA 3.12"}).json()["engine"] == "private"
+
+
+def test_search_continuation_preserves_filters_after_an_explanation(client, hosted, monkeypatch):
+    def classify(messages, schema):
+        assert "กรองผลเดิม" in messages[0]["content"]
+        assert "แค็ตตาล็อก" in messages[1]["content"]
+        return {"action": "continue"}
+
+    monkeypatch.setattr(chat_llm, "structured", classify)
+    body = {"message": "ขอช่วงบ่ายเท่านั้น", "recent": ["search"],
+            "sources": ["catalog"], "focus": "reliability"}
+    result = client.post("/chat/plan-scope", json=body).json()
+    assert result["action"] == "other"

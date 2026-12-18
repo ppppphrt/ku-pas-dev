@@ -262,7 +262,7 @@ SCOPE_PROMPT = """อ่านข้อความล่าสุดของ�
 คำถามเหล่านี้ไม่ใช่คำสั่งเปิดตารางอีกครั้ง แม้จะพูดถึงแผนหรือตาราง
 - other สำหรับค้นหาวิชาใหม่ กรองผล รายละเอียดวิชา ถามเวลาเปิดสอน จัดตารางใหม่ ปรับรายการ เลือกวิชา ตอบคำถามวางแผน หรือสนทนาทั่วไป ให้ระบบเฉพาะทางจัดการ
 เริ่มจากข้อความล่าสุดเสมอ การเปลี่ยนใจหรือการแก้ความเข้าใจมีความสำคัญกว่าหัวข้อเก่า
-- timetable เมื่ออยากเห็นสิ่งที่จัดไว้แล้ว รายวิชาที่เลือกใส่ไว้ คาบ วัน เวลา หรือสรุปตารางสัปดาห์
+- timetable เฉพาะเมื่อขอดูตารางส่วนตัวที่จัดไว้แล้ว หรือทวนรายการที่บันทึกไว้ในตารางของตัวเอง
 - curriculum เมื่อวางแผนตามหลักสูตร เช็กวิชาที่ยังต้องเก็บ หรือวางเส้นทางจนจบ
 - continue เมื่อขอทวนเรื่องเดิมหรือพูดถึงแผนเดิมโดยไม่มีรายละเอียดใหม่ ระบบจะใช้หัวข้อล่าสุดเอง
 - clarify เฉพาะเมื่อยังแยกไม่ออกว่าต้องการดูตารางหรือวางแผนตามหลักสูตรเท่านั้น
@@ -304,7 +304,14 @@ def plan_scope(turn):
     if not chat_llm.provider():
         return {"action": "clarify", "engine": "offline"}
     latest = turn.recent[-1] if turn.recent else None
-    messages = [{"role": "system", "content": SCOPE_PROMPT}]
+    prompt = SCOPE_PROMPT
+    if latest == "search":
+        prompt += (
+            "\nตอนนี้กำลังเลือกจากผลค้นหาวิชา คำขอสั้น ๆ ที่เปลี่ยนเงื่อนไข เช่น วัน เวลา จำนวนหน่วยกิต"
+            " หรือขอให้คัดบางตัว คือการกรองผลเดิม ตอบ other ให้ระบบค้นหาทำต่อ "
+            "การพูดถึงเวลาของวิชาไม่ได้หมายถึงการขอเปิดตารางส่วนตัว"
+        )
+    messages = [{"role": "system", "content": prompt}]
     frame = [SCOPE_CONTEXT[latest]] if latest in SCOPE_CONTEXT else []
     if latest == "search" and turn.sources:
         frame.append("ผลการค้นหารายวิชา")
@@ -329,6 +336,8 @@ def plan_scope(turn):
         re.sub(r"\s+", "", turn.message),
     ):
         action = "continue"
+    elif latest == "search" and action == "continue":
+        action = "other"
     if action == "continue":
         action = latest if latest in ("timetable", "curriculum") else "clarify"
     return {"action": action, "engine": model_label(), "model_calls": calls}
