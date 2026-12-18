@@ -1687,7 +1687,7 @@ def test_combined_advice_validates_filters_and_selects_before_publication(chat_c
         assert data["proposed_filters"]["interest"] == "ถ่ายภาพ"
         if empty:
             assert data["courses"] == [] and data["other_days"] == ["Wed"]
-            return {"direct": [], "message": "ลองดูวันพุธแทนไหมครับ"}
+            return {"direct": [], "message": "ยังไม่พบวิชาที่ตรงครับ ลองดูวันพุธแทนไหมครับ"}
         assert data["courses"] == [[1, "พื้นฐานการถ่ายภาพ", "การจัดแสง"]]
         return {"direct": [1], "message": "ลองพื้นฐานการถ่ายภาพครับ ได้ฝึกจัดแสงด้วย"}
 
@@ -1751,3 +1751,28 @@ def test_combined_timeout_does_not_start_more_provider_calls(chat_client, monkey
     assert data["llm_failure"] == {"stage": "combined", "reason": "timeout"}
     assert data["answer_engine"] == "local-template"
     assert [r["course"]["subject_name_th"] for r in data["results"]] == ["พื้นฐานการเงิน"]
+
+
+def test_empty_combined_search_never_claims_offerings_on_the_requested_day(chat_client, monkeypatch):
+    import chat_llm
+
+    monkeypatch.setattr(chat_llm, "provider", lambda: "llm-api")
+    chat_client.app.state.catalog.courses[2]["subject_name_th"] = "พื้นฐานการถ่ายภาพ"
+
+    def model(messages, schema):
+        if "replan" in schema["properties"]:
+            assert "ZERO courses" in messages[0]["content"]
+            return {"direct": [], "message": "มีวิชาถ่ายภาพในวันอังคารให้พิจารณาครับ"}
+        if "state" in schema["properties"]:
+            return {"state": {}}
+        return {"message": "มีวิชาถ่ายภาพในวันอังคารให้พิจารณาครับ", "course_codes": []}
+
+    monkeypatch.setattr(chat_llm, "structured", model)
+    result = chat_client.post("/chat?stream=true", json={
+        "message": "ถ้าเปลี่ยนเป็นวันอังคารแทนล่ะ", "dataset_version": "test-v1",
+        "state": {"interest": "ถ่ายภาพ", "days": ["Thu"]},
+        "history": [{"role": "user", "content": "ขอถ่ายภาพวันพฤหัสบดี"}],
+    }).json()
+    assert not result["results"] and result["state"]["days"] == ["Tue"]
+    assert "ยังไม่เจอ" in result["message"] and "วันพุธ" in result["message"]
+    assert result["answer_engine"] == "local-template"

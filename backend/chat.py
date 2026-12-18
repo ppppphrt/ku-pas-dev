@@ -1478,6 +1478,8 @@ def generate_reply(body, payload, saved, intent, provider, *, defer=False):
             reply = answer(body, payload, saved, "search" if intent == "overview" else intent)
         if intent in {"search", "overview", "explain"}:
             if not payload["results"]:
+                if payload.get("search_diagnosis") and not reports_empty(reply.message):
+                    raise ValueError("Unconfirmed empty search")
                 permitted = set(payload["state"].days) | set(mentioned_days(payload["message"]))
                 if set(mentioned_days(reply.message)) - permitted:
                     raise ValueError("Unsupported alternative day")
@@ -1519,10 +1521,19 @@ def draft_search(body, catalog, fast_plan):
     if not topic or topic in LANGUAGES or state.group or state.competency or state.verified_ge_only:
         return None
     if not subject(topic) and topic not in TOPICS and (
-        len(topic) < 3 or topic not in catalog.searchable_titles or topic == body.state.interest.casefold()
+        len(topic) < 3 or topic not in catalog.searchable_titles
+        or (not fast_plan and topic == body.state.interest.casefold())
     ):
         return None
     return ChatPlan(state=state)
+
+
+def reports_empty(message):
+    return bool(re.match(
+        r"^(?:(?:ตอนนี้|ขณะนี้|ผม|เรา|ยัง|ก็|ขอโทษครับ)\s*)*(?:ไม่พบ|ไม่เจอ|หาไม่เจอ|ไม่มี)"
+        r"|^(?:no (?:matching |available )?(?:courses|classes|results|matches)|"
+        r"(?:i|we) (?:couldn.t|didn.t|could not|did not|can.t|cannot) find)", message.strip(), re.I,
+    ))
 
 
 def checked_advice(body, state, rows, other_days):
@@ -1530,6 +1541,8 @@ def checked_advice(body, state, rows, other_days):
     if response is None:
         return None
     selected, message = response
+    if bool(selected) == reports_empty(message):
+        raise ValueError("Advice contradicts selection")
     allowed_days = set(state.days) | (other_days if not rows else set())
     if (HAN.search(message) or asks_for_confirmation(message) or UNVERIFIED_PREREQUISITE.search(message)
             or re.search(r"\d{8}|\d{1,2}[:.]\d{2}", message)
