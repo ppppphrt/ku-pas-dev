@@ -1,4 +1,5 @@
 import { planFromRecord, plannerReply } from "../utils/plannerConversation";
+import { askScope, resolveScope, scopeInput } from "../utils/planScope";
 import { planSelection } from "../utils/planSelection";
 import { planPrompt, planFollowUp, chatTerm } from "../utils/planConversation";
 import ConnectPlan from "../components/ConnectPlan";
@@ -271,6 +272,7 @@ function Conversation({ timetable }) {
         id: crypto.randomUUID(),
         privatePlan: true,
         localOnly: true,
+        scope: "curriculum",
         ...result,
       },
     ]);
@@ -501,7 +503,54 @@ function Conversation({ timetable }) {
     let parsed = command(text, pendingAction);
     // A read must not consume a pending selection or trigger a confirmation.
     if (parsed?.kind === "list") return actionReply(displayText, parsed);
-    if (!report && last?.planPrompt) {
+    const scope =
+      text !== t("Ask about your degree plan") &&
+      ![
+        "cancel",
+        "reset",
+        "confirm",
+        "pick",
+        "fit",
+        "starter",
+        "competency",
+      ].includes(parsed?.kind) &&
+      scopeInput(text, messages);
+    let curriculum = false;
+    if (scope) {
+      const controller = new AbortController();
+      scenarioRequest.current = controller;
+      pending.current = true;
+      setBusy(true);
+      try {
+        const meaning = await resolveScope(
+          scope,
+          timetable.metadata.planner_enabled,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        if (meaning === "timetable")
+          return privateReply(
+            displayText,
+            timetableReply({ ...timetable, items: effectiveItems }, l),
+          );
+        const question = scope.question || last?.scopeQuestion || text;
+        if (
+          meaning === "clarify" ||
+          (meaning === "other" && !last?.scopeQuestion)
+        )
+          return privateReply(displayText, askScope(question, l));
+        if (meaning === "curriculum") {
+          // Keep the original question for the adviser, not the option number.
+          curriculum = true;
+          parsed = null;
+          text = question;
+        }
+      } finally {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+    if (!curriculum && !report && last?.planPrompt) {
       const follow = planFollowUp(last.planPrompt, text, accessEnabled, l);
       if (follow?.sample) {
         const q = last.planPrompt.question;
@@ -533,6 +582,7 @@ function Conversation({ timetable }) {
     // Explicit application controls (especially writes) and private academic
     // questions bypass the model. Free-form scheduling turns are model-first.
     const checkPlanner =
+      !curriculum &&
       timetable.metadata.planner_enabled &&
       (schedule ||
         (inPlanner && parsed?.kind === "pick") ||
@@ -611,6 +661,7 @@ function Conversation({ timetable }) {
       text = "จัดตาราง " + text;
     }
     const explicitPlan =
+      curriculum ||
       planRequest ||
       text === t("Ask about your degree plan") ||
       academicIntent(text, last?.scenario) ||
@@ -645,9 +696,9 @@ function Conversation({ timetable }) {
     }
     const activeMode = cmd?.kind === "fit" || fitChat ? "fit" : geMode;
     if (!cmd && explicitPlan && report)
-      return privateReply(
-        displayText,
-        advise(
+      return privateReply(displayText, {
+        scope: "curriculum",
+        ...advise(
           text,
           report,
           planned,
@@ -655,7 +706,7 @@ function Conversation({ timetable }) {
           l,
           timetable.metadata.max_credits,
         ),
-      );
+      });
     if (
       !cmd &&
       explicitPlan &&
@@ -674,7 +725,16 @@ function Conversation({ timetable }) {
           ),
         });
         setConnecting({ question: text, ...period });
-      } else privateReply(displayText, planPrompt(text, accessEnabled, l));
+      } else {
+        const prompt = planPrompt(text, accessEnabled, l);
+        if (curriculum)
+          prompt.text =
+            l(
+              "ผมช่วยดูได้ว่าในหลักสูตรยังขาดวิชาไหนและควรลงอะไรต่อครับ ",
+              "I can check which courses you still need for your degree. ",
+            ) + prompt.text;
+        privateReply(displayText, prompt);
+      }
       return;
     }
     const intent = scenarioIntent(text);

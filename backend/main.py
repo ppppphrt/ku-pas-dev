@@ -22,7 +22,7 @@ import chat_llm
 from accounts import Accounts
 from catalog import Catalog
 from chat import ChatRequest, GEData, PendingAnswer, classification_for, respond
-from chat_planner import PlannerTurn, interpret, private_message
+from chat_planner import PlannerTurn, PlanScopeTurn, interpret, plan_scope, private_message
 from course_classification import program_classification
 from db_main import load_db_main
 from degree_plan import install_routes as install_degree_plan_routes
@@ -427,6 +427,10 @@ def create_app(
     def ge_courses(body: GEProgressRequest):
         c = catalog()
         return lookup_ge_courses(c, ge_for(c) or GEData.unavailable(c), body.codes)
+
+    @app.post("/chat/plan-scope", tags=["Chat"])
+    def resolve_plan_scope(body: PlanScopeTurn):
+        return plan_scope(body)
 
     @app.post("/chat/planner", tags=["Chat"])
     def planner(body: PlannerTurn):

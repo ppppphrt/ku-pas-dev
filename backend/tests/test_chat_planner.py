@@ -113,3 +113,43 @@ def test_view_saved_table_is_a_read_even_during_selection(hosted, monkeypatch):
     })
     turn = PlannerTurn(stage="list", message="สรุปของที่มีอยู่ที")
     assert interpret(turn) == {"action": "view_timetable", "engine": "typhoon"}
+
+
+@pytest.mark.parametrize(("recent", "model", "expected"), [
+    (["curriculum", "timetable"], "continue", "timetable"),
+    (["timetable", "curriculum"], "continue", "curriculum"),
+    (["timetable", "search"], "continue", "clarify"),
+    ([], "curriculum", "clarify"),
+    (["timetable"], "clarify", "clarify"),
+])
+def test_plan_scope_context(client, hosted, monkeypatch, recent, model, expected):
+    def classify(messages, schema):
+        assert json.loads(messages[-1]["content"]) == {"message": "ขอดูแผนเรียนหน่อย", "recent": recent}
+        assert len(messages) == 2 and "continue" in schema["properties"]["action"]["enum"]
+        return {"action": model}
+
+    monkeypatch.setattr(chat_llm, "structured", classify)
+    result = client.post("/chat/plan-scope", json={"message": "ขอดูแผนเรียนหน่อย", "recent": recent})
+    assert result.headers["cache-control"] == "no-store"
+    assert result.json()["action"] == expected and result.json()["engine"] == "typhoon"
+
+
+def test_scope_safe_transitions(client, hosted, monkeypatch):
+    def post(message, **extra):
+        return client.post("/chat/plan-scope", json={"message": message, **extra})
+
+    monkeypatch.setattr(chat_llm, "structured", lambda *_: pytest.fail("private"))
+    assert post("แผนเรียนของฉันได้ F").json()["engine"] == "private"
+    assert post("แผนเรียน", recent=["private student info"]).status_code == 422
+    assert post("แผนเรียน", history=["transcript"]).status_code == 422
+    monkeypatch.setattr(chat_llm, "structured", lambda *_: {"action": "curriculum"})
+    assert post("เปลี่ยนเป็นแผนเรียนตามหลักสูตร", recent=["timetable"]).json()["action"] == "curriculum"
+    monkeypatch.setattr(chat_llm, "structured", lambda *_: {"action": "remove"})
+    assert post("ดูแผนเรียนที่ลงไว้").json()["action"] == "clarify"
+
+    def unavailable(*_):
+        raise TimeoutError()
+
+    monkeypatch.setattr(chat_llm, "structured", unavailable)
+    result = post("อยากดูแผนเรียน").json()
+    assert result["action"] == "clarify" and result["failure"]["reason"] == "timeout"

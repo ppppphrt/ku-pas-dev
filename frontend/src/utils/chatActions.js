@@ -147,6 +147,7 @@ export function timetableReply(table, l) {
       ),
     };
   return {
+    scope: "timetable",
     showTimetable: table.items.length > 0,
     text: table.items.length
       ? l("นี่คือตารางเรียนตอนนี้ครับ", "Here’s your current timetable.")
