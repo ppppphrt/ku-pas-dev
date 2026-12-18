@@ -510,10 +510,16 @@ function Conversation({ timetable }) {
     let parsed = command(text, pendingAction);
     // A read must not consume a pending selection or trigger a confirmation.
     if (parsed?.kind === "list") return actionReply(displayText, parsed);
+    // A named edit is as explicit as one containing a course code. Neither
+    // should be reclassified as a question about the previous answer.
+    const edit =
+      ["add", "remove"].includes(parsed?.kind) &&
+      !/(?:ไหม|มั้ย|หรือเปล่า|หรือยัง|[?？])/.test(text);
     const prior = messages.findLast((turn) => turn.role === "assistant");
     const frame =
       prior && answerContext(prior, timetable, report, effectiveItems);
     const scope =
+      !edit &&
       text !== t("Ask about your degree plan") &&
       ![
         "cancel",
@@ -539,6 +545,11 @@ function Conversation({ timetable }) {
           controller.signal,
         );
         if (controller.signal.aborted) return;
+        if (meaning?.kind === "add") {
+          // Resolve the title through the same catalog and confirmation path.
+          // Never send a classifier result directly to a write handler.
+          parsed = meaning;
+        }
         if (explanations.includes(meaning)) {
           const context = {
             ...(frame || { topic: "other", sources: [] }),
@@ -578,7 +589,12 @@ function Conversation({ timetable }) {
         setBusy(false);
       }
     }
-    if (!curriculum && !report && last?.planPrompt) {
+    if (
+      !curriculum &&
+      !report &&
+      last?.planPrompt &&
+      !["add", "remove"].includes(parsed?.kind)
+    ) {
       const follow = planFollowUp(last.planPrompt, text, accessEnabled, l);
       if (follow?.sample) {
         const q = last.planPrompt.question;

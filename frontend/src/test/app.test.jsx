@@ -1456,7 +1456,7 @@ it("asks about courses before searching and lets a guest choose a plan or name c
   expect(await screen.findByText(/พิมพ์ ยืนยัน/)).toHaveTextContent(
     "01219114-65",
   );
-  expect(queries).toEqual(["Computer Programming"]);
+  expect(queries).toEqual(["Computer Programming I"]);
   expect(screen.queryByRole("figure")).toBeNull();
 });
 

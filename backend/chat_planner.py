@@ -246,7 +246,10 @@ class PlanScopeTurn(StrictModel):
 
 
 class PlanScopeDecision(StrictModel):
+    # A literal title can initiate a lookup only. It cannot authorize saving.
+    course: str | None = Field(default=None, max_length=160)
     action: Literal[
+        "add_request",
         "timetable", "curriculum", "continue", "clarify", "other",
         "origin", "storage", "access", "enrollment", "reliability",
     ]
@@ -254,6 +257,10 @@ class PlanScopeDecision(StrictModel):
 
 SCOPE_PROMPT = """อ่านข้อความล่าสุดของนิสิตกับหัวข้อก่อนหน้าแล้วจำแนกเจตนา ตอบ JSON {"action":"..."} เท่านั้น
 แยกคำถามต่อเนื่องเกี่ยวกับข้อมูลที่เพิ่งเห็นออกจากคำสั่งให้ทำงาน ใช้คำตอบก่อนหน้าเพื่อเข้าใจคำที่ละไว้
+- add_request เมื่อต้องการให้ใส่รายวิชาลงในตารางของแอป รวมถึงการแก้ความเข้าใจผิดของผู้ช่วย
+หากระบุชื่อวิชา ให้คัดลอกชื่อวิชาและหมู่ตามข้อความล่าสุดเท่านั้น ส่ง {"action":"add_request","course":"ชื่อที่พิมพ์"}
+ถ้าไม่ได้ระบุชื่อ ส่ง {"action":"add_request"} เพื่อถามชื่อ ไม่เดาจากบริบท ห้ามบันทึกหรือยืนยันแทนผู้ใช้
+การขอให้เพิ่มวิชาเป็นคนละเจตนากับการถามถึงผลของการลงทะเบียน หากแก้ความเข้าใจว่าให้ใส่ในตาราง ให้ใช้ add_request
 - origin ถามที่มา วิธีได้ข้อมูล ทำไมระบบถึงรู้ หรือสงสัยว่าเห็นข้อมูลได้อย่างไรทั้งที่ไม่ได้เข้าสู่ระบบ
 - storage ถามการบันทึก ความคงอยู่ เปิดใหม่ เปลี่ยนเครื่อง หรือล้างข้อมูลแล้วจะเป็นอย่างไร
 - access ถามว่าใครเห็นข้อมูลได้บ้าง ความเป็นส่วนตัวหรือสิทธิ์เข้าถึงข้อมูลที่เห็น
@@ -324,7 +331,8 @@ def plan_scope(turn):
     with chat_llm.track_models() as calls, chat_llm.turn_budget(monotonic() + 10):
         try:
             raw = chat_llm.structured(messages, PlanScopeDecision.model_json_schema())
-            action = PlanScopeDecision.model_validate(raw).action
+            decision = PlanScopeDecision.model_validate(raw)
+            action = decision.action
         except (OSError, ValueError, IndexError, KeyError, TypeError) as error:
             return {"action": "clarify", "engine": "fallback", "model_calls": calls,
                     "failure": chat_llm.failure_details(error, "plan_scope")}
@@ -340,4 +348,9 @@ def plan_scope(turn):
         action = "other"
     if action == "continue":
         action = latest if latest in ("timetable", "curriculum") else "clarify"
-    return {"action": action, "engine": model_label(), "model_calls": calls}
+    result = {"action": action, "engine": model_label(), "model_calls": calls}
+    if action == "add_request":
+        title = (decision.course or "").strip()
+        if title and title in turn.message:
+            result["course"] = title
+    return result

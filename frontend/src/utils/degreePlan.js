@@ -318,6 +318,26 @@ function normalizeName(text) {
     .replace(/\d+/g, (number) => `[${number}]`);
 }
 
+// Keep a level when expanding an alias. The unqualified family name can
+// span multiple pages of unrelated courses before the intended one appears.
+export function catalogQueries(query) {
+  const family = normalizeName(query).match(
+    /^(lab)?programming(lab)?\[([1-4])\](lab)?$/,
+  );
+  const number = family?.[3] || localDigits(query).match(/\s([1-4])$/)?.[1];
+  if (!number) return [query];
+  const level = Object.keys(romanLevels)
+    .find((key) => romanLevels[key] === number)
+    .toUpperCase();
+  if (!family) return [query, query.replace(/\s+[1-4๑-๔]$/, " " + level)];
+  const lab = family[1] || family[2] || family[4];
+  const expanded =
+    (lab ? "Computer Programming Laboratory " : "Computer Programming ") +
+    level;
+  // Preserve a literal Thai or English title when already written with a Roman level.
+  return /\s(?:I{1,3}|IV)$/i.test(query) ? [query, expanded] : [expanded];
+}
+
 function courseNames(course, allowUnnumbered) {
   const names = new Set();
   for (const title of [course.name, course.name_en].filter(Boolean)) {

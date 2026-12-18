@@ -194,3 +194,18 @@ def test_search_continuation_preserves_filters_after_an_explanation(client, host
             "sources": ["catalog"], "focus": "reliability"}
     result = client.post("/chat/plan-scope", json=body).json()
     assert result["action"] == "other"
+
+
+@pytest.mark.parametrize(("message", "extracted", "expected"), [
+    ("ที่บอกคือเอาวิชาลงในตาราง", "การเขียนโปรแกรม", None),
+    ("ช่วยเอา ฟิสิกส์ทั่วไป I หมู่ 3 ไปใส่ให้ที", "ฟิสิกส์ทั่วไป I หมู่ 3", "ฟิสิกส์ทั่วไป I หมู่ 3"),
+    ("หมายถึงให้ใส่ในตาราง", None, None),
+])
+def test_add_request_only_carries_a_verbatim_title(client, hosted, monkeypatch, message, extracted, expected):
+    monkeypatch.setattr(chat_llm, "structured", lambda *_: {"action": "add_request", "course": extracted})
+    result = client.post("/chat/plan-scope", json={
+        "message": message, "recent": ["timetable"], "sources": ["browser"], "focus": "enrollment",
+    }).json()
+    assert result["action"] == "add_request"
+    assert result.get("course") == expected
+    assert "plan" not in result

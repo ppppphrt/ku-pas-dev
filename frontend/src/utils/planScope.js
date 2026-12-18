@@ -69,6 +69,10 @@ export async function resolveScope(input, enabled, signal) {
     });
     if (["private", "offline", "fallback"].includes(data?.engine))
       return fallback;
+    if (data?.action === "add_request") {
+      const name = typeof data.course === "string" ? data.course.trim() : "";
+      return { kind: "add", arg: input.message.includes(name) ? name : "" };
+    }
     if (
       ["timetable", "curriculum", "clarify", "other", ...explanations].includes(
         data?.action,

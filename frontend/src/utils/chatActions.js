@@ -2,7 +2,7 @@ import { fitsLimits } from "./scheduling";
 import { meetingsText } from "./planAnswer";
 import { discover } from "../services/courseApi";
 import { arrangeRequired, requiredSections } from "./arrangeRequired";
-import { resolvePlanCourse } from "./degreePlan";
+import { catalogQueries, resolvePlanCourse } from "./degreePlan";
 import { omittedSubjects } from "./adviser";
 
 const number = /^(?:ตัว(?:ที่)?|ข้อ|option)?\s*(\d{1,2})$/i;
@@ -115,13 +115,15 @@ export function command(text, previous) {
   if (pick)
     return { kind: "pick", index: pick[1] === "แรก" ? 0 : Number(pick[1]) - 1 };
   const match = q.match(
-    /^(?:ช่วย|ขอ|อยาก)?(เพิ่ม(?:ราย)?วิชา|เพิ่มเข้าตาราง|เพิ่มในตาราง|ลงทะเบียนไว้แล้ว|ลบ(?:ราย)?วิชา|เอาออกจากตาราง|add course|remove course)\s*(.*)$/i,
+    /^(?:ช่วย|ขอ|อยาก)?((?:เพิ่ม|ใส่)(?:ราย)?วิชา|(?:เพิ่ม|ใส่)(?:เข้า|ลง|ใน)ตาราง(?:เรียน)?|ลงทะเบียนไว้แล้ว|ลบ(?:ราย)?วิชา|เอาออกจากตาราง|add course|remove course)\s*(.*)$/i,
   );
   if (match) {
     const kind = /ลบ|เอาออก|remove/i.test(match[1]) ? "remove" : "add";
     return {
       kind,
-      arg: match[2].replace(/\s*(?:เข้าตาราง|ในตาราง|ออกจากตาราง)$/, ""),
+      arg: match[2]
+        .replace(/\s*(?:เข้า|ลงใน|ลง|ใน|ออกจาก)ตาราง(?:เรียน)?$/, "")
+        .trim(),
     };
   }
   const schedule = scheduleCommand(q, previous);
@@ -155,6 +157,36 @@ export function timetableReply(table, l) {
           "ยังไม่มีวิชาในตารางครับ พิมพ์ “เพิ่มวิชา” ตามด้วยชื่อหรือรหัสได้เลย",
           "Your timetable is empty. Type add course followed by a name or code.",
         ),
+  };
+}
+
+async function lookupCourses(query, signal) {
+  const { results, has_more } = await discover({
+    query,
+    mode: "keyword",
+    filters: {},
+    signal,
+  });
+  // Exact title matches sort first. Once a partial match appears we have
+  // the complete set of exact matches, even for a paginated keyword search.
+  const lower = query.toLowerCase();
+  const literal = results.filter((c) =>
+    [c.subject_name_th, c.subject_name_en].some(
+      (name) => name?.toLowerCase() === lower,
+    ),
+  );
+  const pool = literal.length ? literal : results;
+  return {
+    literal: !!literal.length,
+    incomplete: has_more && pool.length === results.length,
+    matches: pool.filter(
+      (c) =>
+        c.campus === "บางเขน" &&
+        (/^\d{8}(?:-\d{2})?$/.test(query) ||
+          [c.subject_name_th, c.subject_name_en, c.subject_code].some((value) =>
+            value?.toLowerCase().includes(lower),
+          )),
+    ),
   };
 }
 
@@ -225,6 +257,7 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
     );
   }
   const selecting = cmd.kind === "select";
+  const action = selecting ? previous.action : cmd.kind;
   const limits = (selecting ? previous.limits : cmd.limits) || {};
   const skipSections = cmd.skipSections || [];
   if (cmd.kind === "plan" && !cmd.arg) {
@@ -274,7 +307,9 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
     const suffix = term.match(
       /\s*(?:หมู่(?:เรียน)?|section|sec\.?)\s*[:#]?\s*(\d+)$/i,
     );
-    const query = suffix ? term.slice(0, suffix.index).trim() : term;
+    const query = (suffix ? term.slice(0, suffix.index) : term)
+      .trim()
+      .replace(/\s+/g, " ");
     if (!query)
       return reply(
         l(
@@ -283,19 +318,23 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
         ),
       );
     const resolved = report ? resolvePlanCourse(query, report.courses) : null;
-    const lookup =
-      resolved?.course?.catalog_code ||
-      resolved?.course?.code ||
-      (/^(?:คอม|คอมโปร|คอมพิวเตอร์โปรแกรมมิ่ง)\s*[1-4๑-๔]$/.test(query)
-        ? "Computer Programming"
-        : query);
-    const { results, has_more } = await discover({
-      query: lookup,
-      mode: "keyword",
-      filters: {},
-      signal,
-    });
-    let matches = results.filter((c) => c.campus === "บางเขน");
+    const catalogCode =
+      resolved?.course?.catalog_code || resolved?.course?.code;
+    // Expand known aliases before querying. A short numeric alias would
+    // otherwise retrieve unrelated codes containing the same digit.
+    const [lookup, alternative] = catalogCode
+      ? [catalogCode]
+      : catalogQueries(query);
+    let page = await lookupCourses(lookup, signal);
+    if (
+      !page.literal &&
+      alternative &&
+      lookup.toLowerCase() !== alternative.toLowerCase()
+    ) {
+      const expanded = await lookupCourses(alternative, signal);
+      if (expanded.literal) page = expanded;
+    }
+    let matches = page.matches;
     const names = matches.map((c) => ({
       name: c.subject_name_th,
       name_en: c.subject_name_en,
@@ -304,7 +343,7 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
     const exact = resolvePlanCourse(query, names).candidates.map((c) => c.code);
     if (exact.length)
       matches = matches.filter((c) => exact.includes(c.subject_code));
-    if (!matches.length || (lookup === "Computer Programming" && !exact.length))
+    if (!matches.length || (!catalogCode && lookup !== query && !exact.length))
       return reply(
         l(
           "ผมยังหาวิชา “" +
@@ -312,15 +351,33 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
             "” ไม่เจอครับ จำชื่อเต็มหรือรหัสวิชาได้ไหมครับ?",
           "No match for " + query + ". Try its code.",
         ),
-        { kind: "collect", action: selecting ? previous.action : cmd.kind },
+        { kind: "collect", action },
       );
-    if (has_more && !matches.some((c) => c.subject_code === lookup))
+    if (page.incomplete && !matches.some((c) => c.subject_code === lookup))
       return reply(
         l(
           "พบหลายวิชา กรุณาระบุรหัสให้ละเอียดขึ้นครับ",
           "Too many matches. Use a more specific course code.",
         ),
       );
+    const bases = new Set(matches.map((c) => c.subject_code.split("-")[0]));
+    const existing =
+      bases.size === 1 &&
+      table.items.find(({ course }) =>
+        bases.has(course.subject_code.split("-")[0]),
+      );
+    if (existing && action === "add") {
+      return {
+        scope: "timetable",
+        showTimetable: true,
+        text: l(
+          "มีวิชานี้ในตารางแล้วครับ " +
+            show(existing) +
+            " ผมคงตารางเดิมไว้ให้ครับ",
+          "Already on your timetable: " + show(existing) + ". No changes made.",
+        ),
+      };
+    }
     matches = matches.filter(
       (c) => !excluded.has(c.subject_code.split("-")[0]),
     );
@@ -331,7 +388,6 @@ export async function runCommand(cmd, previous, table, report, l, signal) {
           "This course is already completed, enrolled or has unmet conditions.",
         ),
       );
-    const action = selecting ? previous.action : cmd.kind;
     const candidates = matches.map((course) => ({
       ...course,
       sections: requiredSections(course).filter(
