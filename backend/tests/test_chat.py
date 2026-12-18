@@ -1665,3 +1665,89 @@ def test_beginner_followup_rewrites_unverified_prerequisites(chat_client, monkey
                history=[{"role": "user", "content": "อยากเรียนถ่ายภาพ"}]).json()
     assert data["answer_engine"] == "llm-api" and len(prompts) == 2
     assert "จัดแสง" in data["message"] and "ไม่ต้องมีพื้นฐาน" not in data["message"]
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_combined_advice_validates_filters_and_selects_before_publication(chat_client, monkeypatch, empty):
+    import chat_llm
+
+    monkeypatch.setattr(chat_llm, "provider", lambda: "llm-api")
+    courses = chat_client.app.state.catalog.courses
+    courses[0].update(subject_name_th="การถ่ายภาพรังสี")
+    courses[1].update(subject_name_th="วิชาอาหาร", subject_desc_th="ฝึกถ่ายภาพ")
+    courses[2].update(subject_name_th="พื้นฐานการถ่ายภาพ", subject_desc_th="การจัดแสง")
+    history = [{"role": "user", "content": "อยากฝึกถ่ายรูป"}]
+    calls = []
+
+    def combined(messages, schema):
+        assert "replan" in schema["properties"]
+        data = json.loads(messages[-1]["content"])
+        calls.append(data)
+        assert data["history"] == [["user", history[0]["content"]]]
+        assert data["proposed_filters"]["interest"] == "ถ่ายภาพ"
+        if empty:
+            assert data["courses"] == [] and data["other_days"] == ["Wed"]
+            return {"direct": [], "message": "ลองดูวันพุธแทนไหมครับ"}
+        assert data["courses"] == [[1, "พื้นฐานการถ่ายภาพ", "การจัดแสง"]]
+        return {"direct": [1], "message": "ลองพื้นฐานการถ่ายภาพครับ ได้ฝึกจัดแสงด้วย"}
+
+    monkeypatch.setattr(chat_llm, "structured", combined)
+    response = chat_client.post("/chat?stream=true", json={
+        "message": "วันศุกร์" if empty else "งั้นขอวันพุธ มีตัวไหนเหมาะกับมือใหม่บ้าง",
+        "dataset_version": "test-v1", "history": history, "state": {"interest": "ถ่ายภาพ"},
+    })
+    final = response.json()
+    assert len(calls) == 1 and final["total_results"] == int(not empty)
+    assert final["understanding_engine"] == final["answer_engine"] == "llm-api"
+    assert final["relevance_engine"] == ("no-candidates" if empty else "llm-api")
+    assert final["state"]["days"] == (["Fri"] if empty else ["Wed"])
+    assert "combined" in final["timing_ms"] and not final.get("answer_pending")
+
+
+@pytest.mark.parametrize("output", [{"replan": True}, {"direct": [999], "message": "invalid"}])
+def test_rejected_draft_replans_once_and_never_streams_invalid_advice(chat_client, monkeypatch, output):
+    import chat_llm
+
+    monkeypatch.setattr(chat_llm, "provider", lambda: "llm-api")
+    chat_client.app.state.catalog.courses[0]["subject_name_th"] = "พื้นฐานการเงิน"
+    stages = []
+
+    def model(messages, schema):
+        if "replan" in schema["properties"]:
+            stages.append("draft")
+            return output
+        if "state" in schema["properties"]:
+            stages.append("plan")
+            return {"state": {}, "intent": "clarify"}
+        stages.append("reply")
+        return {"message": "อยากเน้นด้านไหนครับ"}
+
+    monkeypatch.setattr(chat_llm, "structured", model)
+    data = chat_client.post("/chat?stream=true&idle=true", json={
+        "message": "สนใจการเงิน", "dataset_version": "test-v1",
+    }).json()
+    assert stages == ["draft", "plan", "reply"]
+    assert data["results"] == [] and "invalid" not in data["message"]
+    assert "draft" in data["timing_ms"]
+
+
+def test_combined_timeout_does_not_start_more_provider_calls(chat_client, monkeypatch):
+    import chat_llm
+
+    monkeypatch.setattr(chat_llm, "provider", lambda: "llm-api")
+    chat_client.app.state.catalog.courses[0]["subject_name_th"] = "พื้นฐานการเงิน"
+    chat_client.app.state.catalog.courses[1]["subject_desc_th"] = "การเงิน"
+    calls = []
+
+    def offline(messages, schema):
+        calls.append(schema["title"])
+        raise TimeoutError
+
+    monkeypatch.setattr(chat_llm, "structured", offline)
+    data = chat_client.post("/chat?stream=true", json={
+        "message": "สนใจการเงิน", "dataset_version": "test-v1",
+    }).json()
+    assert calls == ["Advice"]
+    assert data["llm_failure"] == {"stage": "combined", "reason": "timeout"}
+    assert data["answer_engine"] == "local-template"
+    assert [r["course"]["subject_name_th"] for r in data["results"]] == ["พื้นฐานการเงิน"]

@@ -22,7 +22,9 @@ _turn_deadline = ContextVar("llm_turn_deadline", default=None)
 @contextmanager
 def turn_budget(deadline=None):
     """Each request gets an isolated budget shared by both LLM stages and retries."""
-    token = _turn_deadline.set(deadline if deadline is not None else monotonic() + TURN_BUDGET_SECONDS)
+    outer = _turn_deadline.get()
+    deadline = deadline if deadline is not None else monotonic() + TURN_BUDGET_SECONDS
+    token = _turn_deadline.set(min(outer, deadline) if outer is not None else deadline)
     try:
         yield
     finally:
@@ -144,8 +146,9 @@ def complete(messages, schema=None, *, brief=False):
     temperature = 0.0 if routing else 0.2 if planning else 0.5
     if routing:
         max_tokens = 220
-    if 'direct' in (schema or {}).get('properties', {}):
-        temperature, max_tokens = 0.0, 64
+    if "direct" in (schema or {}).get("properties", {}):
+        temperature = 0.0
+        max_tokens = 180 if "replan" in schema["properties"] else 64
     # A card introduction has no planning stage. Allow more time while users read
     # their results, without extending the 48-second turn budget.
     timeout_limit = 42 if brief else REQUEST_TIMEOUT_SECONDS

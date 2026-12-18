@@ -188,3 +188,12 @@ def test_brief_answer_limits_tokens_and_rejects_partial_response(monkeypatch):
     monkeypatch.setattr(chat_llm, "request_json", transport)
     with pytest.raises(ValueError, match="Incomplete"):
         chat_llm.complete([], brief=True)
+
+
+def test_nested_stage_never_extends_the_original_deadline(monkeypatch):
+    monkeypatch.setattr(chat_llm, "monotonic", lambda: 10)
+    with chat_llm.turn_budget(12):
+        with chat_llm.turn_budget(30):
+            assert chat_llm.time_left() == 2
+        assert chat_llm.time_left() == 2
+    assert chat_llm._turn_deadline.get() is None

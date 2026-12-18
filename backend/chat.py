@@ -28,7 +28,15 @@ from chat_guidance import (
     normalized_title,
     rank_goal_courses,
 )
-from chat_relevance import SUBJECTS, requested_subject, select_relevant, subject, title_matches
+from chat_relevance import (
+    SUBJECTS,
+    advise,
+    distinct_courses,
+    requested_subject,
+    select_relevant,
+    subject,
+    title_matches,
+)
 from ge_master import course_names, exact_master_codes
 from schemas import Filters, StrictModel, TimeSlot, TimetableRef
 from search_diagnosis import section_blocker, summarize_blockers
@@ -1498,9 +1506,49 @@ def generate_reply(body, payload, saved, intent, provider, *, defer=False):
     return payload
 
 
+def draft_search(body, catalog, fast_plan):
+    """Only speculate on grounded topics. The model must validate before publishing."""
+    if fast_plan and fast_plan.intent != "search":
+        return None
+    try:
+        state = fast_plan.state if fast_plan else local_parse(body.message, body.state)
+    except ValueError:
+        return None
+    state = catalog_topic(ChatPlan(state=state), body, catalog)
+    topic = state.interest.casefold().strip()
+    if not topic or topic in LANGUAGES or state.group or state.competency or state.verified_ge_only:
+        return None
+    if not subject(topic) and topic not in TOPICS and (
+        len(topic) < 3 or topic not in catalog.searchable_titles or topic == body.state.interest.casefold()
+    ):
+        return None
+    return ChatPlan(state=state)
+
+
+def checked_advice(body, state, rows, other_days):
+    response = advise(body, state, rows, other_days)
+    if response is None:
+        return None
+    selected, message = response
+    allowed_days = set(state.days) | (other_days if not rows else set())
+    if (HAN.search(message) or asks_for_confirmation(message) or UNVERIFIED_PREREQUISITE.search(message)
+            or re.search(r"\d{8}|\d{1,2}[:.]\d{2}", message)
+            or set(mentioned_days(message)) - allowed_days):
+        raise ValueError("Unsupported advice")
+    rejected = [r for r in rows if r not in selected]
+    for row in rejected:
+        for key in ("subject_name_th", "subject_name_en"):
+            name = row["course"][key]
+            if name and len(name) >= 5 and name in message and not any(
+                name in (item["course"][key] or "") for item in selected
+            ):
+                raise ValueError("Unselected course")
+    return selected, message
+
+
 def respond_with_budget(
     body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22, use_semantic=True,
-    stream=False, route=False,
+    stream=False, route=False, allow_draft=True, draft_ms=None,
 ):
     # Resolve saved refs against the authoritative catalog, never client-supplied slots.
     saved = catalog.timetable(body.items, 0, 10000)["items"]
@@ -1660,7 +1708,15 @@ def respond_with_budget(
     ):
         fast_plan = fast_search_plan(body.message, body.state, body.history)
     plan_start = monotonic()
-    if fast_plan is not None:
+    draft = None
+    if (allow_draft and stream and provider == "llm-api"
+            and not (ge_mode or codes or fields or reference or path or career or from_course
+                     or body.omit_course_bases or body.registered_course_codes or body.occupied_slots)
+            and not re.search(r"ตาราง|ลงทะเบียน|หน่วยกิต|เปรียบเทียบ|ต่างกัน|กี่โมง|เวลาเรียน|schedule|compare|credits?", message, re.I)):
+        draft = draft_search(body, catalog, fast_plan)
+    if draft:
+        plan, engine, understanding_engine = draft, provider, "local-rules-fast"
+    elif fast_plan is not None:
         plan, engine = fast_plan, provider or "local-rules-fast"
         understanding_engine = "local-rules-fast"
     else:
@@ -1669,7 +1725,7 @@ def respond_with_budget(
         if route and isinstance(plan, RoutedPlan) and plan.timetable_request:
             return {"planner_required": True}
     plan_ms = round((monotonic() - plan_start) * 1000)
-    state = plan.state if fast_plan is not None or codes else catalog_topic(plan, body, catalog)
+    state = plan.state if draft or fast_plan is not None or codes else catalog_topic(plan, body, catalog)
     if (
         plan.intent in {"search", "explain"} and state == ChatState() and not codes and not ge_mode
         and body.message != "แนะนำวิชาตามเงื่อนไข" and not (CLEAR_TOPIC.search(body.message) or RESET.search(body.message))
@@ -1937,7 +1993,44 @@ def respond_with_budget(
             (versions if title in seen else unique).append(item)
             seen.add(title)
         results = unique + versions
-    if (focus and results and plan.intent in {"search", "explain"}
+    timings = {"understanding": plan_ms, "retrieval": round((monotonic() - plan_start) * 1000) - plan_ms}
+    if draft_ms is not None:
+        timings["draft"] = draft_ms
+    joint_message = None
+    selection_start = monotonic()
+    if draft:
+        # Neither provisional rows nor filter changes reach the browser until
+        # Typhoon has checked the entire request against the shortlist.
+        candidates = distinct_courses(results)
+        if sense and not advanced:
+            basic = [r for r in candidates if not beginner_rank(r)[0]]
+            candidates = sorted(basic or candidates, key=beginner_rank)
+        shortlist = candidates[:12]
+        advice = None
+        if not switch_candidates and (shortlist or other_days):
+            try:
+                advice = checked_advice(body, state, shortlist, other_days)
+            except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+                diagnostics.update(chat_llm.failure_details(error, "combined"))
+        timings["combined"] = round((monotonic() - selection_start) * 1000)
+        if advice is None and (not diagnostics or (
+                diagnostics["reason"] in {"invalid_response", "invalid_json"} and chat_llm.time_left() >= 12)):
+            # A proposal is disposable. Replan from the original state, with the
+            # same deadline, and never speculate a second time on this turn.
+            return respond_with_budget(
+                body, catalog, ge, quick=quick, ge_mode=ge_mode, max_credits=max_credits,
+                use_semantic=use_semantic, stream=stream, route=route, allow_draft=False,
+                draft_ms=timings["combined"],
+            )
+        if advice is not None:
+            results, joint_message = advice
+            understanding_engine = provider
+        else:
+            # Never publish weak description hits on failure.
+            results = [r for r in shortlist if title_matches(r["course"], terms)][:3]
+            engine = understanding_engine = "local-rules-fallback"
+        relevance_empty = not results
+    elif (focus and results and plan.intent in {"search", "explain"}
             and not (codes or reference or career or goal or from_course or practice
                      or focus in LANGUAGES or state.competency or state.group)
             and (provider or not semantic_scores)):
@@ -1945,6 +2038,7 @@ def respond_with_budget(
             results, terms, body, focus, provider, disambiguate=bool(sense and len(results) > 1),
             advanced=advanced,
         )
+        timings["relevance"] = round((monotonic() - selection_start) * 1000)
         relevance_empty = not results
     if goal:
         results = rank_goal_courses(results, goal, state.interest)
@@ -2011,10 +2105,27 @@ def respond_with_budget(
         ) + " โปรดตรวจหมู่เรียน ที่นั่งว่าง และสิทธิ์ลงทะเบียนของเทอมนี้ใน MyKU ก่อนลงทะเบียน",
     }
 
+    if stream:
+        payload["timing_ms"] = timings
+
     def finish_search(intent, *, quick_eligible=True, postprocess=None):
+        if draft:
+            payload.update(llm_answer_attempted=True, answer_engine="local-template",
+                           relevance_engine="title-fallback")
+            if joint_message:
+                payload.update(message=joint_message, answer_engine=provider,
+                               relevance_engine=provider if shortlist else "no-candidates",
+                               answer_sources=[r["course"]["subject_code"] for r in results[:1]])
+            if postprocess:
+                postprocess()
+            return payload
+
         def finish():
+            start_answer = monotonic()
             finish_reply(body, payload, saved, intent, provider,
                          defer=quick and quick_eligible and bool(results))
+            if stream:
+                timings["answer"] = round((monotonic() - start_answer) * 1000)
             if postprocess:
                 postprocess()
             return payload
@@ -2027,15 +2138,11 @@ def respond_with_budget(
         preview = dict(payload, answer_pending=True, answer_engine="pending",
                        engine="local-rules-fast", llm_answer_attempted=False,
                        feedback_receipt=None)
-        preview["timing_ms"] = {"understanding": plan_ms}
+        preview["timing_ms"] = timings.copy()
 
         def resume():
             with chat_llm.turn_budget(deadline):
-                start_answer = monotonic()
-                result = finish()
-                result["timing_ms"] = {"understanding": plan_ms,
-                                       "answer": round((monotonic() - start_answer) * 1000)}
-                return result
+                return finish()
 
         return PendingAnswer(preview, resume)
 
