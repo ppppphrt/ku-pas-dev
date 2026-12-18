@@ -197,3 +197,60 @@ def test_nested_stage_never_extends_the_original_deadline(monkeypatch):
             assert chat_llm.time_left() == 2
         assert chat_llm.time_left() == 2
     assert chat_llm._turn_deadline.get() is None
+
+
+@pytest.mark.parametrize("slow,secondary_ok", [(False, False), (True, True), (True, False)])
+def test_typhoon_only_uses_secondary_when_slow(monkeypatch, slow, secondary_ok):
+    from threading import Event
+
+    monkeypatch.setenv("LLM_API_KEY", "fake-secret")
+    monkeypatch.setenv("LLM_MODEL", chat_llm.TYPHOON_PRIMARY)
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.opentyphoon.ai/v1")
+    monkeypatch.setattr(chat_llm, "HEDGE_DELAY", 0.04 if slow else 2)
+    seen = []
+    release = Event()
+
+    def fake(request, deadline, *, retry):
+        body = json.loads(request.data)
+        seen.append(body)
+        assert request.full_url == "https://api.opentyphoon.ai/v1/chat/completions"
+        assert request.get_header("Authorization") == "Bearer fake-secret"
+        if body["model"] == chat_llm.TYPHOON_PRIMARY:
+            if slow:
+                assert release.wait(2)
+            content = '{"state": {}}'
+        else:
+            assert body["model"] == chat_llm.TYPHOON_SECONDARY
+            assert body["messages"] == seen[0]["messages"]
+            if not secondary_ok:
+                release.set()
+            content = '{"state":{"days":["Fri"]}}' if secondary_ok else '{"wrong":"shape"}'
+        return {"choices": [{"message": {"content": content}}]}
+
+    monkeypatch.setattr(chat_llm, "request_json", fake)
+    try:
+        with chat_llm.track_models() as calls, chat_llm.turn_budget():
+            result = chat_llm.structured([{"role": "user", "content": "private data"}],
+                                         {"required": ["state"], "properties": {"state": {}}})
+    finally:
+        release.set()
+    assert len(seen) == 1 + int(slow)
+    assert result["state"] == ({"days": ["Fri"]} if secondary_ok else {})
+    assert calls[0]["used"] == ("12B" if secondary_ok else "30B")
+    assert calls[0]["secondary"] is slow
+    assert "private" not in str(calls) and "secret" not in str(calls)
+    assert chat_llm._calls.get() is None
+
+
+def test_typhoon_fast_denial_is_not_hedged(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "dummy")
+    monkeypatch.setenv("LLM_MODEL", chat_llm.TYPHOON_PRIMARY)
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.opentyphoon.ai/v1")
+
+    def denied(*args, **kwargs):
+        raise HTTPError("https://api.opentyphoon.ai", 401, "no", {}, None)
+
+    monkeypatch.setattr(chat_llm, "urlopen", denied)
+    with chat_llm.track_models() as events, pytest.raises(HTTPError):
+        chat_llm.structured([], {})
+    assert events == [{"secondary": False, "used": None}]

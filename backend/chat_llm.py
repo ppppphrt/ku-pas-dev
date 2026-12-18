@@ -4,9 +4,11 @@ import json
 import logging
 import os
 import tomllib
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
+from threading import BoundedSemaphore
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -54,7 +56,7 @@ def transient(error):
     return isinstance(error, (TimeoutError, URLError, ConnectionError))
 
 
-def request_json(request, deadline, *, timeout_limit=REQUEST_TIMEOUT_SECONDS):
+def request_json(request, deadline, *, timeout_limit=REQUEST_TIMEOUT_SECONDS, retry=True):
     """Retry once for transient failures, only within the original stage/turn budget."""
     for attempt in range(2):
         remaining = deadline - monotonic()
@@ -67,7 +69,7 @@ def request_json(request, deadline, *, timeout_limit=REQUEST_TIMEOUT_SECONDS):
                 raise TimeoutError("LLM time budget exhausted")
             return json.loads(raw)
         except (OSError, ValueError) as error:
-            if attempt or not transient(error):
+            if not retry or attempt or not transient(error):
                 if isinstance(error, HTTPError):
                     error.close()
                 raise
@@ -135,6 +137,91 @@ def provider():
     return None
 
 
+TYPHOON_PRIMARY = "typhoon-v2.5-30b-a3b-instruct"
+TYPHOON_SECONDARY = "typhoon-v2.1-12b-instruct"
+HEDGE_DELAY = 4.0
+# Avoid unbounded work if a provider is slow. In-flight urllib calls cannot be
+# cancelled, so their permits remain held until they finish or time out.
+_pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="typhoon")
+_permits = BoundedSemaphore(16)
+_calls = ContextVar("typhoon_calls", default=None)
+
+
+@contextmanager
+def track_models(calls=None):
+    events = [] if calls is None else calls
+    token = _calls.set(events)
+    try:
+        yield events
+    finally:
+        _calls.reset(token)
+
+
+def submit_bounded(request, deadline):
+    if not _permits.acquire(blocking=False):
+        return None
+    try:
+        future = _pool.submit(request_json, request, deadline, retry=False)
+    except BaseException:
+        _permits.release()
+        raise
+    future.add_done_callback(lambda _: _permits.release())
+    return future
+
+
+def typhoon_result(request, payload, deadline, schema):
+    # Never change endpoints, API keys or a user's custom model selection.
+    event = {"secondary": False, "used": None}
+    if _calls.get() is not None:
+        _calls.get().append(event)
+    delay = min(HEDGE_DELAY, max(1.5, (deadline - monotonic()) / 2))
+    primary = submit_bounded(request, deadline)
+    if primary is None:
+        result = request_json(request, deadline)
+        event["used"] = "30B"
+        return result
+    pending = {primary}
+    try:
+        if not wait(pending, timeout=max(0, min(delay, deadline - monotonic()))).done:
+            if not primary.done() and deadline - monotonic() > 1.25:
+                other = Request(
+                    request.full_url, headers=dict(request.header_items()),
+                    data=json.dumps(dict(payload, model=TYPHOON_SECONDARY),
+                                    ensure_ascii=False, separators=(",", ":")).encode(),
+                )
+                second = submit_bounded(other, deadline)
+                if second is not None:
+                    event["secondary"] = True
+                    pending.add(second)
+        while pending:
+            ready = wait(pending, timeout=max(0, deadline - monotonic()), return_when=FIRST_COMPLETED).done
+            if not ready:
+                raise TimeoutError("Typhoon stage deadline")
+            for future in sorted(ready, key=lambda item: item is not primary):
+                pending.remove(future)
+                try:
+                    result = future.result()
+                    choice = result["choices"][0]
+                    content = choice["message"]["content"]
+                    if not isinstance(content, str) or not content.strip() or choice.get("finish_reason") == "length":
+                        raise ValueError("Incomplete response")
+                    if schema:
+                        obj = decode_object(content)
+                        if not isinstance(obj, dict) or not set(schema.get("required", ())) <= obj.keys():
+                            raise ValueError("Missing response fields")
+                except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
+                    if future is not primary:
+                        event["secondary_error"] = getattr(error, "code", None) or type(error).__name__
+                    if pending:
+                        continue
+                    raise
+                event["used"] = "30B" if future is primary else "12B"
+                return result
+    finally:
+        for future in pending:
+            future.cancel()
+
+
 def complete(messages, schema=None, *, brief=False):
     engine = provider()
     if engine is None:
@@ -184,7 +271,11 @@ def complete(messages, schema=None, *, brief=False):
             "max_tokens": max_tokens,
         }
     request = Request(endpoint, data=json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(), headers=headers)
-    result = request_json(request, deadline, timeout_limit=timeout_limit)
+    if (engine == "llm-api" and endpoint == "https://api.opentyphoon.ai/v1/chat/completions"
+            and payload["model"] == TYPHOON_PRIMARY and os.environ.get("TYPHOON_HEDGE", "1") == "1"):
+        result = typhoon_result(request, payload, deadline, schema)
+    else:
+        result = request_json(request, deadline, timeout_limit=timeout_limit)
     if engine == "ollama":
         content = result["message"]["content"]
     else:
@@ -200,7 +291,11 @@ def complete(messages, schema=None, *, brief=False):
 
 
 def structured(messages, schema):
-    content = complete(messages, schema)
+    return decode_object(complete(messages, schema))
+
+
+def decode_object(content):
+    content = content.strip()
     if content.startswith("```"):
         content = content.split("\n", 1)[1].rsplit("```", 1)[0]
     return json.loads(content)

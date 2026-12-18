@@ -195,6 +195,14 @@ def private_message(message):
 
 
 def interpret(turn):
+    with chat_llm.track_models() as calls:
+        result = interpret_turn(turn)
+    if calls:
+        result["model_calls"] = calls
+    return result
+
+
+def interpret_turn(turn):
     if not chat_llm.provider():
         return {"action": "unavailable", "engine": "offline"}
     # Do not put credentials or personal academic statements into the model context.

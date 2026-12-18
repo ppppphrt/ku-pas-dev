@@ -1295,11 +1295,22 @@ def filtered_intro(state):
 
 def respond(body, catalog, ge, *, quick=False, ge_mode=None, max_credits=22, use_semantic=True,
             stream=False, route=False):
-    with chat_llm.turn_budget():
-        return respond_with_budget(
+    with chat_llm.turn_budget(), chat_llm.track_models() as calls:
+        result = respond_with_budget(
             body, catalog, ge, quick=quick, ge_mode=ge_mode, max_credits=max_credits,
             use_semantic=use_semantic, stream=stream, route=route,
         )
+    if isinstance(result, PendingAnswer):
+        def finish_traced():
+            with chat_llm.track_models(calls):
+                final = result.finish()
+            if calls:
+                final["model_calls"] = calls
+            return final
+        return PendingAnswer(result.preview, finish_traced)
+    if calls:
+        result["model_calls"] = calls
+    return result
 
 
 def direct_competency_request(message):
